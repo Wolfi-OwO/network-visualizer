@@ -5,6 +5,9 @@ import { useAuth } from '../../context/auth-context.tsx'
 import type { PacketStats, NetworkTopology } from '../../types/index.ts'
 import { capture as captureApi, network as networkApi } from '../../lib/api/index.ts'
 import { meta as deviceMeta } from '../network/device-catalog.tsx'
+import { TUTORIAL_SEEN_KEY } from '../network/tutorial.tsx'
+import { GettingStarted } from '../../components/getting-started.tsx'
+import { Skeleton } from '../../components/skeleton.tsx'
 
 const PROTO_COLORS: Record<string, string> = {
   HTTP: '#5ec27f',
@@ -147,14 +150,22 @@ function LiveGraph({ arrivals, now }: { arrivals: { t: number; n: number }[]; no
   )
 }
 
-function Readout({ label, value }: { label: string; value: string | number }) {
+function Readout({
+  label,
+  value,
+  loading,
+}: {
+  label: string
+  value: string | number
+  loading?: boolean
+}) {
   return (
     <div>
       <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
         {label}
       </dt>
       <dd className="mt-0.5 font-mono text-lg tabular-nums leading-none text-[var(--text-primary)]">
-        {value}
+        {loading ? <Skeleton className="h-[18px] w-10" /> : value}
       </dd>
     </div>
   )
@@ -205,11 +216,19 @@ export default function DashboardPage() {
   const [live, setLive] = useState(false)
   const [rate, setRate] = useState(0)
   const [reachable, setReachable] = useState<boolean | null>(null)
+  const [topologySettled, setTopologySettled] = useState(false)
   const { user } = useAuth()
   // one line per visit, picked once so it does not change while the page re-renders
   const [line] = useState(() => GREETING_LINES[Math.floor(Math.random() * GREETING_LINES.length)])
   const [local] = useState(readLocalNetwork)
   const shown = !user && local ? local : topology
+  const tourSeen = (() => {
+    try {
+      return localStorage.getItem(TUTORIAL_SEEN_KEY) !== null
+    } catch {
+      return false
+    }
+  })()
   const firstName = user?.name?.trim().split(/\s+/)[0]
   const alive = useRef(true)
 
@@ -236,6 +255,7 @@ export default function DashboardPage() {
       .getDefault()
       .then((r) => alive.current && setTopology(r.data))
       .catch(() => {})
+      .finally(() => alive.current && setTopologySettled(true))
 
     // The live feed the capture page uses: every batch of new packets is one arrival. The first message is the
     // backlog already in the buffer, so it is not counted as traffic happening now.
@@ -348,6 +368,8 @@ export default function DashboardPage() {
           )}
         </header>
 
+        <GettingStarted tourSeen={tourSeen} builtOwn={local !== null} />
+
         <div className="grid gap-6 lg:grid-cols-12">
           <section className="flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-900)] lg:col-span-7">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
@@ -375,6 +397,8 @@ export default function DashboardPage() {
             >
               {shown && shown.nodes.length > 0 ? (
                 <TopologyPlan topology={shown} />
+              ) : !topologySettled ? (
+                <Skeleton className="h-full w-full rounded-none" />
               ) : (
                 <p className="p-4 text-xs text-[var(--text-muted)]">
                   Nothing drawn yet. Open the builder and drop a device.
@@ -382,9 +406,17 @@ export default function DashboardPage() {
               )}
             </div>
             <dl className="grid grid-cols-3 gap-4 border-t border-[var(--border)] px-4 py-3">
-              <Readout label="Devices" value={shown?.nodes.length ?? '–'} />
-              <Readout label="Links" value={shown?.edges.length ?? '–'} />
-              <Readout label="ACL rules" value={firewallRules} />
+              <Readout
+                label="Devices"
+                loading={!topologySettled}
+                value={shown?.nodes.length ?? '–'}
+              />
+              <Readout
+                label="Links"
+                loading={!topologySettled}
+                value={shown?.edges.length ?? '–'}
+              />
+              <Readout label="ACL rules" loading={!topologySettled} value={firewallRules} />
             </dl>
           </section>
 
