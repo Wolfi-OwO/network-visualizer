@@ -1,3 +1,7 @@
+## [v2.15.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.1) — 2026-11-29
+
+Accessibility fixes: names, labels and focus.
+
 ## [v2.15.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.0) — 2026-11-29
 
 Getting started checklist and skeleton loaders on the overview.
