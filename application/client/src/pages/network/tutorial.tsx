@@ -484,9 +484,10 @@ export default function Tutorial({
           </span>
           <button
             onClick={finish}
+            aria-label="Close the tour"
             className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
-            <X size={15} />
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
 
@@ -517,10 +518,12 @@ export default function Tutorial({
               the strip can never push a button outside the card — however many
               steps the tour grows to. */}
           <div className="flex items-center gap-0.5 flex-1 min-w-0">
+            {/* A progress indicator, not 15 six-pixel buttons: Back and Next move through the tour, and the dots were
+                far below the 24px minimum target size. */}
             {STEPS.map((_, idx) => (
-              <button
+              <span
                 key={idx}
-                onClick={() => setI(idx)}
+                aria-hidden="true"
                 className="rounded-full transition-all"
                 style={{
                   flex: idx === i ? '0 0 16px' : '1 1 0',
@@ -529,7 +532,6 @@ export default function Tutorial({
                   height: 6,
                   background: idx === i ? 'var(--accent)' : 'var(--bg-600)',
                 }}
-                aria-label={`Step ${idx + 1}`}
               />
             ))}
           </div>

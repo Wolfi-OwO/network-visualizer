@@ -27,7 +27,7 @@
     --text-secondary: #a29f94;
     /* Muted text has to clear 4.5:1 on the lightest surface it sits on (--bg-800, e.g. card headers); #8a887e
        measures 4.9:1 there and more on the darker ones. */
-    --text-muted: #8a887e;
+    --text-muted: #9c9a90;
     --border: #272c28;
     --border-strong: #3b423c;
     --accent: #e6a23c;
