@@ -52,7 +52,13 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll }
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Shared scroll container for header + rows, so they never desync horizontally */}
-      <div ref={scrollRef} className="flex-1 overflow-auto">
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-auto"
+        tabIndex={0}
+        role="region"
+        aria-label="Captured packets"
+      >
         <div style={{ minWidth: TABLE_MIN_WIDTH }}>
           {/* Header (sticky within the scroll container) */}
           <div className="flex items-center bg-[var(--bg-950)] border-b border-[var(--border)] sticky top-0 z-10">
@@ -161,7 +167,7 @@ function protoBadgeColor(proto: string): string {
     DNS: 'bg-[rgba(88,166,255,0.2)] text-[#58a6ff]',
     TCP: 'bg-[rgba(139,148,158,0.2)] text-[#a29f94]',
     UDP: 'bg-[rgba(210,153,34,0.2)] text-[#e0b040]',
-    ICMP: 'bg-[rgba(239,107,95,0.2)] text-[#ef6b5f]',
+    ICMP: 'bg-[rgba(239,107,95,0.2)] text-[#f58a80]',
     ARP: 'bg-[rgba(188,140,255,0.2)] text-[#bc8cff]',
     TLS: 'bg-[rgba(255,166,87,0.2)] text-[#ffa657]',
     SSH: 'bg-[rgba(94,194,127,0.15)] text-[#5ec27f]',

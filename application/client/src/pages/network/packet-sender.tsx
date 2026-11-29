@@ -231,6 +231,7 @@ export default function PacketSender({
             type="number"
             min={1}
             max={255}
+            aria-label="TTL"
           />
         </div>
 
