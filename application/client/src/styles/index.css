@@ -659,3 +659,20 @@
     animation: none;
   }
 }
+
+/* Skeletons: a slow sheen over the shape of the content, still when motion is reduced. */
+.skeleton {
+  background: linear-gradient(100deg, var(--bg-800) 30%, var(--border) 50%, var(--bg-800) 70%);
+  background-size: 200% 100%;
+  animation: skeleton-sheen 1.6s linear infinite;
+}
+@keyframes skeleton-sheen {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
