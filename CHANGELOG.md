@@ -1,3 +1,7 @@
+## [v2.15.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.0) — 2026-11-29
+
+Getting started checklist and skeleton loaders on the overview.
+
 ## [v2.14.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.14.2) — 2026-11-27
 
 The admin stat tiles are flat like the rest of the app, and the README has a current admin console screenshot.
