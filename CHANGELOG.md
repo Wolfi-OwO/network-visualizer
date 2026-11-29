@@ -1,3 +1,7 @@
+## [v2.15.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.2) — 2026-11-29
+
+Container scan moved into its own workflow with a Trivy badge in the readme.
+
 ## [v2.15.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.1) — 2026-11-29
 
 Accessibility fixes: names, labels and focus.
