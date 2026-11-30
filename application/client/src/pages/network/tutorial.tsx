@@ -536,9 +536,23 @@ export default function Tutorial({
             ))}
           </div>
 
-          <span className="shrink-0 text-[10px] text-[var(--text-muted)] font-mono">
-            {i + 1}/{STEPS.length}
-          </span>
+          {/* Jumping to a step: a native select has a full-size target and works with the keyboard and screen
+              readers, which fifteen six-pixel dots could not. */}
+          <label htmlFor="tour-step" className="sr-only">
+            Go to step
+          </label>
+          <select
+            id="tour-step"
+            value={i}
+            onChange={(e) => setI(Number(e.target.value))}
+            className="h-7 w-24 shrink-0 rounded border border-[var(--border)] bg-[var(--bg-800)] px-1 font-mono text-[10px] text-[var(--text-muted)]"
+          >
+            {STEPS.map((step, idx) => (
+              <option key={idx} value={idx}>
+                {`${idx + 1}/${STEPS.length} · ${step.title}`}
+              </option>
+            ))}
+          </select>
 
           {!isFirst && (
             <button
