@@ -1,3 +1,7 @@
+## [v2.15.5](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.5) — 2026-11-30
+
+Operator address in the Impressum and privacy document.
+
 ## [v2.15.4](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.4) — 2026-11-30
 
 Tour step selector with a full-size target.
