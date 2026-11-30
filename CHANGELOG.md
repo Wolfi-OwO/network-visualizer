@@ -1,3 +1,7 @@
+## [v2.15.4](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.4) — 2026-11-30
+
+Tour step selector with a full-size target.
+
 ## [v2.15.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.3) — 2026-11-30
 
 Skip to content link as the first tab stop.
