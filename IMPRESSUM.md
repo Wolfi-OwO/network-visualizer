@@ -11,7 +11,7 @@ Offenlegung gemäß § 5 E-Commerce-Gesetz (ECG) und § 25 Mediengesetz (MedienG
 |                        |                                                           |
 | ---------------------- | --------------------------------------------------------- |
 | **Name**               | Phillip Kofler                                            |
-| **Wohnort**            | Villach, Kärnten, Österreich                              |
+| **Anschrift**          | Oberrainer Straße 53b, 9586 Fürnitz, Kärnten, Österreich  |
 | **Geschäftstätigkeit** | Softwareentwicklung, Webentwicklung und digitale Lösungen |
 | **Email**              | koflerphillip@outlook.com                                 |
 

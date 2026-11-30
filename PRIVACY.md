@@ -27,7 +27,7 @@ Diese Datenschutzerklärung erklärt, wie NetViz („die Anwendung") personenbez
 **Datenverantwortlicher:**
 
 - Name: Phillip Kofler
-- Wohnort: Österreich (Villach, Kärnten)
+- Anschrift: Oberrainer Straße 53b, 9586 Fürnitz, Kärnten, Österreich
 - Email: [koflerphillip@outlook.com](mailto:koflerphillip@outlook.com)
 
 ---
