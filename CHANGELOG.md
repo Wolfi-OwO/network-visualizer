@@ -1,3 +1,7 @@
+## [v2.15.6](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.6) — 2026-11-30
+
+Login page main landmark and skip link landmark.
+
 ## [v2.15.5](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.5) — 2026-11-30
 
 Operator address in the Impressum and privacy document.
