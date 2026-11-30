@@ -47,7 +47,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex items-center justify-center h-full w-full p-4 sm:p-6 overflow-hidden">
+    <main className="relative flex items-center justify-center h-full w-full p-4 sm:p-6 overflow-hidden">
       <div className="animate-rise relative w-full max-w-sm rounded-xl glass p-6 shadow-[var(--shadow-lift)]">
         <div className="flex items-center gap-2.5 mb-5">
           <div className="flex items-center justify-center w-9 h-9 rounded-md bg-[var(--bg-800)] border border-[var(--border-strong)]">
@@ -139,6 +139,6 @@ export default function LoginPage() {
           Continue without signing in (local workspace)
         </button>
       </div>
-    </div>
+    </main>
   )
 }
