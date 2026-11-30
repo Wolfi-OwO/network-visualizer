@@ -1,3 +1,7 @@
+## [v2.15.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.3) — 2026-11-30
+
+Skip to content link as the first tab stop.
+
 ## [v2.15.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.2) — 2026-11-29
 
 Container scan moved into its own workflow with a Trivy badge in the readme.
