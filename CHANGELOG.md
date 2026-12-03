@@ -1,3 +1,7 @@
+## [v2.15.8](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.8) — 2026-12-03
+
+Dependency updates.
+
 ## [v2.15.7](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.7) — 2026-12-03
 
 cross-spawn 7.1.2 (critical advisory).
