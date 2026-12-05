@@ -1,3 +1,7 @@
+## [v2.16.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.16.1) — 2026-12-05
+
+DHCP broadcasts stay inside their network segment unless a router relays them; routers can run their own DHCP scope; firewall rule form no longer clipped; wrapped builder palette descriptions.
+
 ## [v2.16.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.16.0) — 2026-12-05
 
 Test mode: no sign-in, one fixed test user, refused in production.
