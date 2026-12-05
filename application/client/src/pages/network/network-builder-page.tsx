@@ -1,14 +1,6 @@
 import { useAuth } from '../../context/auth-context.tsx'
 import { SaveButton, type SaveState } from './save-button.tsx'
-import {
-  useReducer,
-  useMemo,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type SetStateAction,
-} from 'react'
+import { useReducer, useMemo, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ReactFlow,
   Background,
@@ -69,6 +61,9 @@ import ValidationPanel from './validation-panel.tsx'
 import DeviceStatePanel from './device-state-panel.tsx'
 import VersionsPanel from './versions-panel.tsx'
 import { dhcpServersReachable } from './dhcp-domain.ts'
+import { useBuilderActions } from './use-builder-actions.ts'
+import { useAmbientSettings, useAnalyzerState } from './use-ambient-settings.ts'
+import { samplePoint } from './flight-math.ts'
 import { toFlowNode, toFlowEdge, toNetEdge, hopDuration } from './topology-convert.ts'
 import { ipToInt, intToIp, maskToCidr, setLastOctet, assignIface } from './ip-math.ts'
 import { findPath, reachableFrom } from './graph.ts'
@@ -80,7 +75,6 @@ import {
   VOLUME,
   ambientFamily,
   type AmbientProtocol,
-  type TrafficVolume,
 } from './ambient-traffic.ts'
 import PacketInspector from './packet-inspector.tsx'
 import {
@@ -91,12 +85,7 @@ import {
   type PacketInfo,
   type AppProto,
 } from './packet-model.ts'
-import {
-  builderReducer,
-  initialBuilderState,
-  type BuilderState,
-  type StatusKind,
-} from './network-builder-page.reducer.ts'
+import { builderReducer, initialBuilderState } from './network-builder-page.reducer.ts'
 
 // ── Main Page ────────────────────────────────────────────────────────────────
 
@@ -134,8 +123,6 @@ export default function NetworkBuilderPage() {
     animSpeed,
     liveMode,
   } = builder
-  // Stable setX wrappers backed by the reducer (dispatch is stable), so existing
-  // call sites and effect dependency arrays keep working unchanged.
   const {
     setTopology,
     setSelectedNodeId,
@@ -155,47 +142,7 @@ export default function NetworkBuilderPage() {
     setAnimSpeed,
     setLiveMode,
     setHistTick,
-  } = useMemo(
-    () => ({
-      setTopology: (v: SetStateAction<BuilderState['topology']>) =>
-        dispatch({ type: 'set', key: 'topology', value: v }),
-      setSelectedNodeId: (v: SetStateAction<BuilderState['selectedNodeId']>) =>
-        dispatch({ type: 'set', key: 'selectedNodeId', value: v }),
-      setSelectedEdgeId: (v: SetStateAction<BuilderState['selectedEdgeId']>) =>
-        dispatch({ type: 'set', key: 'selectedEdgeId', value: v }),
-      setShowValidation: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'showValidation', value: v }),
-      setShowState: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'showState', value: v }),
-      setShowVersions: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'showVersions', value: v }),
-      setShowTutorial: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'showTutorial', value: v }),
-      setGuidedActive: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'guidedActive', value: v }),
-      setSaving: (v: SetStateAction<boolean>) => dispatch({ type: 'set', key: 'saving', value: v }),
-      // Status-bar message. The severity drives the icon and the colour, so a
-      // failure can never be reported in success-green.
-      notify: (text: string, kind: StatusKind = 'info') =>
-        dispatch({ type: 'set', key: 'status', value: { text, kind } }),
-      clearStatus: () => dispatch({ type: 'set', key: 'status', value: null }),
-      setTraceResult: (v: SetStateAction<BuilderState['traceResult']>) =>
-        dispatch({ type: 'set', key: 'traceResult', value: v }),
-      setTraceStep: (v: SetStateAction<number>) =>
-        dispatch({ type: 'set', key: 'traceStep', value: v }),
-      setIsAnimating: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'isAnimating', value: v }),
-      setIsPaused: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'isPaused', value: v }),
-      setAnimSpeed: (v: SetStateAction<number>) =>
-        dispatch({ type: 'set', key: 'animSpeed', value: v }),
-      setLiveMode: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'liveMode', value: v }),
-      setHistTick: (v: SetStateAction<number>) =>
-        dispatch({ type: 'set', key: 'histTick', value: v }),
-    }),
-    [],
-  )
+  } = useBuilderActions(dispatch)
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<NetworkNodeData>>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<PacketEdgeData>>([])
   const reactFlowWrapper = useRef<HTMLDivElement>(null)
@@ -250,30 +197,26 @@ export default function NetworkBuilderPage() {
   // live in a "More" menu — keeps the toolbar to a handful of buttons at any width.
   const [menuOpen, setMenuOpen] = useState(false)
 
-  // Ambient "Live" traffic composition — which protocol families to generate and
-  // how much of it, so a noisy protocol (or the whole simulation) can be turned
-  // down without an all-or-nothing Live toggle.
-  const [trafficVolume, setTrafficVolume] = useState<TrafficVolume>('medium')
-  const [enabledProtocols, setEnabledProtocols] = useState<Record<AmbientProtocol, boolean>>({
-    dns: true,
-    https: true,
-    sql: true,
-    smb: true,
-    mqtt: true,
-    arp: true,
-    icmp: false,
-  })
-  const [trafficPanelOpen, setTrafficPanelOpen] = useState(false)
-  const trafficVolumeRef = useRef(trafficVolume)
-  trafficVolumeRef.current = trafficVolume
-
-  // ── Packet analyzer (Wireshark-style): freeze + capture ────────────────────
-  const [inspectorOpen, setInspectorOpen] = useState(false)
-  const [frozen, setFrozen] = useState(false)
-  const [capturedPackets, setCapturedPackets] = useState<PacketInfo[]>([])
-  const [selectedCaptureId, setSelectedCaptureId] = useState<string | null>(null)
-  const frozenRef = useRef(false)
-  frozenRef.current = frozen
+  const {
+    trafficVolume,
+    setTrafficVolume,
+    enabledProtocols,
+    setEnabledProtocols,
+    trafficPanelOpen,
+    setTrafficPanelOpen,
+    trafficVolumeRef,
+  } = useAmbientSettings()
+  const {
+    inspectorOpen,
+    setInspectorOpen,
+    frozen,
+    setFrozen,
+    capturedPackets,
+    setCapturedPackets,
+    selectedCaptureId,
+    setSelectedCaptureId,
+    frozenRef,
+  } = useAnalyzerState()
 
   // ── rAF packet-flight engine ───────────────────────────────────────────────
   // Live/DHCP packets are real particles advanced every animation frame, so they
@@ -283,22 +226,6 @@ export default function NetworkBuilderPage() {
   const [flightVersion, bumpFlights] = useReducer((x: number) => (x + 1) & 0xffff, 0)
   const rafRef = useRef<number | null>(null)
   const lastFrameRef = useRef(0)
-
-  // Point (in flow coordinates) a fraction `t` along an edge's hidden motion path.
-  const samplePoint = (
-    edgeId: string,
-    reversed: boolean,
-    t: number,
-  ): { x: number; y: number } | null => {
-    const el = document.getElementById(
-      `${edgeId}-${reversed ? 'mr' : 'mf'}`,
-    ) as SVGPathElement | null
-    if (!el || typeof el.getTotalLength !== 'function') return null
-    const len = el.getTotalLength()
-    if (!len) return null
-    const pt = el.getPointAtLength(Math.min(1, Math.max(0, t)) * len)
-    return { x: pt.x, y: pt.y }
-  }
 
   const runFrame = useCallback(() => {
     const now = performance.now()
@@ -372,7 +299,7 @@ export default function NetworkBuilderPage() {
       rafRef.current = null
       lastFrameRef.current = 0
     }
-  }, [])
+  }, [frozenRef])
   const ensureRaf = useCallback(() => {
     if (rafRef.current == null) {
       lastFrameRef.current = 0
@@ -397,7 +324,7 @@ export default function NetworkBuilderPage() {
       })
       if (!next) ensureRaf() // resume the flight loop
     },
-    [ensureRaf],
+    [ensureRaf, frozenRef, setFrozen],
   )
 
   // Clicking any moving packet captures + decodes it and stops the world.
@@ -414,7 +341,7 @@ export default function NetworkBuilderPage() {
     }
     window.addEventListener('netviz:inspectPacket', onInspect)
     return () => window.removeEventListener('netviz:inspectPacket', onInspect)
-  }, [applyFreeze])
+  }, [applyFreeze, frozenRef, setCapturedPackets, setInspectorOpen, setSelectedCaptureId])
 
   // ── Make the whole network react INSTANTLY to any change ───────────────────
   // A signature of only the structural/config state (NOT the constantly-churning
@@ -456,7 +383,7 @@ export default function NetworkBuilderPage() {
     // A user-initiated trace must react just as fast: if a device/link on its
     // route just went down, drop the in-flight packet where it stands.
     checkTraceLivenessRef.current()
-  }, [topoSignature])
+  }, [topoSignature, frozenRef])
 
   // New node ids are `${type}-${++nodeCounter}` — start the counter above every
   // id already on the canvas so a restored autosave can never collide with a
@@ -1474,7 +1401,7 @@ export default function NetworkBuilderPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [])
+  }, [trafficVolumeRef])
 
   // ── Node/edge management ────────────────────────────────────────────────────
   const onConnect = useCallback(
