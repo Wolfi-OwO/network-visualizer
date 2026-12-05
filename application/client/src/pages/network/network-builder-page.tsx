@@ -1,14 +1,6 @@
 import { useAuth } from '../../context/auth-context.tsx'
-import { SaveButton, type SaveState } from './save-button.tsx'
-import {
-  useReducer,
-  useMemo,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type SetStateAction,
-} from 'react'
+import { type SaveState } from './save-button.tsx'
+import { useReducer, useMemo, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ReactFlow,
   Background,
@@ -25,31 +17,7 @@ import {
   ConnectionMode,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import {
-  RefreshCw,
-  Trash2,
-  CheckCircle,
-  XCircle,
-  AlertTriangle,
-  Info,
-  ArrowRight,
-  Ban,
-  X,
-  GraduationCap,
-  Hammer,
-  Activity,
-  Undo2,
-  Redo2,
-  ShieldCheck,
-  TerminalSquare,
-  Download,
-  History,
-  Layers,
-  PanelLeft,
-  MoreHorizontal,
-  SlidersHorizontal,
-  type LucideIcon,
-} from 'lucide-react'
+import { PanelLeft } from 'lucide-react'
 import type {
   NetworkTopology,
   NetworkNode as NetNode,
@@ -76,6 +44,17 @@ import GuidedBuild from './guided-build.tsx'
 import ValidationPanel from './validation-panel.tsx'
 import DeviceStatePanel from './device-state-panel.tsx'
 import VersionsPanel from './versions-panel.tsx'
+import { dhcpServersReachable } from './dhcp-domain.ts'
+import { useBuilderActions } from './use-builder-actions.ts'
+import { useAmbientSettings, useAnalyzerState } from './use-ambient-settings.ts'
+import { samplePoint } from './flight-math.ts'
+import { toFlowNode, toFlowEdge, toNetEdge, hopDuration } from './topology-convert.ts'
+import { ipToInt, intToIp, maskToCidr, setLastOctet, assignIface } from './ip-math.ts'
+import { findPath, reachableFrom } from './graph.ts'
+import { getEdgeState, getNodeHighlight } from './trace-view.ts'
+import { ResultOverlay } from './result-overlay.tsx'
+import { BuilderToolbar } from './builder-toolbar.tsx'
+import { VOLUME, ambientFamily, type AmbientProtocol } from './ambient-traffic.ts'
 import PacketInspector from './packet-inspector.tsx'
 import {
   buildPacket,
@@ -85,475 +64,7 @@ import {
   type PacketInfo,
   type AppProto,
 } from './packet-model.ts'
-import {
-  builderReducer,
-  initialBuilderState,
-  type BuilderState,
-  type StatusKind,
-  type StatusMessage,
-} from './network-builder-page.reducer.ts'
-
-// ── Converters ───────────────────────────────────────────────────────────────
-
-function toFlowNode(n: NetNode): Node<NetworkNodeData> {
-  return {
-    id: n.id,
-    type: n.type,
-    position: n.position,
-    data: { type: n.type, label: n.label, config: n.config, highlight: 'none' },
-  }
-}
-
-function toFlowEdge(e: NetEdge): Edge<PacketEdgeData> {
-  const lat = e.config?.latency ? parseFloat(e.config.latency) : undefined
-  return {
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    type: 'packet',
-    data: {
-      packetState: 'idle',
-      edgeLabel: e.label,
-      bandwidth: e.config?.bandwidth,
-      latencyMs: Number.isFinite(lat) ? lat : undefined,
-      linkStatus: e.config?.status,
-    },
-  }
-}
-
-// Parse a bandwidth string ("1 Gbps", "100 Mbps", "64 Kbps") to Mbps.
-function bwToMbps(s?: string): number {
-  if (!s) return 100
-  const n = parseFloat(s)
-  if (!Number.isFinite(n) || n <= 0) return 100
-  if (/g/i.test(s)) return n * 1000
-  if (/k/i.test(s)) return n / 1000
-  return n
-}
-
-// Relative per-hop animation duration: a hop takes longer on a high-latency /
-// low-bandwidth link than on a fast one (propagation ∝ latency, serialization ∝
-// 1/bandwidth), referenced to a 100 Mbps / 1 ms link and bounded so it stays
-// watchable. `baseMs` is the Fast/Normal/Slow speed setting.
-function hopDuration(baseMs: number, latencyMs?: number, bandwidth?: string): number {
-  const refLat = 1,
-    refBw = 100
-  const lat = latencyMs && latencyMs > 0 ? latencyMs : refLat
-  const bw = bwToMbps(bandwidth)
-  const mult = Math.sqrt(lat / refLat) * Math.sqrt(refBw / bw)
-  return Math.round(Math.min(baseMs * 3, Math.max(baseMs * 0.35, baseMs * mult)))
-}
-
-// Map a ReactFlow edge back to a persistable NetworkEdge
-function toNetEdge(e: Edge<PacketEdgeData>): NetEdge {
-  const d = e.data ?? {}
-  return {
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    label: d.edgeLabel,
-    config: {
-      bandwidth: d.bandwidth,
-      latency: d.latencyMs != null ? String(d.latencyMs) : undefined,
-      status: d.linkStatus,
-    },
-  }
-}
-
-// ── IP / DHCP helpers ────────────────────────────────────────────────────────
-
-function ipToInt(ip: string): number {
-  return ip.split('.').reduce((a, o) => (a << 8) | (parseInt(o, 10) || 0), 0) >>> 0
-}
-function intToIp(n: number): string {
-  return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.')
-}
-function maskToCidr(mask: string): number {
-  return mask.split('.').reduce((a, o) => {
-    let b = parseInt(o, 10) || 0,
-      c = 0
-    while (b & 0x80) {
-      c++
-      b = (b << 1) & 0xff
-    }
-    return a + c
-  }, 0)
-}
-function setLastOctet(ip: string, last: number): string {
-  const p = ip.split('.')
-  if (p.length === 4) p[3] = String(last)
-  return p.join('.')
-}
-// All node ids reachable from `start` across the (undirected) edges
-function reachableFrom(start: string, edges: { source: string; target: string }[]): Set<string> {
-  const adj = new Map<string, string[]>()
-  for (const e of edges) {
-    if (!adj.has(e.source)) adj.set(e.source, [])
-    if (!adj.has(e.target)) adj.set(e.target, [])
-    adj.get(e.source)!.push(e.target)
-    adj.get(e.target)!.push(e.source)
-  }
-  const seen = new Set([start])
-  const q = [start]
-  while (q.length) {
-    const c = q.shift()!
-    for (const nb of adj.get(c) ?? [])
-      if (!seen.has(nb)) {
-        seen.add(nb)
-        q.push(nb)
-      }
-  }
-  return seen
-}
-// Shortest path (node ids + edge ids) between two nodes over the links
-function findPath(
-  src: string,
-  dst: string,
-  edges: { id: string; source: string; target: string }[],
-): { path: string[]; edgePath: string[] } | null {
-  if (src === dst) return { path: [src], edgePath: [] }
-  const adj = new Map<string, { node: string; edge: string }[]>()
-  for (const e of edges) {
-    if (!adj.has(e.source)) adj.set(e.source, [])
-    if (!adj.has(e.target)) adj.set(e.target, [])
-    adj.get(e.source)!.push({ node: e.target, edge: e.id })
-    adj.get(e.target)!.push({ node: e.source, edge: e.id })
-  }
-  const prev = new Map<string, { node: string; edge: string }>()
-  const seen = new Set([src])
-  const q = [src]
-  while (q.length) {
-    const cur = q.shift()!
-    if (cur === dst) break
-    for (const nb of adj.get(cur) ?? []) {
-      if (!seen.has(nb.node)) {
-        seen.add(nb.node)
-        prev.set(nb.node, { node: cur, edge: nb.edge })
-        q.push(nb.node)
-      }
-    }
-  }
-  if (!seen.has(dst)) return null
-  const path: string[] = [dst]
-  const edgePath: string[] = []
-  let cur = dst
-  while (cur !== src) {
-    const p = prev.get(cur)!
-    path.unshift(p.node)
-    edgePath.unshift(p.edge)
-    cur = p.node
-  }
-  return { path, edgePath }
-}
-
-// Set the primary interface's IP / mask / cidr (creating eth0 if needed)
-function assignIface(
-  config: NetworkNodeConfig,
-  ip: string,
-  mask: string,
-  cidr: string,
-  desc?: string,
-): NetworkNodeConfig {
-  const base: NetworkInterface[] =
-    config.interfaces && config.interfaces.length
-      ? [...config.interfaces]
-      : [{ name: 'eth0', status: 'up', speed: '1 Gbps' }]
-  base[0] = {
-    ...base[0],
-    ipAddress: ip,
-    subnetMask: mask,
-    cidr,
-    ...(desc ? { description: desc } : {}),
-  }
-  return { ...config, interfaces: base }
-}
-
-// ── Trace animation helpers ──────────────────────────────────────────────────
-
-function getEdgeState(edgeId: string, result: TraceResult, step: number): PacketEdgeState {
-  const idx = result.edgePath.indexOf(edgeId)
-  if (idx === -1) return 'dimmed'
-  const edgeHopIndex = idx + 1
-  if (edgeHopIndex > step) return 'path'
-
-  const blockedHopStep = result.hops.findIndex(
-    (h) =>
-      h.action === 'firewall_deny' ||
-      h.action === 'firewall_drop' ||
-      h.action === 'ttl_exceeded' ||
-      h.action === 'no_route' ||
-      h.action === 'port_closed',
-  )
-  if (blockedHopStep !== -1 && edgeHopIndex === blockedHopStep) {
-    return step >= edgeHopIndex ? 'blocked' : 'path'
-  }
-  if (edgeHopIndex === step) return 'active'
-  return 'done'
-}
-
-function getNodeHighlight(nodeId: string, result: TraceResult, step: number): NodeHighlight {
-  if (!result.path.includes(nodeId)) return 'none'
-  const nodeStepIndex = result.path.indexOf(nodeId)
-  if (nodeStepIndex > step) return 'path'
-  const hop = result.hops.find((h) => h.nodeId === nodeId)
-  if (!hop) return 'none'
-  if (['firewall_deny', 'firewall_drop', 'ttl_exceeded', 'no_route'].includes(hop.action)) {
-    return step >= nodeStepIndex ? 'blocked' : 'path'
-  }
-  if (hop.action === 'delivered') return step >= nodeStepIndex ? 'delivered' : 'path'
-  if (hop.step === step) return 'active'
-  return 'path'
-}
-
-// ── Result overlay ───────────────────────────────────────────────────────────
-
-function ResultOverlay({ result, onClose }: { result: TraceResult; onClose: () => void }) {
-  const blockedHop = result.hops.find((h) =>
-    ['firewall_deny', 'firewall_drop', 'ttl_exceeded', 'no_route'].includes(h.action),
-  )
-  const deliveredHop = result.hops.find((h) => h.action === 'delivered')
-
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        top: 16,
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 50,
-        minWidth: 360,
-        maxWidth: 520,
-        animation: 'slideDown 0.25s ease-out',
-        pointerEvents: 'auto',
-      }}
-    >
-      <div
-        style={{
-          background: result.success ? '#0d2018' : '#1e0a0a',
-          border: `1.5px solid ${result.success ? '#5ec27f' : '#ef6b5f'}`,
-          borderRadius: 10,
-          boxShadow: result.success ? '0 4px 24px #5ec27f44' : '0 4px 24px #ef6b5f44',
-          padding: '12px 16px',
-        }}
-      >
-        <div className="flex items-center gap-2 mb-2">
-          {result.success ? (
-            <CheckCircle size={16} color="#5ec27f" />
-          ) : result.blocked ? (
-            <XCircle size={16} color="#ef6b5f" />
-          ) : (
-            <AlertTriangle size={16} color="#e0b040" />
-          )}
-          <span
-            style={{ fontSize: 13, fontWeight: 700, color: result.success ? '#5ec27f' : '#ef6b5f' }}
-          >
-            {result.success
-              ? 'Packet Delivered'
-              : result.blocked
-                ? 'Packet Blocked'
-                : 'Delivery Failed'}
-          </span>
-          <span style={{ fontSize: 11, color: '#a29f94', marginLeft: 4, fontFamily: 'monospace' }}>
-            {result.hops.length - 1} hop{result.hops.length !== 2 ? 's' : ''} ·{' '}
-            {result.totalLatencyMs.toFixed(2)} ms
-          </span>
-          <button
-            onClick={onClose}
-            style={{
-              marginLeft: 'auto',
-              color: '#8a887e',
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              padding: 2,
-            }}
-          >
-            <X size={14} />
-          </button>
-        </div>
-
-        {/* Packet summary */}
-        <div
-          style={{
-            display: 'flex',
-            gap: 12,
-            flexWrap: 'wrap',
-            marginBottom: 8,
-            fontSize: 11,
-            fontFamily: 'monospace',
-          }}
-        >
-          {[
-            { k: 'Proto', v: result.packet.protocol.toUpperCase(), c: '#ffa657' },
-            { k: 'Src', v: result.packet.srcIp, c: '#e9e6dc' },
-            {
-              k: 'Dst',
-              v: `${result.packet.dstIp}${result.packet.dstPort ? `:${result.packet.dstPort}` : ''}`,
-              c: '#e9e6dc',
-            },
-            { k: 'TTL', v: String(result.packet.ttl), c: '#e9e6dc' },
-          ].map(({ k, v, c }) => (
-            <span key={k} style={{ color: '#a29f94' }}>
-              <span style={{ color: '#8a887e' }}>{k} </span>
-              <span style={{ color: c }}>{v}</span>
-            </span>
-          ))}
-        </div>
-
-        {/* Path chips */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 4,
-            fontSize: 11,
-            fontFamily: 'monospace',
-            marginBottom: blockedHop ? 8 : 0,
-          }}
-        >
-          {result.hops.map((hop, i) => {
-            const isBlocked = ['firewall_deny', 'firewall_drop'].includes(hop.action)
-            const isDelivered = hop.action === 'delivered'
-            return (
-              <span key={hop.step} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                {i > 0 && <ArrowRight size={11} style={{ color: '#3a413b' }} />}
-                <span
-                  style={{
-                    padding: '1px 6px',
-                    borderRadius: 4,
-                    fontSize: 10,
-                    background: isBlocked ? '#3d0a0a' : isDelivered ? '#0d2a18' : '#1c201d',
-                    color: isBlocked ? '#ef6b5f' : isDelivered ? '#5ec27f' : '#a29f94',
-                    border: `1px solid ${isBlocked ? '#ef6b5f44' : isDelivered ? '#5ec27f44' : '#272c28'}`,
-                  }}
-                >
-                  {hop.nodeName}
-                </span>
-              </span>
-            )
-          })}
-        </div>
-
-        {/* Block reason */}
-        {blockedHop && (
-          <div
-            style={{
-              marginTop: 8,
-              padding: '8px 10px',
-              borderRadius: 6,
-              background: '#2d0a0a',
-              border: '1px solid #ef6b5f33',
-            }}
-          >
-            <div
-              style={{
-                fontSize: 11,
-                color: '#ef6b5f',
-                fontWeight: 600,
-                marginBottom: 3,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              <Ban size={12} /> Blocked at {blockedHop.nodeName}
-            </div>
-            <div
-              style={{ fontSize: 10, color: '#a29f94', fontFamily: 'monospace', lineHeight: 1.6 }}
-            >
-              {blockedHop.detail}
-            </div>
-            {blockedHop.firewallRule && (
-              <div
-                style={{
-                  marginTop: 6,
-                  padding: '4px 8px',
-                  borderRadius: 4,
-                  background: '#1a0808',
-                  fontSize: 10,
-                  fontFamily: 'monospace',
-                  color: '#8a887e',
-                  display: 'flex',
-                  gap: 8,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <span>
-                  <span style={{ color: '#8a887e' }}>Rule #</span>
-                  <span style={{ color: '#ffa657' }}>{blockedHop.firewallRule.priority}</span>
-                </span>
-                <span>
-                  <span style={{ color: '#8a887e' }}>Action: </span>
-                  <span style={{ color: '#ef6b5f', fontWeight: 700 }}>
-                    {blockedHop.firewallRule.action.toUpperCase()}
-                  </span>
-                </span>
-                <span style={{ color: '#a29f94' }}>"{blockedHop.firewallRule.description}"</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {deliveredHop && (
-          <div
-            style={{
-              marginTop: 8,
-              padding: '6px 10px',
-              borderRadius: 6,
-              background: '#0a1e10',
-              border: '1px solid #5ec27f33',
-              fontSize: 10,
-              color: '#5ec27f',
-              fontFamily: 'monospace',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <CheckCircle size={12} style={{ flexShrink: 0 }} /> {deliveredHop.detail}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// A single row in the toolbar's "More" glass menu.
-function MenuItem({
-  icon: Icon,
-  label,
-  onClick,
-  active,
-  danger,
-  disabled,
-}: {
-  icon: React.ComponentType<{ size?: number }>
-  label: string
-  onClick: () => void
-  active?: boolean
-  danger?: boolean
-  disabled?: boolean
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={[
-        'flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-md text-xs font-medium text-left transition-colors disabled:opacity-40',
-        active
-          ? 'bg-white/10 text-[var(--accent)]'
-          : danger
-            ? 'text-[var(--red)] hover:bg-white/5'
-            : 'text-[var(--text-secondary)] hover:bg-white/5 hover:text-[var(--text-primary)]',
-      ].join(' ')}
-    >
-      <Icon size={13} />
-      {label}
-      {active && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />}
-    </button>
-  )
-}
+import { builderReducer, initialBuilderState } from './network-builder-page.reducer.ts'
 
 // ── Main Page ────────────────────────────────────────────────────────────────
 
@@ -561,82 +72,12 @@ const AUTOSAVE_KEY = 'netviz.topology.autosave.v1'
 // How long "Saved" stays on the button before it goes back to "Save".
 const SAVED_FLASH_MS = 1800
 
-// Ambient-traffic protocol families a user can independently mute, and how
-// much overall traffic each volume level generates (session burst size per
-// tick + how fast ticks fire — jittered, not a metronome).
-const AMBIENT_PROTOCOLS = [
-  { key: 'dns', label: 'DNS' },
-  { key: 'https', label: 'HTTPS' },
-  { key: 'sql', label: 'SQL' },
-  { key: 'smb', label: 'SMB / Mail' },
-  { key: 'mqtt', label: 'MQTT' },
-  { key: 'arp', label: 'ARP' },
-  { key: 'icmp', label: 'ICMP ping' },
-] as const
-type AmbientProtocol = (typeof AMBIENT_PROTOCOLS)[number]['key']
-type TrafficVolume = 'low' | 'medium' | 'high'
-const VOLUME: Record<
-  TrafficVolume,
-  { minBurst: number; maxBurst: number; minMs: number; maxMs: number }
-> = {
-  low: { minBurst: 0, maxBurst: 1, minMs: 1800, maxMs: 2600 },
-  medium: { minBurst: 1, maxBurst: 2, minMs: 900, maxMs: 1400 },
-  high: { minBurst: 2, maxBurst: 4, minMs: 450, maxMs: 850 },
-}
-
-// Which "show this traffic" toggle a live packet belongs to, derived from its
-// decoded ports/protocol — so the panel filters what's DISPLAYED without changing
-// what the simulation generates. DHCP and anything unclassified is always shown.
-function ambientFamily(packet?: PacketInfo, label?: string): AmbientProtocol | undefined {
-  if (packet) {
-    if (packet.protocol === 'ARP') return 'arp'
-    if (packet.l4 === 'ICMP') return 'icmp'
-    const ports = [packet.srcPort, packet.dstPort]
-    const has = (p: number) => ports.includes(p)
-    if (has(53)) return 'dns'
-    if (has(3306)) return 'sql'
-    if (has(1883)) return 'mqtt'
-    if (has(445) || has(143) || has(631)) return 'smb'
-    if (has(80) || has(443)) return 'https'
-    return undefined // DHCP (67/68) and anything else -> always shown
-  }
-  if (label) {
-    const L = label.toUpperCase()
-    if (L.includes('ARP')) return 'arp'
-    if (L.includes('ICMP') || L.includes('PING')) return 'icmp'
-    if (L.includes('DNS')) return 'dns'
-    if (L.includes('SQL')) return 'sql'
-    if (L.includes('MQTT')) return 'mqtt'
-    if (L.includes('SMB') || L.includes('IMAP') || L.includes('IPP')) return 'smb'
-    if (L.includes('HTTP')) return 'https'
-  }
-  return undefined
-}
-
 interface TopoSnapshot {
   nodes: NetNode[]
   edges: NetEdge[]
 }
 
 let nodeCounter = 100
-
-// Transient message in the toolbar. Severity picks both the icon and the colour.
-const STATUS_STYLE: Record<StatusKind, { Icon: LucideIcon; className: string }> = {
-  info: { Icon: Info, className: 'text-[var(--text-secondary)]' },
-  success: { Icon: CheckCircle, className: 'text-[var(--green)]' },
-  warn: { Icon: AlertTriangle, className: 'text-[var(--yellow)]' },
-  error: { Icon: XCircle, className: 'text-[var(--red)]' },
-}
-
-function StatusPill({ status }: { status: StatusMessage }) {
-  const { Icon, className } = STATUS_STYLE[status.kind]
-  return (
-    <span className={`flex items-center gap-1.5 text-[11px] font-mono shrink-0 ${className}`}>
-      <Icon size={12} className="shrink-0" />
-      {status.text}
-    </span>
-  )
-}
 
 export default function NetworkBuilderPage() {
   const [builder, dispatch] = useReducer(builderReducer, initialBuilderState)
@@ -661,8 +102,6 @@ export default function NetworkBuilderPage() {
     animSpeed,
     liveMode,
   } = builder
-  // Stable setX wrappers backed by the reducer (dispatch is stable), so existing
-  // call sites and effect dependency arrays keep working unchanged.
   const {
     setTopology,
     setSelectedNodeId,
@@ -682,47 +121,7 @@ export default function NetworkBuilderPage() {
     setAnimSpeed,
     setLiveMode,
     setHistTick,
-  } = useMemo(
-    () => ({
-      setTopology: (v: SetStateAction<BuilderState['topology']>) =>
-        dispatch({ type: 'set', key: 'topology', value: v }),
-      setSelectedNodeId: (v: SetStateAction<BuilderState['selectedNodeId']>) =>
-        dispatch({ type: 'set', key: 'selectedNodeId', value: v }),
-      setSelectedEdgeId: (v: SetStateAction<BuilderState['selectedEdgeId']>) =>
-        dispatch({ type: 'set', key: 'selectedEdgeId', value: v }),
-      setShowValidation: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'showValidation', value: v }),
-      setShowState: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'showState', value: v }),
-      setShowVersions: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'showVersions', value: v }),
-      setShowTutorial: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'showTutorial', value: v }),
-      setGuidedActive: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'guidedActive', value: v }),
-      setSaving: (v: SetStateAction<boolean>) => dispatch({ type: 'set', key: 'saving', value: v }),
-      // Status-bar message. The severity drives the icon and the colour, so a
-      // failure can never be reported in success-green.
-      notify: (text: string, kind: StatusKind = 'info') =>
-        dispatch({ type: 'set', key: 'status', value: { text, kind } }),
-      clearStatus: () => dispatch({ type: 'set', key: 'status', value: null }),
-      setTraceResult: (v: SetStateAction<BuilderState['traceResult']>) =>
-        dispatch({ type: 'set', key: 'traceResult', value: v }),
-      setTraceStep: (v: SetStateAction<number>) =>
-        dispatch({ type: 'set', key: 'traceStep', value: v }),
-      setIsAnimating: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'isAnimating', value: v }),
-      setIsPaused: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'isPaused', value: v }),
-      setAnimSpeed: (v: SetStateAction<number>) =>
-        dispatch({ type: 'set', key: 'animSpeed', value: v }),
-      setLiveMode: (v: SetStateAction<boolean>) =>
-        dispatch({ type: 'set', key: 'liveMode', value: v }),
-      setHistTick: (v: SetStateAction<number>) =>
-        dispatch({ type: 'set', key: 'histTick', value: v }),
-    }),
-    [],
-  )
+  } = useBuilderActions(dispatch)
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<NetworkNodeData>>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<PacketEdgeData>>([])
   const reactFlowWrapper = useRef<HTMLDivElement>(null)
@@ -777,30 +176,20 @@ export default function NetworkBuilderPage() {
   // live in a "More" menu — keeps the toolbar to a handful of buttons at any width.
   const [menuOpen, setMenuOpen] = useState(false)
 
-  // Ambient "Live" traffic composition — which protocol families to generate and
-  // how much of it, so a noisy protocol (or the whole simulation) can be turned
-  // down without an all-or-nothing Live toggle.
-  const [trafficVolume, setTrafficVolume] = useState<TrafficVolume>('medium')
-  const [enabledProtocols, setEnabledProtocols] = useState<Record<AmbientProtocol, boolean>>({
-    dns: true,
-    https: true,
-    sql: true,
-    smb: true,
-    mqtt: true,
-    arp: true,
-    icmp: false,
-  })
-  const [trafficPanelOpen, setTrafficPanelOpen] = useState(false)
-  const trafficVolumeRef = useRef(trafficVolume)
-  trafficVolumeRef.current = trafficVolume
-
-  // ── Packet analyzer (Wireshark-style): freeze + capture ────────────────────
-  const [inspectorOpen, setInspectorOpen] = useState(false)
-  const [frozen, setFrozen] = useState(false)
-  const [capturedPackets, setCapturedPackets] = useState<PacketInfo[]>([])
-  const [selectedCaptureId, setSelectedCaptureId] = useState<string | null>(null)
-  const frozenRef = useRef(false)
-  frozenRef.current = frozen
+  const ambient = useAmbientSettings()
+  const { enabledProtocols, trafficVolumeRef } = ambient
+  const analyzer = useAnalyzerState()
+  const {
+    inspectorOpen,
+    setInspectorOpen,
+    frozen,
+    setFrozen,
+    capturedPackets,
+    setCapturedPackets,
+    selectedCaptureId,
+    setSelectedCaptureId,
+    frozenRef,
+  } = analyzer
 
   // ── rAF packet-flight engine ───────────────────────────────────────────────
   // Live/DHCP packets are real particles advanced every animation frame, so they
@@ -810,22 +199,6 @@ export default function NetworkBuilderPage() {
   const [flightVersion, bumpFlights] = useReducer((x: number) => (x + 1) & 0xffff, 0)
   const rafRef = useRef<number | null>(null)
   const lastFrameRef = useRef(0)
-
-  // Point (in flow coordinates) a fraction `t` along an edge's hidden motion path.
-  const samplePoint = (
-    edgeId: string,
-    reversed: boolean,
-    t: number,
-  ): { x: number; y: number } | null => {
-    const el = document.getElementById(
-      `${edgeId}-${reversed ? 'mr' : 'mf'}`,
-    ) as SVGPathElement | null
-    if (!el || typeof el.getTotalLength !== 'function') return null
-    const len = el.getTotalLength()
-    if (!len) return null
-    const pt = el.getPointAtLength(Math.min(1, Math.max(0, t)) * len)
-    return { x: pt.x, y: pt.y }
-  }
 
   const runFrame = useCallback(() => {
     const now = performance.now()
@@ -899,7 +272,7 @@ export default function NetworkBuilderPage() {
       rafRef.current = null
       lastFrameRef.current = 0
     }
-  }, [])
+  }, [frozenRef])
   const ensureRaf = useCallback(() => {
     if (rafRef.current == null) {
       lastFrameRef.current = 0
@@ -924,7 +297,7 @@ export default function NetworkBuilderPage() {
       })
       if (!next) ensureRaf() // resume the flight loop
     },
-    [ensureRaf],
+    [ensureRaf, frozenRef, setFrozen],
   )
 
   // Clicking any moving packet captures + decodes it and stops the world.
@@ -941,7 +314,7 @@ export default function NetworkBuilderPage() {
     }
     window.addEventListener('netviz:inspectPacket', onInspect)
     return () => window.removeEventListener('netviz:inspectPacket', onInspect)
-  }, [applyFreeze])
+  }, [applyFreeze, frozenRef, setCapturedPackets, setInspectorOpen, setSelectedCaptureId])
 
   // ── Make the whole network react INSTANTLY to any change ───────────────────
   // A signature of only the structural/config state (NOT the constantly-churning
@@ -983,7 +356,7 @@ export default function NetworkBuilderPage() {
     // A user-initiated trace must react just as fast: if a device/link on its
     // route just went down, drop the in-flight packet where it stands.
     checkTraceLivenessRef.current()
-  }, [topoSignature])
+  }, [topoSignature, frozenRef])
 
   // New node ids are `${type}-${++nodeCounter}` — start the counter above every
   // id already on the canvas so a restored autosave can never collide with a
@@ -1445,6 +818,7 @@ export default function NetworkBuilderPage() {
   // ── Concurrent DHCP (DORA) for a single host ───────────────────────────────
   const dhcpInProgressRef = useRef<Set<string>>(new Set())
   const reservedIpsRef = useRef<Set<number>>(new Set())
+  const dhcpWarnedRef = useRef<Set<string>>(new Set())
 
   const startDhcpForHost = useCallback(
     (hostId: string) => {
@@ -1474,20 +848,44 @@ export default function NetworkBuilderPage() {
             (e.data?.linkStatus ?? 'up') !== 'down',
         )
         .map((e) => ({ id: e.id, source: e.source, target: e.target }))
-      const reach = reachableFrom(hostId, simpleEdges)
-      const dhcpNode = flowNodes.find(
-        (n) =>
-          reach.has(n.id) &&
-          data(n).type === 'dhcp' &&
-          data(n).config.dhcp?.enabled &&
-          data(n).config.powered !== false,
+      const { servers, viaRelay, gateways } = dhcpServersReachable(
+        hostId,
+        flowNodes.map((n) => ({
+          id: n.id,
+          type: data(n).type,
+          relay: data(n).config.dhcpRelay === true,
+          // A DHCP server device, or a router / L3 switch / firewall with its own scope switched on.
+          isServer:
+            (data(n).type === 'dhcp' ||
+              ['router', 'l3switch', 'firewall'].includes(data(n).type)) &&
+            data(n).config.dhcp?.enabled === true &&
+            data(n).config.powered !== false,
+        })),
+        simpleEdges,
       )
-      if (!dhcpNode) return
+      const dhcpNode = flowNodes.find((n) => servers.includes(n.id))
+      if (!dhcpNode) {
+        // Said once per host: the retry on every power cycle would otherwise repeat it.
+        if (!dhcpWarnedRef.current.has(hostId)) {
+          dhcpWarnedRef.current.add(hostId)
+          notify(
+            `${hd.config.hostname ?? hd.label}: no DHCP server in its network segment. Broadcasts do not cross a router, L3 switch or firewall; put a DHCP server in this segment or enable DHCP relay on the router.`,
+            'warn',
+          )
+        }
+        return
+      }
+      dhcpWarnedRef.current.delete(hostId)
 
       const cfg = data(dhcpNode).config.dhcp!
       const mask = cfg.subnetMask || '255.255.255.0'
       const cidr = `/${maskToCidr(mask)}`
-      const gw = cfg.gateway || '192.168.1.1'
+      const serverIsRouter = ['router', 'l3switch', 'firewall'].includes(data(dhcpNode).type)
+      // A router serving its own segment is the gateway; its address is the one on its interface.
+      const gw =
+        cfg.gateway ||
+        (serverIsRouter ? data(dhcpNode).config.interfaces?.[0]?.ipAddress : '') ||
+        '192.168.1.1'
       const dns = cfg.dnsServers || '8.8.8.8'
       // Reserve a free address so concurrent hosts never grab the same one
       const used = new Set<number>(reservedIpsRef.current)
@@ -1539,12 +937,15 @@ export default function NetworkBuilderPage() {
                   ),
                 },
               }
-            if (d.type === 'router' && reach.has(n.id) && !d.config.interfaces?.[0]?.ipAddress)
+            if (
+              n.id === (serverIsRouter ? dhcpId : gateways[0]) &&
+              !d.config.interfaces?.[0]?.ipAddress
+            )
               return {
                 ...n,
                 data: { ...d, config: assignIface(d.config, gw, mask, cidr, 'Default gateway') },
               }
-            if (n.id === dhcpId && !d.config.interfaces?.[0]?.ipAddress)
+            if (!serverIsRouter && n.id === dhcpId && !d.config.interfaces?.[0]?.ipAddress)
               return {
                 ...n,
                 data: {
@@ -1570,7 +971,7 @@ export default function NetworkBuilderPage() {
         return
       }
       const back = { path: [...fwd.path].reverse(), edgePath: [...fwd.edgePath].reverse() }
-      notify(`${hostName}: DHCP Discover sent`)
+      notify(`${hostName}: DHCP Discover sent${viaRelay ? ' (relayed by the router)' : ''}`)
       // Decoded DHCP packets for the analyzer (client uses 0.0.0.0 -> broadcast).
       const dhcpSrvIp = data(dhcpNode).config.interfaces?.[0]?.ipAddress || setLastOctet(gw, 2)
       const dpkt = (mt: string, phase: 'request' | 'reply'): PacketInfo =>
@@ -1973,7 +1374,7 @@ export default function NetworkBuilderPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [])
+  }, [trafficVolumeRef])
 
   // ── Node/edge management ────────────────────────────────────────────────────
   const onConnect = useCallback(
@@ -2462,252 +1863,35 @@ export default function NetworkBuilderPage() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      {/* Toolbar — kept to a handful of controls; everything occasional lives in "More" */}
-      <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--glass-bg)] border-b border-[var(--glass-border)] shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
-            {topology?.name ?? 'Network Builder'}
-          </span>
-          {status && <StatusPill status={status} />}
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 max-w-full">
-          <button
-            onClick={undo}
-            disabled={historyRef.current.past.length === 0}
-            className="btn-ghost !px-2"
-            title="Undo (Ctrl+Z)"
-          >
-            <Undo2 size={12} />
-          </button>
-          <button
-            onClick={redo}
-            disabled={historyRef.current.future.length === 0}
-            className="btn-ghost !px-2"
-            title="Redo (Ctrl+Shift+Z)"
-          >
-            <Redo2 size={12} />
-          </button>
-          <button
-            onClick={() => setLiveMode((v) => !v)}
-            className={liveMode ? 'btn-primary' : 'btn-ghost'}
-            title="Toggle live background traffic (hosts request DHCP automatically either way)"
-          >
-            <Activity size={12} />
-            Live{liveMode && <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />}
-          </button>
-          <div className="relative">
-            <button
-              onClick={() => setTrafficPanelOpen((v) => !v)}
-              className={[
-                'btn-ghost !px-2',
-                trafficPanelOpen ? 'bg-white/15 border-white/25 text-[var(--text-primary)]' : '',
-              ].join(' ')}
-              title="Ambient traffic settings — volume & protocol mix"
-            >
-              <SlidersHorizontal size={12} />
-            </button>
-            {trafficPanelOpen && (
-              <>
-                <div
-                  onClick={() => setTrafficPanelOpen(false)}
-                  aria-hidden="true"
-                  className="fixed inset-0 z-40"
-                />
-                <div
-                  className="rounded-lg shadow-2xl p-3"
-                  style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 6px)',
-                    right: 0,
-                    zIndex: 50,
-                    width: 256,
-                    background: 'var(--bg-800)',
-                    border: '1px solid var(--border)',
-                  }}
-                >
-                  <div className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-2">
-                    Live traffic
-                  </div>
-
-                  <div className="flex items-center gap-1.5 mb-3">
-                    <span className="text-[10px] text-[var(--text-muted)] shrink-0">Volume</span>
-                    <div className="flex rounded overflow-hidden border border-white/10 flex-1">
-                      {(['low', 'medium', 'high'] as const).map((v) => (
-                        <button
-                          key={v}
-                          onClick={() => setTrafficVolume(v)}
-                          className={[
-                            'flex-1 px-2 py-1 text-[10px] font-medium capitalize transition-colors border-r border-white/10 last:border-r-0',
-                            trafficVolume === v
-                              ? 'bg-[var(--accent)] text-[var(--bg-950)]'
-                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/10',
-                          ].join(' ')}
-                        >
-                          {v}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
-                    {AMBIENT_PROTOCOLS.map(({ key, label }) => (
-                      <label
-                        key={key}
-                        className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] cursor-pointer select-none"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={enabledProtocols[key]}
-                          onChange={() =>
-                            setEnabledProtocols((prev) => ({ ...prev, [key]: !prev[key] }))
-                          }
-                          className="w-3 h-3 accent-[var(--accent)]"
-                        />
-                        {label}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-          <button
-            onClick={() => setInspectorOpen((v) => !v)}
-            className={inspectorOpen ? 'btn-primary' : 'btn-ghost'}
-            title="Packet analyzer — freeze traffic and click any packet to decode it (Wireshark-style)"
-          >
-            <Layers size={12} />
-            Analyze
-          </button>
-          <div data-tour="toolbar" className="flex items-center gap-2">
-            <SaveButton
-              state={saveState}
-              onClick={handleSave}
-              title={
-                user
-                  ? 'Save to your account (Ctrl+S)'
-                  : 'Save in this browser (Ctrl+S). Sign in to keep it with your account.'
-              }
-            />
-            {selectedNode && (
-              <button onClick={handleDeleteSelected} className="btn-danger">
-                <Trash2 size={11} />
-                Delete
-              </button>
-            )}
-
-            {/* More: Tutorial, Build, Validate, State, Versions, Export, Reset */}
-            <div className="relative pl-2 ml-0.5 border-l border-white/10">
-              <button
-                onClick={() => setMenuOpen((v) => !v)}
-                className={[
-                  'btn-ghost !px-2',
-                  menuOpen ? 'bg-white/15 border-white/25 text-[var(--text-primary)]' : '',
-                ].join(' ')}
-                title="More actions"
-              >
-                <MoreHorizontal size={14} />
-              </button>
-              {menuOpen && (
-                <>
-                  <div
-                    onClick={() => setMenuOpen(false)}
-                    aria-hidden="true"
-                    className="fixed inset-0 z-40"
-                  />
-                  <div
-                    className="rounded-lg shadow-2xl p-1.5 flex flex-col gap-0.5"
-                    style={{
-                      position: 'absolute',
-                      top: 'calc(100% + 6px)',
-                      right: 0,
-                      zIndex: 50,
-                      width: 224,
-                      background: 'var(--bg-800)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    <MenuItem
-                      icon={GraduationCap}
-                      label="Tutorial"
-                      onClick={() => {
-                        setShowTutorial(true)
-                        setMenuOpen(false)
-                      }}
-                    />
-                    <MenuItem
-                      icon={Hammer}
-                      label="Guided build"
-                      disabled={guidedActive}
-                      onClick={() => {
-                        handleStartBuild()
-                        setMenuOpen(false)
-                      }}
-                    />
-                    <div className="my-1 border-t border-[var(--glass-border)]" />
-                    <MenuItem
-                      icon={ShieldCheck}
-                      label="Validate"
-                      active={showValidation}
-                      onClick={() => {
-                        handleSave()
-                        setShowValidation((v) => !v)
-                        setMenuOpen(false)
-                      }}
-                    />
-                    <MenuItem
-                      icon={TerminalSquare}
-                      label="Device state"
-                      active={showState}
-                      onClick={() => {
-                        handleSave()
-                        setShowState((v) => !v)
-                        setMenuOpen(false)
-                      }}
-                    />
-                    <MenuItem
-                      icon={History}
-                      label="Versions"
-                      active={showVersions}
-                      onClick={() => {
-                        handleSave()
-                        setShowVersions((v) => !v)
-                        setMenuOpen(false)
-                      }}
-                    />
-                    <div className="my-1 border-t border-[var(--glass-border)]" />
-                    <MenuItem
-                      icon={Download}
-                      label="Export configs"
-                      onClick={async () => {
-                        setMenuOpen(false)
-                        if (!topology?.id) return
-                        await handleSave()
-                        const { data } = await networkApi.topologyConfig(topology.id)
-                        const url = URL.createObjectURL(new Blob([data], { type: 'text/plain' }))
-                        const a = document.createElement('a')
-                        a.href = url
-                        a.download = `${(topology.name ?? 'network').replace(/\s+/g, '-')}.cfg`
-                        a.click()
-                        URL.revokeObjectURL(url)
-                      }}
-                    />
-                    <MenuItem
-                      icon={RefreshCw}
-                      label="Reset canvas"
-                      danger
-                      onClick={() => {
-                        setMenuOpen(false)
-                        handleReset()
-                      }}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      <BuilderToolbar
+        topology={topology}
+        status={status}
+        user={user}
+        selectedNode={selectedNode}
+        ambient={ambient}
+        analyzer={analyzer}
+        canUndo={historyRef.current.past.length > 0}
+        canRedo={historyRef.current.future.length > 0}
+        undo={undo}
+        redo={redo}
+        liveMode={liveMode}
+        setLiveMode={setLiveMode}
+        menuOpen={menuOpen}
+        setMenuOpen={setMenuOpen}
+        saveState={saveState}
+        handleSave={handleSave}
+        handleDeleteSelected={handleDeleteSelected}
+        handleReset={handleReset}
+        handleStartBuild={handleStartBuild}
+        guidedActive={guidedActive}
+        showValidation={showValidation}
+        showState={showState}
+        showVersions={showVersions}
+        setShowValidation={setShowValidation}
+        setShowState={setShowState}
+        setShowVersions={setShowVersions}
+        setShowTutorial={setShowTutorial}
+      />
 
       {/* Packet Sender toolbar */}
       <PacketSender

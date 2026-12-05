@@ -263,6 +263,8 @@ export interface NetworkNodeConfig {
   firewallRules?: FirewallRule[]
   vlans?: VlanConfig[]
   dhcp?: DhcpConfig
+  /** Router / L3 switch / firewall: forwards DHCP broadcasts as unicast to a server elsewhere (ip helper-address). */
+  dhcpRelay?: boolean
   dns?: DnsConfig
   services?: ServiceConfig[]
   webPage?: WebPage

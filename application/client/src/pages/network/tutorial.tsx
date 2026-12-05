@@ -244,7 +244,9 @@ const STEPS: Step[] = [
         <ul className="mt-2 space-y-1 list-disc list-inside text-[var(--text-secondary)]">
           <li>
             <b>DHCP</b> — pool, gateway, DNS &amp; lease time; lives in the server segment and hands
-            every endpoint its address
+            every endpoint its address. A request is a broadcast, so it stops at the first router or
+            firewall: a router can run its own scope, or relay requests to a server in another
+            subnet
           </li>
           <li>
             <b>DNS</b> — A / CNAME / MX records and upstream forwarders
@@ -545,7 +547,7 @@ export default function Tutorial({
             id="tour-step"
             value={i}
             onChange={(e) => setI(Number(e.target.value))}
-            className="h-7 w-24 shrink-0 rounded border border-[var(--border)] bg-[var(--bg-800)] px-1 font-mono text-[10px] text-[var(--text-muted)]"
+            className="h-7 w-28 shrink-0 truncate rounded border border-[var(--border)] bg-[var(--bg-800)] px-1 font-mono text-[10px] text-[var(--text-muted)]"
           >
             {STEPS.map((step, idx) => (
               <option key={idx} value={idx}>
