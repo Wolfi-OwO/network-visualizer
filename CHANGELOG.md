@@ -1,3 +1,7 @@
+## [v2.16.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.16.2) — 2026-12-05
+
+Split the builder page, toolbar, inspector, properties panel and packet simulator into modules; kept long status messages inside the toolbar; no other behaviour change.
+
 ## [v2.16.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.16.1) — 2026-12-05
 
 DHCP broadcasts stay inside their network segment unless a router relays them; routers can run their own DHCP scope; firewall rule form no longer clipped; wrapped builder palette descriptions.
