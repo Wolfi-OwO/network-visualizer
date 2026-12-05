@@ -76,6 +76,7 @@ import GuidedBuild from './guided-build.tsx'
 import ValidationPanel from './validation-panel.tsx'
 import DeviceStatePanel from './device-state-panel.tsx'
 import VersionsPanel from './versions-panel.tsx'
+import { dhcpServersReachable, reachableFrom } from './dhcp-domain.ts'
 import PacketInspector from './packet-inspector.tsx'
 import {
   buildPacket,
@@ -183,27 +184,6 @@ function setLastOctet(ip: string, last: number): string {
   const p = ip.split('.')
   if (p.length === 4) p[3] = String(last)
   return p.join('.')
-}
-// All node ids reachable from `start` across the (undirected) edges
-function reachableFrom(start: string, edges: { source: string; target: string }[]): Set<string> {
-  const adj = new Map<string, string[]>()
-  for (const e of edges) {
-    if (!adj.has(e.source)) adj.set(e.source, [])
-    if (!adj.has(e.target)) adj.set(e.target, [])
-    adj.get(e.source)!.push(e.target)
-    adj.get(e.target)!.push(e.source)
-  }
-  const seen = new Set([start])
-  const q = [start]
-  while (q.length) {
-    const c = q.shift()!
-    for (const nb of adj.get(c) ?? [])
-      if (!seen.has(nb)) {
-        seen.add(nb)
-        q.push(nb)
-      }
-  }
-  return seen
 }
 // Shortest path (node ids + edge ids) between two nodes over the links
 function findPath(
@@ -1445,6 +1425,7 @@ export default function NetworkBuilderPage() {
   // ── Concurrent DHCP (DORA) for a single host ───────────────────────────────
   const dhcpInProgressRef = useRef<Set<string>>(new Set())
   const reservedIpsRef = useRef<Set<number>>(new Set())
+  const dhcpWarnedRef = useRef<Set<string>>(new Set())
 
   const startDhcpForHost = useCallback(
     (hostId: string) => {
@@ -1474,20 +1455,44 @@ export default function NetworkBuilderPage() {
             (e.data?.linkStatus ?? 'up') !== 'down',
         )
         .map((e) => ({ id: e.id, source: e.source, target: e.target }))
-      const reach = reachableFrom(hostId, simpleEdges)
-      const dhcpNode = flowNodes.find(
-        (n) =>
-          reach.has(n.id) &&
-          data(n).type === 'dhcp' &&
-          data(n).config.dhcp?.enabled &&
-          data(n).config.powered !== false,
+      const { servers, viaRelay, gateways } = dhcpServersReachable(
+        hostId,
+        flowNodes.map((n) => ({
+          id: n.id,
+          type: data(n).type,
+          relay: data(n).config.dhcpRelay === true,
+          // A DHCP server device, or a router / L3 switch / firewall with its own scope switched on.
+          isServer:
+            (data(n).type === 'dhcp' ||
+              ['router', 'l3switch', 'firewall'].includes(data(n).type)) &&
+            data(n).config.dhcp?.enabled === true &&
+            data(n).config.powered !== false,
+        })),
+        simpleEdges,
       )
-      if (!dhcpNode) return
+      const dhcpNode = flowNodes.find((n) => servers.includes(n.id))
+      if (!dhcpNode) {
+        // Said once per host: the retry on every power cycle would otherwise repeat it.
+        if (!dhcpWarnedRef.current.has(hostId)) {
+          dhcpWarnedRef.current.add(hostId)
+          notify(
+            `${hd.config.hostname ?? hd.label}: no DHCP server in its network segment. Broadcasts do not cross a router, L3 switch or firewall; put a DHCP server in this segment or enable DHCP relay on the router.`,
+            'warn',
+          )
+        }
+        return
+      }
+      dhcpWarnedRef.current.delete(hostId)
 
       const cfg = data(dhcpNode).config.dhcp!
       const mask = cfg.subnetMask || '255.255.255.0'
       const cidr = `/${maskToCidr(mask)}`
-      const gw = cfg.gateway || '192.168.1.1'
+      const serverIsRouter = ['router', 'l3switch', 'firewall'].includes(data(dhcpNode).type)
+      // A router serving its own segment is the gateway; its address is the one on its interface.
+      const gw =
+        cfg.gateway ||
+        (serverIsRouter ? data(dhcpNode).config.interfaces?.[0]?.ipAddress : '') ||
+        '192.168.1.1'
       const dns = cfg.dnsServers || '8.8.8.8'
       // Reserve a free address so concurrent hosts never grab the same one
       const used = new Set<number>(reservedIpsRef.current)
@@ -1539,12 +1544,15 @@ export default function NetworkBuilderPage() {
                   ),
                 },
               }
-            if (d.type === 'router' && reach.has(n.id) && !d.config.interfaces?.[0]?.ipAddress)
+            if (
+              n.id === (serverIsRouter ? dhcpId : gateways[0]) &&
+              !d.config.interfaces?.[0]?.ipAddress
+            )
               return {
                 ...n,
                 data: { ...d, config: assignIface(d.config, gw, mask, cidr, 'Default gateway') },
               }
-            if (n.id === dhcpId && !d.config.interfaces?.[0]?.ipAddress)
+            if (!serverIsRouter && n.id === dhcpId && !d.config.interfaces?.[0]?.ipAddress)
               return {
                 ...n,
                 data: {
@@ -1570,7 +1578,7 @@ export default function NetworkBuilderPage() {
         return
       }
       const back = { path: [...fwd.path].reverse(), edgePath: [...fwd.edgePath].reverse() }
-      notify(`${hostName}: DHCP Discover sent`)
+      notify(`${hostName}: DHCP Discover sent${viaRelay ? ' (relayed by the router)' : ''}`)
       // Decoded DHCP packets for the analyzer (client uses 0.0.0.0 -> broadcast).
       const dhcpSrvIp = data(dhcpNode).config.interfaces?.[0]?.ipAddress || setLastOctet(gw, 2)
       const dpkt = (mt: string, phase: 'request' | 'reply'): PacketInfo =>
