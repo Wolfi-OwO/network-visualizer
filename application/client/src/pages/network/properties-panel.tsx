@@ -32,14 +32,7 @@ import type {
 import { meta, canHostServices, hardwareFor, isWireless } from './device-catalog.tsx'
 
 type PropsTab =
-  | 'info'
-  | 'interfaces'
-  | 'routing'
-  | 'firewall'
-  | 'vlans'
-  | 'dhcp'
-  | 'dns'
-  | 'services'
+  'info' | 'interfaces' | 'routing' | 'firewall' | 'vlans' | 'dhcp' | 'dns' | 'services'
 
 // Security zones a device can be assigned to
 const SECURITY_ZONES = [
