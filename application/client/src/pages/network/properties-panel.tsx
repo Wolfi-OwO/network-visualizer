@@ -32,7 +32,14 @@ import type {
 import { meta, canHostServices, hardwareFor, isWireless } from './device-catalog.tsx'
 
 type PropsTab =
-  'info' | 'interfaces' | 'routing' | 'firewall' | 'vlans' | 'dhcp' | 'dns' | 'services'
+  | 'info'
+  | 'interfaces'
+  | 'routing'
+  | 'firewall'
+  | 'vlans'
+  | 'dhcp'
+  | 'dns'
+  | 'services'
 
 // Security zones a device can be assigned to
 const SECURITY_ZONES = [
@@ -362,7 +369,7 @@ function FirewallRuleRow({
       </div>
       {open && (
         <div className="px-2 pb-2 border-t border-[var(--border)] space-y-1.5 pt-1.5">
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Field label="Description">
               <TinyInput
                 value={rule.description}
@@ -750,7 +757,8 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
     if (id === 'routing') return ['router', 'firewall', 'server'].includes(node.type)
     if (id === 'firewall') return ['router', 'firewall'].includes(node.type)
     if (id === 'vlans') return ['switch', 'router'].includes(node.type)
-    if (id === 'dhcp') return ['dhcp', 'router', 'server'].includes(node.type)
+    if (id === 'dhcp')
+      return ['dhcp', 'router', 'l3switch', 'firewall', 'server'].includes(node.type)
     if (id === 'dns') return ['dns', 'www', 'server'].includes(node.type)
     if (id === 'services') return canHostServices(node.type)
     return false
@@ -1134,6 +1142,31 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
         {/* ── DHCP ── */}
         {tab === 'dhcp' && (
           <div className="p-3 space-y-2">
+            {['router', 'l3switch', 'firewall'].includes(node.type) && (
+              <div className="rounded-md border border-[var(--border)] p-2 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                    DHCP relay (ip helper-address)
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={config.dhcpRelay === true}
+                    aria-label="DHCP relay"
+                    onClick={() => push({ dhcpRelay: config.dhcpRelay !== true })}
+                    className={`w-8 h-4 rounded-full transition-colors relative ${config.dhcpRelay ? 'bg-[var(--green)]' : 'bg-[var(--bg-600)]'}`}
+                  >
+                    <span
+                      className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all ${config.dhcpRelay ? 'left-4' : 'left-0.5'}`}
+                    />
+                  </button>
+                </div>
+                <p className="text-[10px] text-[var(--text-muted)]">
+                  DHCP requests are broadcasts and stop at this device. With the relay on, it passes
+                  them on to a DHCP server in another subnet.
+                </p>
+              </div>
+            )}
             {!dhcp ? (
               <div className="text-center py-6 space-y-3">
                 <p className="text-[11px] text-[var(--text-muted)]">
