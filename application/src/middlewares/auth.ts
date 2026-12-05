@@ -1,6 +1,9 @@
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import { verifySession, SESSION_COOKIE } from '../lib/jwt.js';
 import { UnauthorizedError, ForbiddenError } from '../lib/errors.js';
+import { config } from '../config/index.js';
+import { findOrCreateUser } from '../services/auth-service.js';
+import { UserModel } from '../db/models/user.model.js';
 
 export interface AuthUser {
   id: string;
@@ -23,8 +26,41 @@ function bearer(req: Request): string | undefined {
   return h?.startsWith('Bearer ') ? h.slice(7) : undefined;
 }
 
+/** The one account test mode runs as; created on first use, with the admin role so every page can be tried. */
+let testUser: Promise<AuthUser> | undefined;
+function testModeUser(): Promise<AuthUser> {
+  testUser ??= findOrCreateUser({
+    provider: 'local',
+    providerId: 'test-mode-user',
+    email: 'test-user@test-mode.invalid',
+    name: 'Test user',
+  }).then(async (u) => {
+    // Stored as admin too, so /auth/me and the pages that read the stored role agree with what the API allows.
+    if (u.role !== 'admin') await UserModel.updateOne({ id: u.id }, { role: 'admin' });
+    return { id: u.id, email: u.email, name: u.name, role: 'admin' };
+  });
+  // A failed lookup must not be remembered for the life of the process.
+  testUser.catch(() => {
+    testUser = undefined;
+  });
+  return testUser;
+}
+
+/** Test mode has no accounts to sign into: the routes that would open one answer 403. */
+export function refuseInTestMode(_req: Request, _res: Response, next: NextFunction): void {
+  next(config.testMode ? new ForbiddenError('Sign-in is switched off in test mode.') : undefined);
+}
+
 /** Populate req.user from the session cookie / bearer token (if present). */
 export function authenticate(req: Request, _res: Response, next: NextFunction): void {
+  if (config.testMode) {
+    // Whatever the caller sent, in test mode they are the test user.
+    testModeUser().then((user) => {
+      req.user = user;
+      next();
+    }, next);
+    return;
+  }
   const token = (req.cookies?.[SESSION_COOKIE] as string | undefined) ?? bearer(req);
   const payload = token ? verifySession(token) : null;
   if (payload)

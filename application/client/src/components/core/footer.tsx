@@ -1,8 +1,26 @@
 import { Code2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { appConfig } from '../../config/index.ts'
 
+// True when the server runs in test mode (no sign-in, everyone is the test user); asked once, quietly.
+function useTestMode(): boolean {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/info')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info: { testMode?: boolean } | null) => alive && setOn(info?.testMode === true))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+  return on
+}
+
 export default function Footer() {
+  const testMode = useTestMode()
   const year = new Date().getFullYear()
   const shortRev = appConfig.revision ? appConfig.revision.slice(0, 7) : ''
   // Full build metadata shown on hover (OCI image annotations).
@@ -31,6 +49,14 @@ export default function Footer() {
 
         {/* Centre: project and version, hover for the full build metadata */}
         <div className="order-last hidden justify-self-end py-3 sm:block lg:order-none lg:justify-self-center lg:py-0">
+          {testMode && (
+            <span
+              title="Sign-in is off: everyone is the test user."
+              className="mr-2 inline-flex items-center rounded-lg border border-[var(--accent)] px-2.5 py-1 font-mono text-[12px] font-semibold uppercase tracking-wide text-[var(--accent)]"
+            >
+              Test mode
+            </span>
+          )}
           <a
             href={appConfig.repoUrl}
             target="_blank"
