@@ -1,4 +1,3 @@
-import { Packet } from '../types/index.js';
 import { BROADCAST_MAC, GATEWAY, Host, LOCAL_SERVERS } from './packet-sim-hosts.js';
 import {
   hex16,
