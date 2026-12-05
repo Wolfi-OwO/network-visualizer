@@ -34,11 +34,7 @@ import { isDhcpClient, meta } from './device-catalog.tsx'
 import { edgeTypes, type PacketEdgeData, type PacketEdgeState } from './packet-edge.tsx'
 import { PacketFlightLayer, type Flight } from './packet-flight-layer.tsx'
 import NodePalette from './node-palette.tsx'
-import PropertiesPanel from './properties-panel.tsx'
-import EdgePropertiesPanel from './edge-properties-panel.tsx'
-import ResizablePanel from '../../components/core/resizable-panel.tsx'
 import PacketSender from './packet-sender.tsx'
-import TracePanel from './trace-panel.tsx'
 import Tutorial, { TUTORIAL_SEEN_KEY } from './tutorial.tsx'
 import GuidedBuild from './guided-build.tsx'
 import ValidationPanel from './validation-panel.tsx'
@@ -54,8 +50,8 @@ import { findPath, reachableFrom } from './graph.ts'
 import { getEdgeState, getNodeHighlight } from './trace-view.ts'
 import { ResultOverlay } from './result-overlay.tsx'
 import { BuilderToolbar } from './builder-toolbar.tsx'
+import { BuilderInspector } from './builder-inspector.tsx'
 import { VOLUME, ambientFamily, type AmbientProtocol } from './ambient-traffic.ts'
-import PacketInspector from './packet-inspector.tsx'
 import {
   buildPacket,
   buildArp,
@@ -179,17 +175,8 @@ export default function NetworkBuilderPage() {
   const ambient = useAmbientSettings()
   const { enabledProtocols, trafficVolumeRef } = ambient
   const analyzer = useAnalyzerState()
-  const {
-    inspectorOpen,
-    setInspectorOpen,
-    frozen,
-    setFrozen,
-    capturedPackets,
-    setCapturedPackets,
-    selectedCaptureId,
-    setSelectedCaptureId,
-    frozenRef,
-  } = analyzer
+  const { setInspectorOpen, setFrozen, setCapturedPackets, setSelectedCaptureId, frozenRef } =
+    analyzer
 
   // ── rAF packet-flight engine ───────────────────────────────────────────────
   // Live/DHCP packets are real particles advanced every animation frame, so they
@@ -2058,66 +2045,23 @@ export default function NetworkBuilderPage() {
           )}
         </div>
 
-        {/* Right inspector (resizable): packet analyzer > trace > edge > node */}
-        {inspectorOpen && (
-          <ResizablePanel
-            onBackdropClick={() => {
-              setInspectorOpen(false)
-              if (frozenRef.current) applyFreeze(false)
-            }}
-          >
-            <PacketInspector
-              packets={capturedPackets}
-              selectedId={selectedCaptureId}
-              frozen={frozen}
-              onSelect={setSelectedCaptureId}
-              onClear={() => {
-                setCapturedPackets([])
-                setSelectedCaptureId(null)
-              }}
-              onToggleFreeze={() => applyFreeze(!frozen)}
-              onClose={() => {
-                setInspectorOpen(false)
-                if (frozenRef.current) applyFreeze(false)
-              }}
-            />
-          </ResizablePanel>
-        )}
-        {!inspectorOpen && traceResult && (
-          <ResizablePanel onBackdropClick={clearTrace}>
-            <TracePanel result={traceResult} activeStep={traceStep} onClose={clearTrace} />
-          </ResizablePanel>
-        )}
-        {!traceResult && selectedEdge && (
-          <ResizablePanel onBackdropClick={() => setSelectedEdgeId(null)}>
-            <EdgePropertiesPanel
-              edge={selectedEdge}
-              sourceName={nodeName(selectedEdge.source)}
-              targetName={nodeName(selectedEdge.target)}
-              canConfigureWan={
-                ['router', 'l3switch'].includes(
-                  allNetNodes.find((n) => n.id === selectedEdge.source)?.type ?? '',
-                ) &&
-                ['router', 'l3switch'].includes(
-                  allNetNodes.find((n) => n.id === selectedEdge.target)?.type ?? '',
-                )
-              }
-              onConfigureWanLink={() => configureWanLink(selectedEdge.id)}
-              onChange={handleEdgeDataChange}
-              onDelete={handleDeleteEdge}
-              onClose={() => setSelectedEdgeId(null)}
-            />
-          </ResizablePanel>
-        )}
-        {!traceResult && !selectedEdge && selectedNode && (
-          <ResizablePanel onBackdropClick={() => setSelectedNodeId(null)}>
-            <PropertiesPanel
-              node={selectedNode}
-              onClose={() => setSelectedNodeId(null)}
-              onChange={handleNodeConfigChange}
-            />
-          </ResizablePanel>
-        )}
+        <BuilderInspector
+          analyzer={analyzer}
+          applyFreeze={applyFreeze}
+          traceResult={traceResult}
+          traceStep={traceStep}
+          clearTrace={clearTrace}
+          selectedEdge={selectedEdge}
+          selectedNode={selectedNode}
+          allNetNodes={allNetNodes}
+          nodeName={nodeName}
+          configureWanLink={configureWanLink}
+          handleEdgeDataChange={handleEdgeDataChange}
+          handleDeleteEdge={handleDeleteEdge}
+          handleNodeConfigChange={handleNodeConfigChange}
+          setSelectedEdgeId={setSelectedEdgeId}
+          setSelectedNodeId={setSelectedNodeId}
+        />
       </div>
 
       <Tutorial
