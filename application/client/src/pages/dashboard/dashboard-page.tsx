@@ -22,6 +22,7 @@ const PROTO_COLORS: Record<string, string> = {
 const POLL_MS = 5000 // totals and protocol mix; the rate itself comes from the live stream
 const HISTORY = 40 // seconds shown in the graph
 const SMOOTH_WINDOW_MS = 2500
+const DELAY = 1500 // ms the graph runs behind the clock; must be at least one bucket plus the packet latency
 
 /** The saved network drawn to scale from its own coordinates: the page shows what was built, not a count of it. */
 function TopologyPlan({ topology }: { topology: NetworkTopology }) {
@@ -106,35 +107,48 @@ function TopologyPlan({ topology }: { topology: NetworkTopology }) {
 }
 
 /**
- * Packets per second over the last HISTORY seconds, built from the individual arrivals so the window slides a
- * little with every frame instead of jumping once per poll. Points are joined with a smooth curve.
+ * Packets per second over the last HISTORY seconds, shown DELAY behind real time. The buckets are whole wall-clock seconds, so a finished second's
+ * value never changes again, and the curve scrolls left at a steady speed as time passes. The earlier version cut the
+ * buckets backwards from "now" on every frame, which re-sorted the same packets into different buckets 12 times a
+ * second: the whole line wobbled instead of moving, and the scale jumped whenever the highest second left the window.
  */
 function LiveGraph({ arrivals, now }: { arrivals: { t: number; n: number }[]; now: number }) {
   const W = 320
   const H = 56
   const STEP = 1000
-  // one value per second, the newest second ending exactly at `now`
-  const values: number[] = []
-  for (let i = HISTORY; i >= 0; i -= 1) {
-    const to = now - i * STEP
-    const from = to - STEP
+  const WINDOW = HISTORY * STEP
+  // The graph shows a moment that is already over: its right edge is DELAY behind the clock, so every second drawn
+  // is fully counted and the line has no half-filled newest second that would creep up and down as packets land.
+  const view = now - DELAY
+  const end = Math.floor(view / STEP) * STEP
+  const start = view - WINDOW
+  const points: { x: number; v: number }[] = []
+  // one bucket past the right edge, so the line is interpolated between two finished seconds instead of ending in a guess
+  for (let k = -HISTORY - 1; k <= 1; k += 1) {
+    const to = end + k * STEP
     let n = 0
-    for (const a of arrivals) if (a.t > from && a.t <= to) n += a.n
-    values.push(n)
+    for (const a of arrivals) if (a.t > to - STEP && a.t <= to) n += a.n
+    // a bucket sits at the middle of its second, so it moves left continuously with time
+    points.push({ x: ((to - STEP / 2 - start) / WINDOW) * W, v: n })
   }
-  const max = Math.max(10, ...values)
-  const x = (i: number) => (i / HISTORY) * W
+  // Scale follows the peak with a delay (up quickly, down slowly) so one big second leaving does not rescale everything.
+  const scale = useRef(10)
+  const peak = Math.max(10, ...points.map((p) => p.v))
+  scale.current += (peak - scale.current) * (peak > scale.current ? 0.3 : 0.03)
+  const max = scale.current
+
+  const x = (i: number) => points[i].x
   const y = (v: number) => H - 4 - (v / max) * (H - 10)
-  let d = `M ${x(0).toFixed(1)} ${y(values[0]).toFixed(1)}`
-  for (let i = 1; i < values.length; i += 1) {
+  let d = `M ${x(0).toFixed(1)} ${y(points[0].v).toFixed(1)}`
+  for (let i = 1; i < points.length; i += 1) {
     const cx = (x(i - 1) + x(i)) / 2
-    d += ` C ${cx.toFixed(1)} ${y(values[i - 1]).toFixed(1)}, ${cx.toFixed(1)} ${y(values[i]).toFixed(1)}, ${x(i).toFixed(1)} ${y(values[i]).toFixed(1)}`
+    d += ` C ${cx.toFixed(1)} ${y(points[i - 1].v).toFixed(1)}, ${cx.toFixed(1)} ${y(points[i].v).toFixed(1)}, ${x(i).toFixed(1)} ${y(points[i].v).toFixed(1)}`
   }
-  const area = `${d} L ${W} ${H} L 0 ${H} Z`
+  const area = `${d} L ${W} ${H} L ${x(0).toFixed(1)} ${H} Z`
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="h-14 w-full"
+      className="h-14 w-full overflow-hidden"
       aria-hidden="true"
       preserveAspectRatio="none"
     >
