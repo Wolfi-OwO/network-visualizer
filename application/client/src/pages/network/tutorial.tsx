@@ -244,7 +244,9 @@ const STEPS: Step[] = [
         <ul className="mt-2 space-y-1 list-disc list-inside text-[var(--text-secondary)]">
           <li>
             <b>DHCP</b> — pool, gateway, DNS &amp; lease time; lives in the server segment and hands
-            every endpoint its address
+            every endpoint its address. A request is a broadcast, so it stops at the first router or
+            firewall: a router can run its own scope, or relay requests to a server in another
+            subnet
           </li>
           <li>
             <b>DNS</b> — A / CNAME / MX records and upstream forwarders

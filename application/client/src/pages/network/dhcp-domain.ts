@@ -38,7 +38,7 @@ export function dhcpServersReachable(
   hostId: string,
   nodes: { id: string; type: string; relay: boolean; isServer: boolean }[],
   edges: { source: string; target: string }[],
-): { servers: string[]; viaRelay: boolean } {
+): { servers: string[]; viaRelay: boolean; gateways: string[] } {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const adj = new Map<string, string[]>()
   for (const e of edges) {
@@ -50,11 +50,13 @@ export function dhcpServersReachable(
   const segment = new Set([hostId])
   const queue = [hostId]
   const relays: string[] = []
+  const gateways: string[] = []
   while (queue.length) {
     const cur = queue.shift()!
     const here = byId.get(cur)
     // A router, L3 switch or firewall is part of the segment (it has an interface in it) but the broadcast ends there.
     if (here && cur !== hostId && L3_TYPES.has(here.type)) {
+      gateways.push(cur)
       if (here.relay) relays.push(cur)
       continue
     }
@@ -68,5 +70,9 @@ export function dhcpServersReachable(
   const beyond = new Set<string>()
   for (const relay of relays) for (const id of reachableFrom(relay, edges)) beyond.add(id)
   const remote = [...beyond].filter((id) => !segment.has(id) && byId.get(id)?.isServer)
-  return { servers: [...local, ...remote], viaRelay: local.length === 0 && remote.length > 0 }
+  return {
+    servers: [...local, ...remote],
+    viaRelay: local.length === 0 && remote.length > 0,
+    gateways,
+  }
 }

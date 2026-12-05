@@ -92,4 +92,33 @@ describe('client/dhcp-domain', () => {
     assert.equal(r.servers[0], 'local');
     assert.equal(r.viaRelay, false);
   });
+
+  it('lets a router that runs its own DHCP scope serve the hosts behind it, and names it their gateway', () => {
+    const nodes = [
+      node('pc', 'pc'),
+      node('sw', 'switch'),
+      node('home', 'router', { isServer: true }),
+      node('isp', 'router'),
+    ];
+    const r = dhcpServersReachable('pc', nodes, [
+      link('pc', 'sw'),
+      link('sw', 'home'),
+      link('home', 'isp'),
+    ]);
+    assert.deepEqual(r.servers, ['home']);
+    assert.deepEqual(r.gateways, ['home']);
+    assert.equal(r.viaRelay, false);
+  });
+
+  it('keeps every router with its own scope to its own side: two routers, two scopes', () => {
+    const nodes = [
+      node('a', 'pc'),
+      node('r1', 'router', { isServer: true }),
+      node('r2', 'router', { isServer: true }),
+      node('b', 'pc'),
+    ];
+    const edges = [link('a', 'r1'), link('r1', 'r2'), link('r2', 'b')];
+    assert.deepEqual(dhcpServersReachable('a', nodes, edges).servers, ['r1']);
+    assert.deepEqual(dhcpServersReachable('b', nodes, edges).servers, ['r2']);
+  });
 });

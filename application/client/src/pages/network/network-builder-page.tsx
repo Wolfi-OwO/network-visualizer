@@ -1455,14 +1455,16 @@ export default function NetworkBuilderPage() {
             (e.data?.linkStatus ?? 'up') !== 'down',
         )
         .map((e) => ({ id: e.id, source: e.source, target: e.target }))
-      const { servers, viaRelay } = dhcpServersReachable(
+      const { servers, viaRelay, gateways } = dhcpServersReachable(
         hostId,
         flowNodes.map((n) => ({
           id: n.id,
           type: data(n).type,
           relay: data(n).config.dhcpRelay === true,
+          // A DHCP server device, or a router / L3 switch / firewall with its own scope switched on.
           isServer:
-            data(n).type === 'dhcp' &&
+            (data(n).type === 'dhcp' ||
+              ['router', 'l3switch', 'firewall'].includes(data(n).type)) &&
             data(n).config.dhcp?.enabled === true &&
             data(n).config.powered !== false,
         })),
@@ -1485,7 +1487,12 @@ export default function NetworkBuilderPage() {
       const cfg = data(dhcpNode).config.dhcp!
       const mask = cfg.subnetMask || '255.255.255.0'
       const cidr = `/${maskToCidr(mask)}`
-      const gw = cfg.gateway || '192.168.1.1'
+      const serverIsRouter = ['router', 'l3switch', 'firewall'].includes(data(dhcpNode).type)
+      // A router serving its own segment is the gateway; its address is the one on its interface.
+      const gw =
+        cfg.gateway ||
+        (serverIsRouter ? data(dhcpNode).config.interfaces?.[0]?.ipAddress : '') ||
+        '192.168.1.1'
       const dns = cfg.dnsServers || '8.8.8.8'
       // Reserve a free address so concurrent hosts never grab the same one
       const used = new Set<number>(reservedIpsRef.current)
@@ -1537,12 +1544,15 @@ export default function NetworkBuilderPage() {
                   ),
                 },
               }
-            if (d.type === 'router' && reach.has(n.id) && !d.config.interfaces?.[0]?.ipAddress)
+            if (
+              n.id === (serverIsRouter ? dhcpId : gateways[0]) &&
+              !d.config.interfaces?.[0]?.ipAddress
+            )
               return {
                 ...n,
                 data: { ...d, config: assignIface(d.config, gw, mask, cidr, 'Default gateway') },
               }
-            if (n.id === dhcpId && !d.config.interfaces?.[0]?.ipAddress)
+            if (!serverIsRouter && n.id === dhcpId && !d.config.interfaces?.[0]?.ipAddress)
               return {
                 ...n,
                 data: {
