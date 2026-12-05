@@ -1,29 +1,5 @@
 // Which DHCP servers a host can reach. Kept apart from the page so it can be tested with plain topologies.
-
-// All node ids reachable from `start` across the (undirected) edges
-export function reachableFrom(
-  start: string,
-  edges: { source: string; target: string }[],
-): Set<string> {
-  const adj = new Map<string, string[]>()
-  for (const e of edges) {
-    if (!adj.has(e.source)) adj.set(e.source, [])
-    if (!adj.has(e.target)) adj.set(e.target, [])
-    adj.get(e.source)!.push(e.target)
-    adj.get(e.target)!.push(e.source)
-  }
-  const seen = new Set([start])
-  const q = [start]
-  while (q.length) {
-    const c = q.shift()!
-    for (const nb of adj.get(c) ?? [])
-      if (!seen.has(nb)) {
-        seen.add(nb)
-        q.push(nb)
-      }
-  }
-  return seen
-}
+import { reachableFrom } from './graph.ts'
 
 // Devices that end a broadcast domain: a frame sent to ff:ff:ff:ff:ff:ff is never routed across them.
 const L3_TYPES = new Set(['router', 'l3switch', 'firewall'])

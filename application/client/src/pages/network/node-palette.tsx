@@ -53,7 +53,9 @@ export default function NodePalette({ onDragStart, onActivate }: NodePaletteProp
                     <div className="font-mono text-[11.5px] font-medium text-[var(--text-primary)] truncate">
                       {m.label}
                     </div>
-                    <div className="text-[10px] leading-snug text-[var(--text-muted)]">{m.hint}</div>
+                    <div className="text-[10px] leading-snug text-[var(--text-muted)]">
+                      {m.hint}
+                    </div>
                   </div>
                 </div>
               )
