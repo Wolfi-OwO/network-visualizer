@@ -47,9 +47,12 @@ export const STATUS_STYLE: Record<StatusKind, { Icon: LucideIcon; className: str
 export function StatusPill({ status }: { status: StatusMessage }) {
   const { Icon, className } = STATUS_STYLE[status.kind]
   return (
-    <span className={`flex items-center gap-1.5 text-[11px] font-mono shrink-0 ${className}`}>
+    <span
+      title={status.text}
+      className={`flex min-w-0 items-center gap-1.5 text-[11px] font-mono ${className}`}
+    >
       <Icon size={12} className="shrink-0" />
-      {status.text}
+      <span className="truncate">{status.text}</span>
     </span>
   )
 }
