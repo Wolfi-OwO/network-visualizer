@@ -1,3 +1,7 @@
+## [v2.16.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.16.0) — 2026-12-05
+
+Test mode: no sign-in, one fixed test user, refused in production.
+
 ## [v2.15.9](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.9) — 2026-12-05
 
 Live packet graph scrolls steadily and runs a moment behind the clock, so it no longer wobbles.
