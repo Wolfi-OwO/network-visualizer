@@ -547,7 +547,7 @@ export default function Tutorial({
             id="tour-step"
             value={i}
             onChange={(e) => setI(Number(e.target.value))}
-            className="h-7 w-24 shrink-0 rounded border border-[var(--border)] bg-[var(--bg-800)] px-1 font-mono text-[10px] text-[var(--text-muted)]"
+            className="h-7 w-28 shrink-0 truncate rounded border border-[var(--border)] bg-[var(--bg-800)] px-1 font-mono text-[10px] text-[var(--text-muted)]"
           >
             {STEPS.map((step, idx) => (
               <option key={idx} value={idx}>
