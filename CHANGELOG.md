@@ -1,3 +1,7 @@
+## [v2.15.9](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.9) — 2026-12-05
+
+Live packet graph scrolls steadily and runs a moment behind the clock, so it no longer wobbles.
+
 ## [v2.15.8](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.15.8) — 2026-12-03
 
 Dependency updates.
