@@ -7,6 +7,8 @@ export interface AppInfo {
   revision: string;
   buildDate: string;
   repositoryUrl: string;
+  /** Present (true) only in test mode: nobody signs in, everybody is the test user. */
+  testMode?: boolean;
 }
 
 export function appInfo(env: NodeJS.ProcessEnv = process.env): AppInfo {
@@ -18,5 +20,6 @@ export function appInfo(env: NodeJS.ProcessEnv = process.env): AppInfo {
     revision: env.APP_REVISION && env.APP_REVISION !== 'unknown' ? env.APP_REVISION : '',
     buildDate: env.APP_BUILD_DATE ?? '',
     repositoryUrl: env.APP_REPOSITORY_URL ?? 'https://github.com/Wolfi-OwO/network-visualizer',
+    ...(env.TEST_MODE === 'true' ? { testMode: true } : {}),
   };
 }

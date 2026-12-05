@@ -9,6 +9,11 @@ export const config = {
   port: Number(process.env.PORT) || 8080,
   /** Runtime environment */
   nodeEnv: process.env.NODE_ENV ?? 'development',
+  /**
+   * Test mode: nobody signs in, every request is the one fixed test user. For trying the app on a laptop or in a
+   * preview without accounts; validateConfig refuses it in production, so it can never open a real deployment.
+   */
+  testMode: process.env.TEST_MODE === 'true',
   /** MongoDB connection string */
   mongoUri: process.env.MONGODB_CONNECTION_STRING || 'mongodb://localhost:27017/netviz',
   /**
@@ -63,6 +68,9 @@ const INSECURE_SECRET = 'dev-insecure-secret-change-me';
  * server entrypoint (not app.ts) so tests can import the app without tripping it.
  */
 export function validateConfig(): void {
+  if (config.testMode && config.nodeEnv === 'production') {
+    throw new Error('TEST_MODE=true is not allowed in production: it switches sign-in off.');
+  }
   if (!isProduction) return;
   // Fatal: a default / weak signing secret is never acceptable in production.
   const errors: string[] = [];
