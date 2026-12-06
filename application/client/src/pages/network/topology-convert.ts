@@ -25,6 +25,8 @@ export function toFlowEdge(e: NetEdge): Edge<PacketEdgeData> {
       bandwidth: e.config?.bandwidth,
       latencyMs: Number.isFinite(lat) ? lat : undefined,
       linkStatus: e.config?.status,
+      medium: e.config?.medium,
+      lengthM: e.config?.lengthM,
     },
   }
 }
@@ -64,6 +66,8 @@ export function toNetEdge(e: Edge<PacketEdgeData>): NetEdge {
       bandwidth: d.bandwidth,
       latency: d.latencyMs != null ? String(d.latencyMs) : undefined,
       status: d.linkStatus,
+      medium: d.medium,
+      lengthM: d.lengthM,
     },
   }
 }

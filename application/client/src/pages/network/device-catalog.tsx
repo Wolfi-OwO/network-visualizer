@@ -29,6 +29,13 @@ import {
   Globe,
   Cloud,
   Box,
+  Zap,
+  Fuel,
+  Sun,
+  Cable,
+  PlugZap,
+  BatteryCharging,
+  ToggleRight,
 } from 'lucide-react'
 import type { NodeType } from '../../types/index.ts'
 
@@ -42,6 +49,7 @@ export type DeviceRole =
   | 'storage'
   | 'endpoint'
   | 'internet'
+  | 'power'
 
 export interface DeviceMeta {
   label: string
@@ -98,6 +106,78 @@ export const DEVICE_META: Record<NodeType, DeviceMeta> = {
     bg: '#1a0d2a',
     role: 'l2',
     hint: 'Layer-1 repeater',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+
+  // ── Power & grid (realistic difficulty) ──
+  power_grid: {
+    label: 'Grid Feed',
+    Icon: Zap,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Utility connection, high voltage',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  generator: {
+    label: 'Generator',
+    Icon: Fuel,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Backup generator',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  solar: {
+    label: 'Solar Array',
+    Icon: Sun,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Output follows the sun',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  transformer: {
+    label: 'Transformer',
+    Icon: Cable,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Steps voltage up or down',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  breaker: {
+    label: 'Breaker',
+    Icon: ToggleRight,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Trips on overload',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  pdu: {
+    label: 'PDU',
+    Icon: PlugZap,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Power strip with breaker',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  ups: {
+    label: 'UPS',
+    Icon: BatteryCharging,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Battery backup',
     canHostServices: false,
     dhcpClient: false,
   },
@@ -409,6 +489,13 @@ const HARDWARE: Partial<Record<NodeType, string[]>> = {
   isp: ['Carrier backbone', 'BGP routers', 'Fibre uplinks'],
   www: ['Global Internet', 'Anycast edge'],
   cloud: ['Cloud region', 'Virtual networking'],
+  power_grid: ['Utility connection', 'Metering'],
+  generator: ['Engine', 'Alternator', 'Fuel tank'],
+  solar: ['Panels', 'Inverter'],
+  transformer: ['Windings', 'Tap changer'],
+  breaker: ['Thermal-magnetic trip', 'Reset lever'],
+  pdu: ['Outlets', 'Breaker'],
+  ups: ['Battery', 'Inverter', 'Charger'],
 }
 
 const WIRELESS_TYPES = new Set<NodeType>(['wifiap', 'laptop', 'phone', 'printer', 'iot'])
@@ -434,3 +521,9 @@ export const PALETTE_CATEGORIES: { category: string; types: NodeType[] }[] = [
   { category: 'Endpoints', types: ['pc', 'laptop', 'phone', 'printer', 'iot'] },
   { category: 'Internet & Cloud', types: ['isp', 'www', 'cloud'] },
 ]
+
+/** Shown in the palette only in the realistic difficulty. */
+export const POWER_PALETTE: { category: string; types: NodeType[] } = {
+  category: 'Power & grid',
+  types: ['power_grid', 'solar', 'generator', 'transformer', 'breaker', 'pdu', 'ups'],
+}

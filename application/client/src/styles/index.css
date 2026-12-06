@@ -701,3 +701,18 @@
 main:focus {
   outline: none;
 }
+
+/* Power lines in the realistic difficulty: a dash train that runs from source to load. */
+@keyframes nv-power-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.nv-power-flow {
+  animation: nv-power-flow 1.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nv-power-flow {
+    animation: none;
+  }
+}

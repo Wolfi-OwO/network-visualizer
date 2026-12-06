@@ -40,6 +40,8 @@ export interface SendPacketRequest {
   srcPort?: number;
   dstPort?: number;
   ttl?: number;
+  /** Devices the client found without power (realistic difficulty): treated as switched off for this trace. */
+  unpoweredNodeIds?: string[];
 }
 
 export type HopAction =

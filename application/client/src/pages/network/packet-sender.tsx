@@ -41,6 +41,12 @@ interface PacketSenderProps {
   onPauseToggle: () => void
 }
 
+function stripGridOff<T extends { gridOff?: boolean }>(config: T): T {
+  const rest = { ...config }
+  delete rest.gridOff
+  return rest
+}
+
 export default function PacketSender({
   nodes,
   topologyId,
@@ -83,7 +89,8 @@ export default function PacketSender({
           type: n.type,
           label: n.label,
           position: n.position,
-          config: n.config,
+          // gridOff is runtime state the page derives; it is sent as unpoweredNodeIds, not stored
+          config: stripGridOff(n.config),
         }))
         const netEdges: NetworkEdge[] = currentEdges.map((e) => ({
           id: e.id,
@@ -103,6 +110,7 @@ export default function PacketSender({
         protocol,
         dstPort: dstPort ? parseInt(dstPort) : undefined,
         ttl: parseInt(ttl) || 64,
+        unpoweredNodeIds: nodes.filter((n) => n.config.gridOff).map((n) => n.id),
         topologyId,
       })
       onTraceResult(data)

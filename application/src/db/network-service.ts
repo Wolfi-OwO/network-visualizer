@@ -60,6 +60,7 @@ export async function updateTopology(
   if (!doc) return null;
   if (updates.name !== undefined) doc.name = updates.name;
   if (updates.description !== undefined) doc.description = updates.description;
+  if (updates.difficulty !== undefined) doc.difficulty = updates.difficulty;
   // Nodes/edges are Schema.Types.Mixed (topology.model.ts) — saved as-is, so
   // any `_links` a caller round-tripped from a GET (or restored from an old
   // snapshot saved before this guard existed) is stripped right here at the

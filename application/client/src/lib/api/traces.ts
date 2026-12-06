@@ -44,6 +44,7 @@ export const send = {
     protocol: 'tcp' | 'udp' | 'icmp'
     dstPort?: number
     ttl?: number
+    unpoweredNodeIds?: string[]
     topologyId?: string
   }) => {
     const { topologyId = 'default', ...body } = params

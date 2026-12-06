@@ -268,6 +268,9 @@ export interface NetworkNodeConfig {
   dns?: DnsConfig
   services?: ServiceConfig[]
   webPage?: WebPage
+  /** Runtime only, never saved: the power grid does not reach this device. */
+  gridOff?: boolean
+  power?: PowerConfig
   powered?: boolean // device power state (undefined = on)
   zone?: string // security zone (Internal/DMZ/External/Management/…)
   osType?: string
@@ -275,6 +278,27 @@ export interface NetworkNodeConfig {
   serialNumber?: string
   mgmtIp?: string
   enabled?: boolean
+}
+
+/** Voltage level of a power line: transmission (hv), distribution (mv) or mains (lv, what devices take). */
+export type PowerVoltage = 'hv' | 'mv' | 'lv'
+
+/** Electrical settings of a power-grid node or of a device's own draw. All values are optional the power model has defaults. */
+export interface PowerConfig {
+  /** Source: peak output in watts. Solar scales it with sunPercent. */
+  capacityW?: number
+  /** Solar: share of the peak output the sun gives right now (0 to 100). */
+  sunPercent?: number
+  /** Breaker, PDU, UPS inverter: the load in watts at which it trips or overloads. */
+  ratingW?: number
+  /** UPS: battery size and charge. */
+  batteryWh?: number
+  chargePercent?: number
+  /** Transformer: voltage it takes in and gives out. */
+  from?: PowerVoltage
+  to?: PowerVoltage
+  /** Device: own draw in watts, replacing the default for its type. */
+  wattsW?: number
 }
 
 export type NodeType =
@@ -306,6 +330,13 @@ export type NodeType =
   | 'isp'
   | 'www'
   | 'cloud'
+  | 'power_grid'
+  | 'generator'
+  | 'solar'
+  | 'transformer'
+  | 'breaker'
+  | 'pdu'
+  | 'ups'
 
 export interface NetworkNode {
   id: string
@@ -329,10 +360,16 @@ export interface NetworkEdge {
     vlan?: number[]
     encapsulation?: string
     status?: 'up' | 'down'
+    /** 'power' for a power line, anything else is a data cable. */
+    medium?: 'data' | 'power'
+    /** Power line: length in metres, which sets its loss. */
+    lengthM?: number
   }
 }
 
 export interface NetworkTopology {
+  /** 'realistic' switches the power grid on. */
+  difficulty?: 'standard' | 'realistic'
   id: string
   name: string
   description?: string

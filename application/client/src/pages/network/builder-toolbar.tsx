@@ -37,6 +37,10 @@ type ToolbarProps = {
   undo: () => void
   redo: () => void
   liveMode: boolean
+  difficulty: 'standard' | 'realistic'
+  setDifficulty: (d: 'standard' | 'realistic') => void
+  viewMode: '2d' | '3d'
+  setViewMode: (v: '2d' | '3d') => void
   setLiveMode: Dispatch<SetStateAction<boolean>>
   menuOpen: boolean
   setMenuOpen: Dispatch<SetStateAction<boolean>>
@@ -69,6 +73,10 @@ export function BuilderToolbar({
   redo,
   liveMode,
   setLiveMode,
+  difficulty,
+  setDifficulty,
+  viewMode,
+  setViewMode,
   menuOpen,
   setMenuOpen,
   saveState,
@@ -119,6 +127,58 @@ export function BuilderToolbar({
         >
           <Redo2 size={12} />
         </button>
+        <div
+          className="flex items-center rounded-[4px] border border-[var(--border-strong)] p-0.5"
+          role="group"
+          aria-label="Difficulty"
+        >
+          {(['standard', 'realistic'] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={difficulty === d}
+              onClick={() => setDifficulty(d)}
+              title={
+                d === 'standard'
+                  ? 'Standard: devices run whenever they are switched on'
+                  : 'Realistic: devices need power from a grid, generator or solar through transformers, breakers and UPS'
+              }
+              className={[
+                'rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition-colors',
+                difficulty === d
+                  ? 'bg-[var(--accent)] text-[var(--bg-950)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+              ].join(' ')}
+            >
+              {d === 'standard' ? 'Standard' : 'Realistic'}
+            </button>
+          ))}
+        </div>
+        <div
+          className="flex items-center rounded-[4px] border border-[var(--border-strong)] p-0.5"
+          role="group"
+          aria-label="View"
+        >
+          {(['2d', '3d'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={viewMode === v}
+              onClick={() => setViewMode(v)}
+              title={
+                v === '2d' ? 'Flat diagram: edit here' : 'Isometric 3D view of the same network'
+              }
+              className={[
+                'rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition-colors',
+                viewMode === v
+                  ? 'bg-[var(--accent)] text-[var(--bg-950)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+              ].join(' ')}
+            >
+              {v.toUpperCase()}
+            </button>
+          ))}
+        </div>
         <button
           onClick={() => setLiveMode((v) => !v)}
           className={liveMode ? 'btn-primary' : 'btn-ghost'}

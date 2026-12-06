@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { X } from 'lucide-react'
 import { getBezierPath, EdgeLabelRenderer, useInternalNode, Position } from '@xyflow/react'
 import type { EdgeProps, InternalNode } from '@xyflow/react'
+import { VOLTAGE_COLOR, formatWatts, usePower } from './power-context.tsx'
 
 export type PacketEdgeState = 'idle' | 'dimmed' | 'path' | 'active' | 'done' | 'blocked'
 
@@ -15,6 +16,9 @@ export interface PacketEdgeData extends Record<string, unknown> {
   bandwidth?: string
   latencyMs?: number
   linkStatus?: 'up' | 'down'
+  /** A power line instead of a data link (realistic difficulty). */
+  medium?: 'data' | 'power'
+  lengthM?: number
 }
 
 const STATE_COLORS: Record<PacketEdgeState, string> = {
@@ -133,10 +137,14 @@ export function PacketEdge({
 
   const pathId = `${id}-p`
 
+  const edgePower = usePower()?.edges[id]
+  const isPowerLine = d?.medium === 'power'
   const isDown = d?.linkStatus === 'down'
-  const stroke = isDown ? '#ef6b5f' : STATE_COLORS[state]
-  const strokeWidth = STATE_WIDTH[state]
-  const dashed = isDown || state === 'active' || state === 'blocked'
+  // A power line is coloured by its voltage and goes grey when nothing flows through it.
+  const powerStroke = edgePower?.voltage ? VOLTAGE_COLOR[edgePower.voltage] : '#4b5563'
+  const stroke = isDown ? '#ef6b5f' : isPowerLine ? powerStroke : STATE_COLORS[state]
+  const strokeWidth = isPowerLine ? 2.5 : STATE_WIDTH[state]
+  const dashed = isDown || state === 'active' || state === 'blocked' || (isPowerLine && !edgePower)
 
   // Start the motion exactly when the element mounts, not relative to the SVG
   // document timeline (which would make a freshly-added dot appear already
@@ -260,6 +268,40 @@ export function PacketEdge({
       )}
 
       {/* Concurrent live/DHCP packets are rendered by the rAF PacketFlightLayer */}
+
+      {/* Power flow: a dash train that runs along the line, quicker the more it carries */}
+      {isPowerLine && edgePower && edgePower.flowW > 0 && (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke="#fff8"
+          strokeWidth={1.5}
+          strokeDasharray="2 10"
+          strokeLinecap="round"
+          className="nv-power-flow"
+          style={{ animationDuration: `${Math.max(0.4, 2.4 - Math.log10(edgePower.flowW + 1) * 0.5)}s` }}
+        />
+      )}
+      {isPowerLine && edgePower && (
+        <EdgeLabelRenderer>
+          <div
+            style={{
+              position: 'absolute',
+              transform: `translate(-50%,-50%) translate(${labelX}px,${labelY}px)`,
+              fontSize: 10,
+              color: stroke,
+              pointerEvents: 'none',
+              background: '#151816cc',
+              padding: '1px 4px',
+              borderRadius: 3,
+            }}
+            className="nodrag nopan font-mono"
+          >
+            {formatWatts(edgePower.flowW)}
+            {edgePower.lossW >= 1 ? ` · −${formatWatts(edgePower.lossW)}` : ''}
+          </div>
+        </EdgeLabelRenderer>
+      )}
 
       {/* Label */}
       {d?.edgeLabel && (

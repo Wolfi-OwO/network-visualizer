@@ -20,7 +20,18 @@ export async function createTrace(req: Request, res: Response): Promise<void> {
     id === 'default' ? await getOrCreateDefault(owner) : await getTopology(id, owner);
   if (!topology) throw new NotFoundError('Topology not found');
 
-  const result = tracePacket(topology, body);
+  // The power state is derived on the client from the grid the user drew, so the stored topology only knows
+  // the manual switches. Without this a device behind a tripped breaker would still answer.
+  const off = new Set(Array.isArray(body.unpoweredNodeIds) ? body.unpoweredNodeIds : []);
+  const effective = off.size
+    ? {
+        ...topology,
+        nodes: topology.nodes.map((n) =>
+          off.has(n.id) ? { ...n, config: { ...n.config, powered: false } } : n,
+        ),
+      }
+    : topology;
+  const result = tracePacket(effective, body);
   const links: Links = {
     self: { href: `/api/networks/${topology.id}/traces` },
     topology: { href: `/api/networks/${topology.id}` },

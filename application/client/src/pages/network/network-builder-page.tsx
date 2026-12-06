@@ -1,6 +1,15 @@
 import { useAuth } from '../../context/auth-context.tsx'
 import { type SaveState } from './save-button.tsx'
-import { useReducer, useMemo, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useReducer,
+  useMemo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import {
   ReactFlow,
   Background,
@@ -41,6 +50,11 @@ import ValidationPanel from './validation-panel.tsx'
 import DeviceStatePanel from './device-state-panel.tsx'
 import VersionsPanel from './versions-panel.tsx'
 import { dhcpServersReachable } from './dhcp-domain.ts'
+import { computePower, isNodeOn, isPowerType, offNodeIds, type PowerReport } from './power-model.ts'
+import { PowerContext } from './power-context.tsx'
+import PowerSummary from './power-summary.tsx'
+
+const Network3DView = lazy(() => import('./network-3d-view.tsx'))
 import { useBuilderActions } from './use-builder-actions.ts'
 import { useAmbientSettings, useAnalyzerState } from './use-ambient-settings.ts'
 import { samplePoint } from './flight-math.ts'
@@ -63,6 +77,14 @@ import {
 import { builderReducer, initialBuilderState } from './network-builder-page.reducer.ts'
 
 // ── Main Page ────────────────────────────────────────────────────────────────
+
+/** gridOff is derived from the power model on every change; saving it would pin a stale outage. */
+function stripRuntime(config: NetworkNodeConfig): NetworkNodeConfig {
+  if (config.gridOff === undefined) return config
+  const rest = { ...config }
+  delete rest.gridOff
+  return rest
+}
 
 const AUTOSAVE_KEY = 'netviz.topology.autosave.v1'
 // How long "Saved" stays on the button before it goes back to "Save".
@@ -121,6 +143,23 @@ export default function NetworkBuilderPage() {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<NetworkNodeData>>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<PacketEdgeData>>([])
   const reactFlowWrapper = useRef<HTMLDivElement>(null)
+  // Difficulty and view. 'realistic' adds the power grid; it is remembered per topology on save and, for a
+  // signed-out visitor, in this browser.
+  const [difficulty, setDifficultyState] = useState<'standard' | 'realistic'>(() =>
+    localStorage.getItem('netviz.difficulty') === 'realistic' ? 'realistic' : 'standard',
+  )
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d')
+  const setDifficulty = useCallback((d: 'standard' | 'realistic') => {
+    setDifficultyState(d)
+    try {
+      localStorage.setItem('netviz.difficulty', d)
+    } catch {
+      /* storage blocked: the choice just does not persist */
+    }
+  }, [])
+  useEffect(() => {
+    if (topology?.difficulty) setDifficultyState(topology.difficulty)
+  }, [topology?.id, topology?.difficulty])
   const connectingNodeId = useRef<string | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stepRef = useRef(0)
@@ -195,7 +234,7 @@ export default function NetworkBuilderPage() {
     const frozen = frozenRef.current
     const nodeOn = (nid: string) => {
       const n = nodesRef.current.find((x) => x.id === nid)
-      return !!n && (n.data as NetworkNodeData).config.powered !== false
+      return !!n && isNodeOn((n.data as NetworkNodeData).config)
     }
     let structural = false
 
@@ -303,6 +342,46 @@ export default function NetworkBuilderPage() {
     return () => window.removeEventListener('netviz:inspectPacket', onInspect)
   }, [applyFreeze, frozenRef, setCapturedPackets, setInspectorOpen, setSelectedCaptureId])
 
+  // ── Power (realistic difficulty) ───────────────────────────────────────────
+  // The report is a pure function of the drawn topology. Devices the grid does not reach get a transient
+  // `gridOff` flag, which every simulation check reads through isNodeOn, so packets stop at them exactly as
+  // at a device switched off by hand.
+  const powerReport = useMemo<PowerReport | null>(() => {
+    if (difficulty !== 'realistic') return null
+    return computePower({
+      nodes: nodes.map((n) => {
+        const d = n.data as NetworkNodeData
+        return { id: n.id, type: d.type, label: d.label, position: n.position, config: d.config }
+      }),
+      edges: edges.map(toNetEdge),
+    })
+  }, [difficulty, nodes, edges])
+
+  useEffect(() => {
+    const off = new Set(
+      powerReport
+        ? offNodeIds(
+            powerReport,
+            nodes.map((n) => {
+              const d = n.data as NetworkNodeData
+              return { id: n.id, type: d.type, label: d.label, config: d.config }
+            }),
+          )
+        : [],
+    )
+    setNodes((prev) => {
+      let changed = false
+      const next = prev.map((n) => {
+        const d = n.data as NetworkNodeData
+        const want = off.has(n.id)
+        if (Boolean(d.config.gridOff) === want) return n
+        changed = true
+        return { ...n, data: { ...d, config: { ...d.config, gridOff: want || undefined } } }
+      })
+      return changed ? next : prev
+    })
+  }, [powerReport, nodes, setNodes])
+
   // ── Make the whole network react INSTANTLY to any change ───────────────────
   // A signature of only the structural/config state (NOT the constantly-churning
   // pulse animation) — so this fires the moment a device is powered, a link goes
@@ -357,9 +436,12 @@ export default function NetworkBuilderPage() {
 
   // Load topology on mount — prefer an autosaved working copy, else the sample
   useEffect(() => {
-    networkApi
-      .getDefault()
+    let cancelled = false
+    // One retry: the first request after a deploy or a sleeping backend often fails and the second succeeds.
+    const fetchDefault = () => networkApi.getDefault().catch(() => networkApi.getDefault())
+    fetchDefault()
       .then(({ data }) => {
+        if (cancelled) return
         setTopology(data)
         let restored = false
         try {
@@ -384,7 +466,21 @@ export default function NetworkBuilderPage() {
           bumpNodeCounter(data.nodes)
         }
       })
-      .catch(() => notify('Failed to load topology', 'error'))
+      .catch((err: unknown) => {
+        if (cancelled) return
+        // An exception from the code above is a bug, not an outage: say which, so it is not mistaken for the server.
+        const fromServer = typeof err === 'object' && err !== null && 'isAxiosError' in err
+        notify(
+          fromServer
+            ? 'Could not reach the server to load the topology'
+            : 'Failed to read the saved topology',
+          'error',
+        )
+        console.error('topology load failed', err)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [setNodes, setEdges, notify, clearStatus, setTopology])
 
   // Open the tutorial automatically on the very first visit
@@ -412,7 +508,7 @@ export default function NetworkBuilderPage() {
           type: d.type,
           label: d.label,
           position: { ...n.position },
-          config: d.config,
+          config: stripRuntime(d.config),
         }
       }),
       edges: edgesRef.current.map(toNetEdge),
@@ -522,7 +618,7 @@ export default function NetworkBuilderPage() {
   const hopAlive = useCallback((result: TraceResult, step: number): boolean => {
     const nodeOn = (id: string) => {
       const n = nodesRef.current.find((x) => x.id === id)
-      return !!n && (n.data as NetworkNodeData).config.powered !== false
+      return !!n && isNodeOn((n.data as NetworkNodeData).config)
     }
     const edgeId = result.edgePath[step - 1]
     if (edgeId) {
@@ -815,18 +911,12 @@ export default function NetworkBuilderPage() {
       const host = flowNodes.find((n) => n.id === hostId)
       if (!host) return
       const hd = data(host)
-      if (
-        hd.config.powered === false ||
-        hd.config.interfaces?.[0]?.ipAddress ||
-        !isDhcpClient(hd.type)
-      )
+      if (!isNodeOn(hd.config) || hd.config.interfaces?.[0]?.ipAddress || !isDhcpClient(hd.type))
         return
 
       // Only traverse links whose BOTH ends are powered on and which are up —
       // a packet can't pass through a switch (or any device) that is off.
-      const poweredIds = new Set(
-        flowNodes.filter((n) => data(n).config.powered !== false).map((n) => n.id),
-      )
+      const poweredIds = new Set(flowNodes.filter((n) => isNodeOn(data(n).config)).map((n) => n.id))
       const simpleEdges = edgesRef.current
         .filter(
           (e) =>
@@ -846,7 +936,7 @@ export default function NetworkBuilderPage() {
             (data(n).type === 'dhcp' ||
               ['router', 'l3switch', 'firewall'].includes(data(n).type)) &&
             data(n).config.dhcp?.enabled === true &&
-            data(n).config.powered !== false,
+            isNodeOn(data(n).config),
         })),
         simpleEdges,
       )
@@ -1065,7 +1155,7 @@ export default function NetworkBuilderPage() {
     if (frozenRef.current) return // analyzer froze the world — emit nothing new
     const flowNodes = nodesRef.current
     const data = (n: Node<NetworkNodeData>) => n.data as NetworkNodeData
-    const isOn = (n: Node<NetworkNodeData>) => data(n).config.powered !== false
+    const isOn = (n: Node<NetworkNodeData>) => isNodeOn(data(n).config)
     const ipOf = (n: Node<NetworkNodeData>) => data(n).config.interfaces?.[0]?.ipAddress ?? ''
     const nameOf = (n: Node<NetworkNodeData>) => data(n).config.hostname ?? data(n).label
     const fqdn = (n: Node<NetworkNodeData>) => `${nameOf(n).toLowerCase().replace(/\s+/g, '-')}.lan`
@@ -1364,6 +1454,15 @@ export default function NetworkBuilderPage() {
   }, [trafficVolumeRef])
 
   // ── Node/edge management ────────────────────────────────────────────────────
+  // A link with a power device on either end is a power line, not a data cable.
+  const linkMedium = useCallback((c: Connection): 'data' | 'power' => {
+    const typeOf = (id: string | null) =>
+      (nodesRef.current.find((n) => n.id === id)?.data as NetworkNodeData | undefined)?.type
+    return isPowerType(typeOf(c.source) ?? '') || isPowerType(typeOf(c.target) ?? '')
+      ? 'power'
+      : 'data'
+  }, [])
+
   const onConnect = useCallback(
     (connection: Connection) => {
       pushHistory()
@@ -1371,14 +1470,14 @@ export default function NetworkBuilderPage() {
         ...connection,
         id: `e-${Date.now()}`,
         type: 'packet',
-        data: { packetState: 'idle', linkStatus: 'up' },
+        data: { packetState: 'idle', linkStatus: 'up', medium: linkMedium(connection) },
       }
       setEdges((eds) => addEdge(newEdge, eds))
       // Select the fresh link so the user can name it right away
       setSelectedNodeId(null)
       setSelectedEdgeId(newEdge.id)
     },
-    [setEdges, pushHistory, setSelectedNodeId, setSelectedEdgeId],
+    [setEdges, pushHistory, setSelectedNodeId, setSelectedEdgeId, linkMedium],
   )
 
   const onConnectStart = useCallback((_: unknown, params: OnConnectStartParams) => {
@@ -1758,10 +1857,20 @@ export default function NetworkBuilderPage() {
       if (user) {
         const updatedNodes = nodes.map((n) => {
           const d = n.data as NetworkNodeData
-          return { id: n.id, type: d.type, label: d.label, position: n.position, config: d.config }
+          return {
+            id: n.id,
+            type: d.type,
+            label: d.label,
+            position: n.position,
+            config: stripRuntime(d.config),
+          }
         })
         const updatedEdges = edges.map(toNetEdge)
-        await networkApi.update(topology!.id, { nodes: updatedNodes, edges: updatedEdges })
+        await networkApi.update(topology!.id, {
+          nodes: updatedNodes,
+          edges: updatedEdges,
+          difficulty,
+        })
         notify('Saved', 'success')
       } else {
         localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeTopology()))
@@ -1780,7 +1889,18 @@ export default function NetworkBuilderPage() {
     } finally {
       setSaving(false)
     }
-  }, [user, topology, nodes, edges, saveState, setSaving, notify, clearStatus, serializeTopology])
+  }, [
+    user,
+    topology,
+    nodes,
+    edges,
+    difficulty,
+    saveState,
+    setSaving,
+    notify,
+    clearStatus,
+    serializeTopology,
+  ])
   // Ctrl/Cmd+S reaches the latest handler without re-binding the key listener on every change.
   saveRef.current = handleSave
 
@@ -1849,226 +1969,253 @@ export default function NetworkBuilderPage() {
   )
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
-      <BuilderToolbar
-        topology={topology}
-        status={status}
-        user={user}
-        selectedNode={selectedNode}
-        ambient={ambient}
-        analyzer={analyzer}
-        canUndo={historyRef.current.past.length > 0}
-        canRedo={historyRef.current.future.length > 0}
-        undo={undo}
-        redo={redo}
-        liveMode={liveMode}
-        setLiveMode={setLiveMode}
-        menuOpen={menuOpen}
-        setMenuOpen={setMenuOpen}
-        saveState={saveState}
-        handleSave={handleSave}
-        handleDeleteSelected={handleDeleteSelected}
-        handleReset={handleReset}
-        handleStartBuild={handleStartBuild}
-        guidedActive={guidedActive}
-        showValidation={showValidation}
-        showState={showState}
-        showVersions={showVersions}
-        setShowValidation={setShowValidation}
-        setShowState={setShowState}
-        setShowVersions={setShowVersions}
-        setShowTutorial={setShowTutorial}
-      />
+    <PowerContext.Provider value={powerReport}>
+      <div className="flex flex-col h-full overflow-hidden">
+        <BuilderToolbar
+          topology={topology}
+          status={status}
+          user={user}
+          selectedNode={selectedNode}
+          ambient={ambient}
+          analyzer={analyzer}
+          canUndo={historyRef.current.past.length > 0}
+          canRedo={historyRef.current.future.length > 0}
+          undo={undo}
+          redo={redo}
+          liveMode={liveMode}
+          setLiveMode={setLiveMode}
+          difficulty={difficulty}
+          setDifficulty={setDifficulty}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
+          menuOpen={menuOpen}
+          setMenuOpen={setMenuOpen}
+          saveState={saveState}
+          handleSave={handleSave}
+          handleDeleteSelected={handleDeleteSelected}
+          handleReset={handleReset}
+          handleStartBuild={handleStartBuild}
+          guidedActive={guidedActive}
+          showValidation={showValidation}
+          showState={showState}
+          showVersions={showVersions}
+          setShowValidation={setShowValidation}
+          setShowState={setShowState}
+          setShowVersions={setShowVersions}
+          setShowTutorial={setShowTutorial}
+        />
 
-      {/* Packet Sender toolbar */}
-      <PacketSender
-        nodes={allNetNodes}
-        topologyId={topology?.id}
-        currentEdges={edges}
-        onTraceResult={handleTraceResult}
-        onClear={clearTrace}
-        animSpeed={animSpeed}
-        isPaused={isPaused}
-        isAnimating={isAnimating}
-        onSpeedChange={handleSpeedChange}
-        onPauseToggle={handlePauseToggle}
-      />
+        {/* Packet Sender toolbar */}
+        <PacketSender
+          nodes={allNetNodes}
+          topologyId={topology?.id}
+          currentEdges={edges}
+          onTraceResult={handleTraceResult}
+          onClear={clearTrace}
+          animSpeed={animSpeed}
+          isPaused={isPaused}
+          isAnimating={isAnimating}
+          onSpeedChange={handleSpeedChange}
+          onPauseToggle={handlePauseToggle}
+        />
 
-      {/* Main area */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Palette: static column on `md`+, a toggleable drawer over the canvas below it */}
-        <div className="hidden md:block md:w-44 md:shrink-0">
-          <NodePalette onDragStart={onDragStart} onActivate={onPaletteActivate} />
-        </div>
-
-        {/* Canvas */}
-        <div ref={reactFlowWrapper} data-tour="canvas" className="flex-1 relative">
-          {/* Mobile-only palette toggle */}
-          <button
-            onClick={() => setPaletteOpen((v) => !v)}
-            title="Toggle device palette"
-            className="md:hidden absolute top-3 left-3 z-30 glass rounded-md p-2 shadow-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            <PanelLeft size={16} />
-          </button>
-
-          {/* Mobile palette drawer + backdrop */}
-          {paletteOpen && (
-            <div
-              onClick={() => setPaletteOpen(false)}
-              aria-hidden="true"
-              className="md:hidden absolute inset-0 z-30 bg-black/40"
+        {/* Main area */}
+        <div className="flex flex-1 overflow-hidden">
+          {/* Palette: static column on `md`+, a toggleable drawer over the canvas below it */}
+          <div className="hidden md:block md:w-44 md:shrink-0">
+            <NodePalette
+              onDragStart={onDragStart}
+              onActivate={onPaletteActivate}
+              showPower={difficulty === 'realistic'}
             />
-          )}
-          <div
-            className={[
-              'md:hidden absolute inset-y-0 left-0 z-40 w-44 max-w-[70vw] transform transition-transform duration-200',
-              paletteOpen ? 'translate-x-0' : '-translate-x-full',
-            ].join(' ')}
-          >
-            <NodePalette onDragStart={onDragStart} onActivate={onPaletteActivate} />
           </div>
 
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onConnectStart={onConnectStart}
-            // React Flow only knows Backspace by default, which is not what "Entf" sends: that key is "Delete".
-            deleteKeyCode={['Backspace', 'Delete']}
-            onBeforeDelete={onBeforeDelete}
-            onNodesDelete={onElementsDeleted}
-            onEdgesDelete={onElementsDeleted}
-            onNodeDragStart={onNodeDragStart}
-            onNodeClick={onNodeClick}
-            onEdgeClick={onEdgeClick}
-            onPaneClick={onPaneClick}
-            onDrop={onDrop}
-            onDragOver={onDragOver}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            connectionMode={ConnectionMode.Loose}
-            defaultEdgeOptions={{ type: 'packet', data: { packetState: 'idle' } }}
-            fitView
-            fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
-            minZoom={0.1}
-            maxZoom={3}
-          >
-            {/* Graph paper: a fine dot every 20px, and a faint rule every 100px so distances can be judged. */}
-            <Background
-              id="fine"
-              variant={BackgroundVariant.Dots}
-              color="#2a302b"
-              gap={20}
-              size={1.1}
-            />
-            <Background
-              id="coarse"
-              variant={BackgroundVariant.Lines}
-              color="#1a1e1b"
-              gap={100}
-              lineWidth={1}
-            />
-            <Controls showInteractive={false} />
-            <MiniMap
-              className="!hidden sm:!block"
-              style={{ width: 132, height: 84 }}
-              maskColor="rgba(15, 17, 16, 0.72)"
-              nodeColor={(n) => meta(n.type ?? '').color}
-              nodeStrokeWidth={0}
-              pannable
-            />
-            <PacketFlightLayer
-              flights={flightsRef.current}
-              version={flightVersion}
-              enabled={enabledProtocols}
-            />
-          </ReactFlow>
+          {/* Canvas */}
+          <div ref={reactFlowWrapper} data-tour="canvas" className="flex-1 relative">
+            {/* Mobile-only palette toggle */}
+            <button
+              onClick={() => setPaletteOpen((v) => !v)}
+              title="Toggle device palette"
+              className="md:hidden absolute top-3 left-3 z-30 glass rounded-md p-2 shadow-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              <PanelLeft size={16} />
+            </button>
 
-          {/* Result overlay — shown when animation finishes */}
-          {traceResult && !isAnimating && (
-            <ResultOverlay result={traceResult} onClose={clearTrace} />
-          )}
+            {/* Mobile palette drawer + backdrop */}
+            {paletteOpen && (
+              <div
+                onClick={() => setPaletteOpen(false)}
+                aria-hidden="true"
+                className="md:hidden absolute inset-0 z-30 bg-black/40"
+              />
+            )}
+            <div
+              className={[
+                'md:hidden absolute inset-y-0 left-0 z-40 w-44 max-w-[70vw] transform transition-transform duration-200',
+                paletteOpen ? 'translate-x-0' : '-translate-x-full',
+              ].join(' ')}
+            >
+              <NodePalette
+                onDragStart={onDragStart}
+                onActivate={onPaletteActivate}
+                showPower={difficulty === 'realistic'}
+              />
+            </div>
 
-          {/* Guided hands-on build exercise (floats over the canvas) */}
-          <GuidedBuild
-            active={guidedActive}
-            nodes={allNetNodes}
-            edges={edges.map((e) => ({ source: e.source, target: e.target }))}
-            onClearCanvas={handleClearCanvas}
-            onClose={() => setGuidedActive(false)}
-          />
+            {viewMode === '3d' && (
+              <div className="absolute inset-0 z-20 bg-[var(--bg-950)]">
+                <Suspense fallback={null}>
+                  <Network3DView
+                    nodes={allNetNodes}
+                    edges={edges.map(toNetEdge)}
+                    power={powerReport}
+                  />
+                </Suspense>
+              </div>
+            )}
+            {powerReport && <PowerSummary report={powerReport} nodes={allNetNodes} />}
 
-          {/* Design-validation "problems" panel */}
-          {showValidation && (
-            <ValidationPanel
-              topologyId={topology?.id}
-              onClose={() => setShowValidation(false)}
-              onFocus={(nodeId, edgeId) => {
-                if (edgeId) {
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              onConnectStart={onConnectStart}
+              // React Flow only knows Backspace by default, which is not what "Entf" sends: that key is "Delete".
+              deleteKeyCode={['Backspace', 'Delete']}
+              onBeforeDelete={onBeforeDelete}
+              onNodesDelete={onElementsDeleted}
+              onEdgesDelete={onElementsDeleted}
+              onNodeDragStart={onNodeDragStart}
+              onNodeClick={onNodeClick}
+              onEdgeClick={onEdgeClick}
+              onPaneClick={onPaneClick}
+              onDrop={onDrop}
+              onDragOver={onDragOver}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              connectionMode={ConnectionMode.Loose}
+              defaultEdgeOptions={{ type: 'packet', data: { packetState: 'idle' } }}
+              fitView
+              fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+              minZoom={0.1}
+              maxZoom={3}
+            >
+              {/* Graph paper: a fine dot every 20px, and a faint rule every 100px so distances can be judged. */}
+              <Background
+                id="fine"
+                variant={BackgroundVariant.Dots}
+                color="#2a302b"
+                gap={20}
+                size={1.1}
+              />
+              <Background
+                id="coarse"
+                variant={BackgroundVariant.Lines}
+                color="#1a1e1b"
+                gap={100}
+                lineWidth={1}
+              />
+              <Controls showInteractive={false} />
+              <MiniMap
+                className="!hidden sm:!block"
+                style={{ width: 132, height: 84 }}
+                maskColor="rgba(15, 17, 16, 0.72)"
+                nodeColor={(n) => meta(n.type ?? '').color}
+                nodeStrokeWidth={0}
+                pannable
+              />
+              <PacketFlightLayer
+                flights={flightsRef.current}
+                version={flightVersion}
+                enabled={enabledProtocols}
+              />
+            </ReactFlow>
+
+            {/* Result overlay — shown when animation finishes */}
+            {traceResult && !isAnimating && (
+              <ResultOverlay result={traceResult} onClose={clearTrace} />
+            )}
+
+            {/* Guided hands-on build exercise (floats over the canvas) */}
+            <GuidedBuild
+              active={guidedActive}
+              nodes={allNetNodes}
+              edges={edges.map((e) => ({ source: e.source, target: e.target }))}
+              onClearCanvas={handleClearCanvas}
+              onClose={() => setGuidedActive(false)}
+            />
+
+            {/* Design-validation "problems" panel */}
+            {showValidation && (
+              <ValidationPanel
+                topologyId={topology?.id}
+                onClose={() => setShowValidation(false)}
+                onFocus={(nodeId, edgeId) => {
+                  if (edgeId) {
+                    setSelectedNodeId(null)
+                    setSelectedEdgeId(edgeId)
+                  } else if (nodeId) {
+                    setSelectedEdgeId(null)
+                    setSelectedNodeId(nodeId)
+                  }
+                }}
+              />
+            )}
+
+            {/* Per-device control-plane / operational state */}
+            {showState && (
+              <DeviceStatePanel
+                topologyId={topology?.id}
+                nodeId={selectedNodeId}
+                onClose={() => setShowState(false)}
+              />
+            )}
+
+            {/* Snapshot history */}
+            {showVersions && (
+              <VersionsPanel
+                topologyId={topology?.id}
+                onClose={() => setShowVersions(false)}
+                onRestored={(topo) => {
+                  setNodes(topo.nodes.map(toFlowNode))
+                  setEdges(topo.edges.map(toFlowEdge))
+                  setTopology(topo)
                   setSelectedNodeId(null)
-                  setSelectedEdgeId(edgeId)
-                } else if (nodeId) {
                   setSelectedEdgeId(null)
-                  setSelectedNodeId(nodeId)
-                }
-              }}
-            />
-          )}
+                  notify('Snapshot restored', 'success')
+                  setTimeout(() => clearStatus(), 2000)
+                }}
+              />
+            )}
+          </div>
 
-          {/* Per-device control-plane / operational state */}
-          {showState && (
-            <DeviceStatePanel
-              topologyId={topology?.id}
-              nodeId={selectedNodeId}
-              onClose={() => setShowState(false)}
-            />
-          )}
-
-          {/* Snapshot history */}
-          {showVersions && (
-            <VersionsPanel
-              topologyId={topology?.id}
-              onClose={() => setShowVersions(false)}
-              onRestored={(topo) => {
-                setNodes(topo.nodes.map(toFlowNode))
-                setEdges(topo.edges.map(toFlowEdge))
-                setTopology(topo)
-                setSelectedNodeId(null)
-                setSelectedEdgeId(null)
-                notify('Snapshot restored', 'success')
-                setTimeout(() => clearStatus(), 2000)
-              }}
-            />
-          )}
+          <BuilderInspector
+            analyzer={analyzer}
+            applyFreeze={applyFreeze}
+            traceResult={traceResult}
+            traceStep={traceStep}
+            clearTrace={clearTrace}
+            selectedEdge={selectedEdge}
+            selectedNode={selectedNode}
+            allNetNodes={allNetNodes}
+            nodeName={nodeName}
+            configureWanLink={configureWanLink}
+            handleEdgeDataChange={handleEdgeDataChange}
+            handleDeleteEdge={handleDeleteEdge}
+            handleNodeConfigChange={handleNodeConfigChange}
+            setSelectedEdgeId={setSelectedEdgeId}
+            setSelectedNodeId={setSelectedNodeId}
+          />
         </div>
 
-        <BuilderInspector
-          analyzer={analyzer}
-          applyFreeze={applyFreeze}
-          traceResult={traceResult}
-          traceStep={traceStep}
-          clearTrace={clearTrace}
-          selectedEdge={selectedEdge}
-          selectedNode={selectedNode}
-          allNetNodes={allNetNodes}
-          nodeName={nodeName}
-          configureWanLink={configureWanLink}
-          handleEdgeDataChange={handleEdgeDataChange}
-          handleDeleteEdge={handleDeleteEdge}
-          handleNodeConfigChange={handleNodeConfigChange}
-          setSelectedEdgeId={setSelectedEdgeId}
-          setSelectedNodeId={setSelectedNodeId}
+        <Tutorial
+          open={showTutorial}
+          onClose={() => setShowTutorial(false)}
+          onStartBuild={handleStartBuild}
         />
       </div>
-
-      <Tutorial
-        open={showTutorial}
-        onClose={() => setShowTutorial(false)}
-        onStartBuild={handleStartBuild}
-      />
-    </div>
+    </PowerContext.Provider>
   )
 }

@@ -53,6 +53,8 @@ function assertValidTopologyPatch(body: unknown): void {
     throw new BadRequestError('Invalid nodes: each needs id, type, position {x,y}, config');
   if ('edges' in body && !validEdges(body.edges))
     throw new BadRequestError('Invalid edges: each needs id, source, target');
+  if ('difficulty' in body && body.difficulty !== 'standard' && body.difficulty !== 'realistic')
+    throw new BadRequestError("difficulty must be 'standard' or 'realistic'");
 }
 function assertValidNodeBody(body: unknown): void {
   if (!isObj(body)) throw new BadRequestError('Body must be an object');
