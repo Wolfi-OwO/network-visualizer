@@ -65,6 +65,12 @@ describe('wifi coverage', () => {
     assert.equal(links([nodes[0] as ReturnType<typeof n>, nodes[2] as ReturnType<typeof n>]).length, 0);
   });
 
+  it('serves clients from a repeater that has a cable, at the full speed of its generation', () => {
+    const l = links([n('ap', 'wifiap', 0, 0), n('rep', 'wifi_repeater', 900, 0), n('c', 'laptop', 1000, 0)], ['rep']);
+    assert.deepEqual(l.map((x) => [x.apId, x.clientId]), [['rep', 'c']]);
+    assert.equal(l[0]?.hops, 1);
+  });
+
   it('can chain a repeater off another repeater and leaves an unreachable one unlinked', () => {
     const l = links([n('ap', 'wifiap', 0, 0), n('r1', 'wifi_repeater', 200, 0), n('r2', 'wifi_repeater', 340, 0), n('lost', 'wifi_repeater', 2000, 0)]);
     assert.equal(l.find((x) => x.clientId === 'r2')?.apId, 'r1');

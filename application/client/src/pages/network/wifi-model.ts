@@ -171,6 +171,11 @@ export function computeWifiLinks(
 
   // Repeaters: a repeater joins a cell, then becomes one. One radio serves both sides, so the speed it passes on
   // is half of what it receives.
+  // A repeater with a cable has nothing to repeat: it works as an access point on that cable, at the full speed
+  // of its generation. Without this its cell stayed dead and everything beside it had no network.
+  for (const r of nodes.filter((n) => isWifiRepeater(n.type) && isOn(n) && wired.has(n.id))) {
+    cells.set(r.id, { node: r, cap: WIFI_STANDARDS[standardOf(r)].mbps, hops: 0 })
+  }
   const pending = nodes.filter((n) => isWifiRepeater(n.type) && isOn(n) && !wired.has(n.id))
   for (let round = 0; round < pending.length + 1; round++) {
     let progressed = false
