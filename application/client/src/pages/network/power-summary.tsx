@@ -8,9 +8,11 @@ import { formatWatts } from './power-context.tsx'
 export default function PowerSummary({
   report,
   nodes,
+  onAddGrid,
 }: {
   report: PowerReport
   nodes: NetworkNode[]
+  onAddGrid: () => void
 }) {
   const [open, setOpen] = useState(true)
   const hasSource = nodes.some((n) => ['power_grid', 'generator', 'solar'].includes(n.type))
@@ -56,6 +58,17 @@ export default function PowerSummary({
                 {formatWatts(report.headroomW)}
               </dd>
             </dl>
+          )}
+          {(!hasSource || report.alarms.some((a) => a.text.endsWith('has no power'))) && (
+            <button
+              type="button"
+              onClick={onAddGrid}
+              className="btn-primary mt-2 w-full justify-center"
+              title="Adds a grid feed, transformer, breaker, generator, UPS and PDUs sized for your devices"
+            >
+              <Zap size={12} />
+              Add a power grid
+            </button>
           )}
           {report.alarms.length > 0 && (
             <ul

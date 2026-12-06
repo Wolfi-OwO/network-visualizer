@@ -21,6 +21,7 @@ import type {
   NetworkNode,
   NetworkTopology,
   NodeType,
+  PowerConfig,
   PowerVoltage,
 } from '../../types/index.ts'
 
@@ -585,4 +586,100 @@ export function offNodeIds(report: PowerReport, nodes: readonly Pn[]): string[] 
 /** A device is running when its own switch is on and, in the realistic difficulty, the grid reaches it. */
 export function isNodeOn(config: { powered?: boolean; gridOff?: boolean }): boolean {
   return config.powered !== false && !config.gridOff
+}
+
+// ── Auto-built power plant ───────────────────────────────────────────────────
+
+type PlantNode = Pick<NetworkNode, 'id' | 'type' | 'label' | 'position' | 'config'>
+
+/**
+ * A grid for an existing network: utility feed, transformer, breaker, a generator as backup and a UPS, with
+ * PDUs that feed every device which needs mains. It is sized from the devices' draw so the result runs without
+ * alarms, and placed above the network so it never lands on top of a device.
+ */
+export function buildPowerPlant(existing: readonly PlantNode[]): {
+  nodes: NetworkNode[]
+  edges: NetworkEdge[]
+} {
+  const consumers = existing
+    .filter((n) => needsPower(n.type))
+    .sort((a, b) => a.position.x - b.position.x || a.position.y - b.position.y)
+  const watts = consumers.reduce(
+    (sum, n) => sum + (n.config.power?.wattsW ?? defaultWatts(n.type)),
+    0,
+  )
+  const minX = existing.length ? Math.min(...existing.map((n) => n.position.x)) : 0
+  const minY = existing.length ? Math.min(...existing.map((n) => n.position.y)) : 0
+  const x0 = minX
+  const y0 = minY - 460
+  const stamp = Date.now().toString(36)
+  const id = (k: string) => `pw-${k}-${stamp}`
+  const round = (v: number, step: number) => Math.ceil(v / step) * step
+
+  const node = (
+    k: string,
+    type: NodeType,
+    label: string,
+    x: number,
+    y: number,
+    power?: PowerConfig,
+  ): NetworkNode => ({
+    id: id(k),
+    type,
+    label,
+    position: { x, y },
+    config: power ? { power } : {},
+  })
+  const edge = (a: string, b: string, lengthM?: number): NetworkEdge => ({
+    id: `pe-${a}-${b}`,
+    source: a,
+    target: b,
+    config: { medium: 'power', ...(lengthM ? { lengthM } : {}) },
+  })
+
+  const need = Math.max(200, watts)
+  const grid = node('grid', 'power_grid', 'Grid feed', x0, y0, { from: 'hv' })
+  const xfmr = node('xfmr', 'transformer', 'Transformer', x0 + 260, y0, { from: 'hv', to: 'lv' })
+  const breaker = node('brk', 'breaker', 'Main breaker', x0 + 520, y0, {
+    ratingW: round(need * 1.6, 500),
+  })
+  const gen = node('gen', 'generator', 'Backup generator', x0 + 520, y0 - 170, {
+    capacityW: round(need * 1.6, 500),
+  })
+  const ups = node('ups', 'ups', 'UPS', x0 + 780, y0, {
+    ratingW: round(need * 1.3, 500),
+    batteryWh: Math.max(600, round(need * 0.5, 100)),
+    chargePercent: 100,
+  })
+  const nodes: NetworkNode[] = [grid, xfmr, breaker, gen, ups]
+  const edges: NetworkEdge[] = [
+    edge(grid.id, xfmr.id, 400),
+    edge(xfmr.id, breaker.id),
+    edge(gen.id, breaker.id),
+    edge(breaker.id, ups.id),
+  ]
+
+  // One PDU per ~1.8 kW of draw (they trip at 2.3 kW), so no strip is loaded to its limit.
+  const pduCount = Math.max(1, Math.ceil(need / 1800))
+  const pdus = Array.from({ length: pduCount }, (_, i) =>
+    node(`pdu${i}`, 'pdu', pduCount > 1 ? `PDU ${i + 1}` : 'PDU', x0 + 1040 + i * 240, y0),
+  )
+  for (const pdu of pdus) {
+    nodes.push(pdu)
+    edges.push(edge(ups.id, pdu.id))
+  }
+  const loads = new Array<number>(pduCount).fill(0)
+  for (const c of consumers) {
+    const w = c.config.power?.wattsW ?? defaultWatts(c.type)
+    // The least loaded strip takes the next device, which keeps them level whatever the order.
+    let k = 0
+    for (let i = 1; i < pduCount; i++) if ((loads[i] as number) < (loads[k] as number)) k = i
+    loads[k] = (loads[k] as number) + w
+    edges.push(edge((pdus[k] as NetworkNode).id, c.id))
+  }
+  return { nodes, edges }
+}
+
+export function hasPowerNodes(nodes: readonly Pick<NetworkNode, 'type'>[]): boolean {
+  return nodes.some((n) => isPowerType(n.type))
 }

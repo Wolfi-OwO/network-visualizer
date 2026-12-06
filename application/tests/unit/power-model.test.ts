@@ -154,3 +154,25 @@ describe('power model', () => {
     assert.equal(out.nodes.find((x) => x.id === 'b')?.config.powered, false);
   });
 });
+
+describe('auto-built power plant', () => {
+  it('powers every device of a network without any alarm', async () => {
+    const { buildPowerPlant } = await import('../../client/src/pages/network/power-model.ts');
+    const devices = [
+      { ...n('router', 'router'), position: { x: 0, y: 0 } },
+      { ...n('sw', 'switch'), position: { x: 200, y: 0 } },
+      ...Array.from({ length: 9 }, (_, i) => ({ ...n(`srv${i}`, 'server'), position: { x: 400 + i * 100, y: 200 } })),
+      { ...n('lap', 'laptop'), position: { x: 0, y: 300 } },
+      { ...n('isp', 'isp'), position: { x: 600, y: 0 } },
+    ];
+    const plant = buildPowerPlant(devices);
+    const topology = { nodes: [...devices, ...plant.nodes], edges: plant.edges };
+    const report = computePower(topology as never);
+    assert.deepEqual(report.alarms, []);
+    for (const d of devices.filter((x) => x.type !== 'isp' && x.type !== 'laptop')) {
+      assert.equal(report.nodes[d.id]?.state, 'on', d.id);
+    }
+    assert.ok(plant.nodes.filter((x) => x.type === 'pdu').length >= 2);
+    assert.ok(plant.nodes.every((x) => x.position.y < 0));
+  });
+});

@@ -514,7 +514,7 @@ function makeBuilder(
       { curve: import('three').Curve<import('three').Vector3>; source: string }
     >()
     const dots = new Map<string, import('three').Mesh>()
-    const dotGeo = new THREE.SphereGeometry(0.11, 14, 10)
+    const dotGeo = new THREE.SphereGeometry(0.2, 16, 12)
     const dotMats = new Map<string, import('three').MeshBasicMaterial>()
     const dotMat = (color: string) => {
       let m = dotMats.get(color)
@@ -734,7 +734,7 @@ function makeBuilder(
               depthWrite: false,
             }),
           )
-          halo.scale.setScalar(2.4)
+          halo.scale.setScalar(2.6)
           mesh.add(halo)
           world.add(mesh)
           dots.set(key, mesh)

@@ -50,7 +50,15 @@ import ValidationPanel from './validation-panel.tsx'
 import DeviceStatePanel from './device-state-panel.tsx'
 import VersionsPanel from './versions-panel.tsx'
 import { dhcpServersReachable } from './dhcp-domain.ts'
-import { computePower, isNodeOn, isPowerType, offNodeIds, type PowerReport } from './power-model.ts'
+import {
+  buildPowerPlant,
+  computePower,
+  hasPowerNodes,
+  isNodeOn,
+  isPowerType,
+  offNodeIds,
+  type PowerReport,
+} from './power-model.ts'
 import { PowerContext } from './power-context.tsx'
 import PowerSummary from './power-summary.tsx'
 import { computeWifiLinks, wifiLabel } from './wifi-model.ts'
@@ -631,6 +639,56 @@ export default function NetworkBuilderPage() {
     h.future = []
     setHistTick((t) => t + 1)
   }, [serializeTopology, setHistTick])
+
+  // Adds a grid sized for the devices on the canvas. Undoable like any edit.
+  const addPowerGrid = useCallback(() => {
+    const plant = buildPowerPlant(
+      nodesRef.current.map((n) => {
+        const d = n.data as NetworkNodeData
+        return { id: n.id, type: d.type, label: d.label, position: n.position, config: d.config }
+      }),
+    )
+    pushHistory()
+    setNodes((prev) => [...prev, ...plant.nodes.map(toFlowNode)])
+    setEdges((prev) => [...prev, ...plant.edges.map(toFlowEdge)])
+    notify('Added a power grid: feed, transformer, breaker, generator, UPS and PDUs')
+    setTimeout(() => clearStatus(), 2500)
+  }, [pushHistory, setNodes, setEdges, notify, clearStatus])
+
+  // Standard hides the grid and ignores it; Realistic shows it and, when the network has none yet, builds one.
+  const handleDifficulty = useCallback(
+    (d: 'standard' | 'realistic') => {
+      setDifficulty(d)
+      if (
+        d === 'realistic' &&
+        nodesRef.current.length > 0 &&
+        !hasPowerNodes(nodesRef.current.map((n) => ({ type: (n.data as NetworkNodeData).type })))
+      ) {
+        addPowerGrid()
+      }
+    },
+    [setDifficulty, addPowerGrid],
+  )
+
+  // In Standard the power devices and lines stay in the data but are not drawn, so nothing is lost by switching.
+  const shownNodes = useMemo(
+    () =>
+      difficulty === 'realistic'
+        ? nodes
+        : nodes.map((n) =>
+            isPowerType((n.data as NetworkNodeData).type) ? { ...n, hidden: true } : n,
+          ),
+    [difficulty, nodes],
+  )
+  const shownEdges = useMemo(
+    () =>
+      difficulty === 'realistic'
+        ? edges
+        : edges.map((e) =>
+            (e.data as PacketEdgeData | undefined)?.medium === 'power' ? { ...e, hidden: true } : e,
+          ),
+    [difficulty, edges],
+  )
 
   const undo = useCallback(() => {
     const h = historyRef.current
@@ -2063,7 +2121,7 @@ export default function NetworkBuilderPage() {
           liveMode={liveMode}
           setLiveMode={setLiveMode}
           difficulty={difficulty}
-          setDifficulty={setDifficulty}
+          setDifficulty={handleDifficulty}
           viewMode={viewMode}
           setViewMode={setViewMode}
           menuOpen={menuOpen}
@@ -2147,15 +2205,18 @@ export default function NetworkBuilderPage() {
                     nodes={allNetNodes}
                     edges={edges.map(toNetEdge)}
                     power={powerReport}
+                    live={live3d}
                   />
                 </Suspense>
               </div>
             )}
-            {powerReport && <PowerSummary report={powerReport} nodes={allNetNodes} />}
+            {powerReport && (
+              <PowerSummary report={powerReport} nodes={allNetNodes} onAddGrid={addPowerGrid} />
+            )}
 
             <ReactFlow
-              nodes={nodes}
-              edges={edges}
+              nodes={shownNodes}
+              edges={shownEdges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
