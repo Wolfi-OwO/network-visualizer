@@ -268,6 +268,9 @@ function nodeNetwork(node: NetworkNode): { net: number; prefix: number } | null 
 function accessVlan(node: NetworkNode): number | undefined {
   return node.config.interfaces?.[0]?.vlan;
 }
+/** Access points, repeaters and mesh nodes bridge Wi-Fi to the wired segment at layer 2. */
+const WIRELESS_L2 = new Set(['wifiap', 'wifi_repeater', 'mesh_router', 'mesh_satellite']);
+
 const isL3Type = (t: string) => t === 'router' || t === 'l3switch' || t === 'firewall';
 
 function randLatency(base: number): number {
@@ -372,7 +375,7 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
     if (!segBlock) return -1;
     for (let k = 1; k < nodePath.length; k++) {
       const t = pathNodes[k]?.type;
-      if (t === 'switch' || t === 'hub' || t === 'wifiap' || t === 'wifi_repeater') return k;
+      if (t === 'switch' || t === 'hub' || WIRELESS_L2.has(t)) return k;
     }
     return nodePath.length - 1;
   })();
@@ -593,8 +596,8 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
       });
     }
     // ── Switch / Hub / Wi-Fi AP ──────────────────────────────────────────────
-    else if (node.type === 'switch' || node.type === 'hub' || node.type === 'wifiap' || node.type === 'wifi_repeater') {
-      const l2 = node.type === 'wifiap' || node.type === 'wifi_repeater' ? 'Wireless (802.11) bridging' : 'Layer-2 forwarding';
+    else if (node.type === 'switch' || node.type === 'hub' || WIRELESS_L2.has(node.type)) {
+      const l2 = WIRELESS_L2.has(node.type) ? 'Wireless (802.11) bridging' : 'Layer-2 forwarding';
       hops.push({
         step: i,
         nodeId: node.id,

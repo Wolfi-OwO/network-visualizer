@@ -315,6 +315,8 @@ export type NodeType =
   | 'vpn_gateway'
   | 'wifiap'
   | 'wifi_repeater'
+  | 'mesh_router'
+  | 'mesh_satellite'
   | 'load_balancer'
   | 'proxy'
   | 'api_gateway'

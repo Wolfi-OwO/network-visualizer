@@ -38,7 +38,16 @@ import {
 } from './wifi-model.ts'
 
 const isWifiDevice = (t: string) =>
-  ['wifiap', 'wifi_repeater', 'laptop', 'phone', 'printer', 'iot'].includes(t)
+  [
+    'wifiap',
+    'wifi_repeater',
+    'mesh_router',
+    'mesh_satellite',
+    'laptop',
+    'phone',
+    'printer',
+    'iot',
+  ].includes(t)
 import { InterfaceRow, RouteRow } from './network-rows.tsx'
 import { FirewallRuleRow } from './firewall-rule-row.tsx'
 import { ServiceRow } from './service-row.tsx'

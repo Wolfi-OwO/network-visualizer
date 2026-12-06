@@ -356,23 +356,42 @@ export default function NetworkBuilderPage() {
   // The report is a pure function of the drawn topology. Devices the grid does not reach get a transient
   // `gridOff` flag, which every simulation check reads through isNodeOn, so packets stop at them exactly as
   // at a device switched off by hand.
+  // The edges change on every animation tick (packets, pulses). Power and Wi-Fi only depend on the structure,
+  // so they are keyed on a small signature instead of the arrays; this was the source of the sluggish canvas.
+  const edgeKey = edges
+    .map((e) => {
+      const d = e.data as PacketEdgeData | undefined
+      return `${e.id}|${e.source}|${e.target}|${d?.medium ?? ''}|${d?.lengthM ?? ''}|${d?.linkStatus ?? ''}`
+    })
+    .join(';')
+  const nodeKey = (withGridOff: boolean) =>
+    nodes
+      .map((n) => {
+        const d = n.data as NetworkNodeData
+        const c = d.config
+        return `${n.id}|${d.type}|${Math.round(n.position.x)}|${Math.round(n.position.y)}|${c.powered}|${JSON.stringify(c.power ?? null)}|${c.wifiRadius ?? ''}|${c.wifiStandard ?? ''}|${withGridOff ? c.gridOff : ''}`
+      })
+      .join(';')
+  const powerKey = `${nodeKey(false)}#${edgeKey}`
+  const wifiKey = `${nodeKey(true)}#${edgeKey}`
   const powerReport = useMemo<PowerReport | null>(() => {
     if (difficulty !== 'realistic') return null
     return computePower({
-      nodes: nodes.map((n) => {
+      nodes: nodesRef.current.map((n) => {
         const d = n.data as NetworkNodeData
         return { id: n.id, type: d.type, label: d.label, position: n.position, config: d.config }
       }),
-      edges: edges.map(toNetEdge),
+      edges: edgesRef.current.map(toNetEdge),
     })
-  }, [difficulty, nodes, edges])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- powerKey stands for the nodes and edges
+  }, [difficulty, powerKey])
 
   useEffect(() => {
     const off = new Set(
       powerReport
         ? offNodeIds(
             powerReport,
-            nodes.map((n) => {
+            nodesRef.current.map((n) => {
               const d = n.data as NetworkNodeData
               return { id: n.id, type: d.type, label: d.label, config: d.config }
             }),
@@ -390,7 +409,7 @@ export default function NetworkBuilderPage() {
       })
       return changed ? next : prev
     })
-  }, [powerReport, nodes, setNodes])
+  }, [powerReport, setNodes])
 
   // What the 3D view draws on top of the network: the flights the 2D engine moves and the edges a trace walks.
   const live3d = useRef<Live>({ flightsRef, enabled: enabledProtocols, trace: [] })
@@ -418,6 +437,8 @@ export default function NetworkBuilderPage() {
   // Wireless devices inside an access point's radius join it without a cable. The links are derived from
   // the positions, so they follow a dragged device and vanish when it leaves the cell or the AP loses power.
   useEffect(() => {
+    const nodes = nodesRef.current
+    const edges = edgesRef.current
     const flow = nodes.map((n) => {
       const d = n.data as NetworkNodeData
       return { id: n.id, type: d.type, position: n.position, config: d.config }
@@ -466,7 +487,7 @@ export default function NetworkBuilderPage() {
         },
       })),
     ])
-  }, [nodes, edges, setEdges])
+  }, [wifiKey, setEdges])
 
   // ── Make the whole network react INSTANTLY to any change ───────────────────
   // A signature of only the structural/config state (NOT the constantly-churning
@@ -2202,8 +2223,12 @@ export default function NetworkBuilderPage() {
               <div className="absolute inset-0 z-20 bg-[var(--bg-950)]">
                 <Suspense fallback={null}>
                   <Network3DView
-                    nodes={allNetNodes}
-                    edges={edges.map(toNetEdge)}
+                    nodes={
+                      difficulty === 'realistic'
+                        ? allNetNodes
+                        : allNetNodes.filter((n) => !isPowerType(n.type))
+                    }
+                    edges={shownEdges.filter((e) => !e.hidden).map(toNetEdge)}
                     power={powerReport}
                     live={live3d}
                   />

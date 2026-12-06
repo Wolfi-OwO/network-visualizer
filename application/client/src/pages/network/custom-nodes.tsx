@@ -70,7 +70,16 @@ function PowerReadout({ power, powerNode }: { power: NodePower; powerNode: boole
   )
 }
 
-const WIFI_TYPES = new Set(['wifiap', 'wifi_repeater', 'laptop', 'phone', 'printer', 'iot'])
+const WIFI_TYPES = new Set([
+  'wifiap',
+  'wifi_repeater',
+  'mesh_router',
+  'mesh_satellite',
+  'laptop',
+  'phone',
+  'printer',
+  'iot',
+])
 
 function getIpLabel(config: NetworkNodeConfig): string {
   const withIp = (config.interfaces ?? []).filter((i) => i.ipAddress)

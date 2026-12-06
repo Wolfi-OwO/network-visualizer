@@ -71,3 +71,35 @@ describe('wifi coverage', () => {
     assert.equal(l.find((x) => x.clientId === 'lost'), undefined);
   });
 });
+
+describe('mesh systems', () => {
+  it('joins satellites to the router over a dedicated backhaul and passes most of the speed on', () => {
+    const l = links([n('r', 'mesh_router', 0, 0), n('s1', 'mesh_satellite', 250, 0), n('lap', 'laptop', 330, 0)]);
+    const back = l.find((x) => x.clientId === 's1');
+    const lap = l.find((x) => x.clientId === 'lap');
+    assert.ok(back?.backhaul);
+    assert.equal(lap?.apId, 's1');
+    // A repeater would halve it; the dedicated radio keeps it well above half the backhaul.
+    assert.ok((lap?.mbps ?? 0) > (back?.mbps ?? 0) * 0.6);
+  });
+
+  it('serves a far client faster with a satellite near it than the router alone', () => {
+    const alone = links([n('r', 'mesh_router', 0, 0), n('lap', 'laptop', 330, 0)]);
+    const meshed = links([n('r', 'mesh_router', 0, 0), n('s', 'mesh_satellite', 280, 0), n('lap', 'laptop', 330, 0)]);
+    assert.equal(alone.length, 0, 'out of range of the router alone');
+    assert.equal(meshed.find((x) => x.clientId === 'lap')?.apId, 's');
+  });
+
+  it('chains satellites and lets only four join one system', () => {
+    const sats = [1, 2, 3, 4, 5].map((i) => n(`s${i}`, 'mesh_satellite', i * 220, 0));
+    const l = links([n('r', 'mesh_router', 0, 0), ...sats]);
+    assert.equal(l.filter((x) => x.backhaul).length, 4);
+    assert.equal(l.find((x) => x.clientId === 's5'), undefined);
+  });
+
+  it('runs a satellite with a cable at the full speed of its generation', () => {
+    const l = links([n('s', 'mesh_satellite', 0, 0, { wifiStandard: 'wifi7' }), n('lap', 'laptop', 50, 0, { wifiStandard: 'wifi7' })], ['s']);
+    assert.equal(l.find((x) => x.clientId === 'lap')?.mbps, 2880);
+  });
+});
+

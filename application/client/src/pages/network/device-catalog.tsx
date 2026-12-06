@@ -215,6 +215,26 @@ export const DEVICE_META: Record<NodeType, DeviceMeta> = {
   },
 
   // ── Wireless ──
+  mesh_router: {
+    label: 'Mesh Router',
+    Icon: Network,
+    color: '#ffa657',
+    bg: '#2a1a0d',
+    role: 'wireless',
+    hint: 'Base of a mesh with satellites',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  mesh_satellite: {
+    label: 'Mesh Satellite',
+    Icon: RadioTower,
+    color: '#ffa657',
+    bg: '#2a1a0d',
+    role: 'wireless',
+    hint: 'Extends the mesh over a dedicated backhaul',
+    canHostServices: false,
+    dhcpClient: false,
+  },
   wifi_repeater: {
     label: 'Wi-Fi Repeater',
     Icon: RadioTower,
@@ -479,6 +499,8 @@ const HARDWARE: Partial<Record<NodeType, string[]>> = {
   ids_ips: ['Deep-packet-inspection engine', 'Monitoring NIC (SPAN)'],
   vpn_gateway: ['IPsec / SSL-VPN engine', 'Crypto accelerator', 'WAN NIC'],
   wifiap: ['Wi-Fi radio (2.4/5/6 GHz)', 'PoE Gigabit uplink'],
+  mesh_router: ['Tri-band Wi-Fi', 'Dedicated backhaul radio', '2.5 GbE uplink'],
+  mesh_satellite: ['Tri-band Wi-Fi', 'Dedicated backhaul radio', 'Optional wired backhaul'],
   wifi_repeater: ['Single Wi-Fi radio', 'Wall plug', 'Optional Ethernet port'],
   load_balancer: ['L4/L7 balancing engine', 'Dual 10G NIC', 'TLS offload'],
   proxy: ['Reverse-proxy engine', 'TLS offload', 'Gigabit NIC'],
@@ -512,6 +534,8 @@ const HARDWARE: Partial<Record<NodeType, string[]>> = {
 const WIRELESS_TYPES = new Set<NodeType>([
   'wifiap',
   'wifi_repeater',
+  'mesh_router',
+  'mesh_satellite',
   'laptop',
   'phone',
   'printer',
@@ -529,7 +553,7 @@ export function isWireless(type: string): boolean {
 export const PALETTE_CATEGORIES: { category: string; types: NodeType[] }[] = [
   { category: 'Routing & Switching', types: ['router', 'l3switch', 'switch', 'hub'] },
   { category: 'Security', types: ['firewall', 'ids_ips', 'vpn_gateway'] },
-  { category: 'Wireless', types: ['wifiap', 'wifi_repeater'] },
+  { category: 'Wireless', types: ['wifiap', 'mesh_router', 'mesh_satellite', 'wifi_repeater'] },
   { category: 'Traffic & Delivery', types: ['load_balancer', 'proxy', 'api_gateway'] },
   {
     category: 'Servers & Services',

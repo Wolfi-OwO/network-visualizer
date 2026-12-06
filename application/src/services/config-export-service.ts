@@ -7,7 +7,7 @@ import { prefixOf, intToIp } from '../lib/ip.js';
 // (review, diff, backup) and to make the modelled config tangible.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const L2_TYPES = new Set(['switch', 'hub', 'l3switch', 'wifiap', 'wifi_repeater']);
+const L2_TYPES = new Set(['switch', 'hub', 'l3switch', 'wifiap', 'wifi_repeater', 'mesh_router', 'mesh_satellite']);
 
 function prefixToMask(prefix: number): string {
   return intToIp(prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0);

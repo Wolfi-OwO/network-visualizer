@@ -2,6 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import { HelpCircle, Home, Minus, Plus, X } from 'lucide-react'
 import { Scene3D, type SceneBuilder } from './scene-3d.tsx'
 import { meta } from './device-catalog.tsx'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { createKit } from './device-models.ts'
 import { POWER_STATE_COLOR, VOLTAGE_COLOR } from './power-context.tsx'
 import { isPowerType, type PowerReport } from './power-model.ts'
 import type { NetworkEdge, NetworkNode } from '../../types/index.ts'
@@ -269,203 +271,6 @@ export default function Network3DView({ nodes, edges, power, live }: Props) {
   )
 }
 
-type Mat = import('three').Material
-/** A recognisable silhouette per device type, built from a few primitives. */
-function makeDevice(
-  THREE: typeof import('three'),
-  type: string,
-  mat: Mat,
-  dark: Mat,
-  track: { dispose: () => void }[],
-): { group: import('three').Group; h: number; w: number } {
-  const g = new THREE.Group()
-  const add = (geo: import('three').BufferGeometry, m: Mat, x: number, y: number, z: number) => {
-    const mesh = new THREE.Mesh(geo, m)
-    mesh.position.set(x, y, z)
-    g.add(mesh)
-    track.push(geo)
-    return mesh
-  }
-  const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
-  const cyl = (r: number, h: number, seg = 32) => new THREE.CylinderGeometry(r, r, h, seg)
-  let h: number
-  switch (type) {
-    case 'power_grid': // pylon
-      add(cyl(0.12, 2.2, 8), mat, 0, 1.1, 0)
-      add(box(1.3, 0.08, 0.08), mat, 0, 1.9, 0)
-      add(box(0.9, 0.08, 0.08), mat, 0, 1.5, 0)
-      h = 2.2
-      break
-    case 'solar': {
-      add(box(1.4, 0.06, 0.95), dark, 0, 0.5, 0).rotation.x = -0.5
-      add(cyl(0.05, 0.5, 8), mat, 0, 0.25, 0.1)
-      h = 0.8
-      break
-    }
-    case 'generator':
-      add(box(1.3, 0.7, 0.8), mat, 0, 0.35, 0)
-      add(cyl(0.07, 0.5, 10), dark, 0.45, 0.95, 0.2)
-      add(cyl(0.28, 0.82, 24), dark, -0.3, 0.41, 0).rotation.z = Math.PI / 2
-      h = 1.1
-      break
-    case 'transformer':
-      add(box(1, 0.9, 0.9), mat, 0, 0.45, 0)
-      for (const x of [-0.3, 0, 0.3]) add(cyl(0.07, 0.4, 12), dark, x, 1.1, 0)
-      h = 1.3
-      break
-    case 'breaker':
-      add(box(0.7, 0.9, 0.35), mat, 0, 0.45, 0)
-      add(box(0.18, 0.28, 0.1), dark, 0, 0.6, 0.2)
-      h = 0.9
-      break
-    case 'pdu':
-      add(box(1.3, 0.28, 0.5), mat, 0, 0.14, 0)
-      for (let i = -2; i <= 2; i++) add(box(0.14, 0.04, 0.14), dark, i * 0.24, 0.3, 0)
-      h = 0.3
-      break
-    case 'ups':
-      add(box(0.9, 1.1, 0.7), mat, 0, 0.55, 0)
-      add(box(0.6, 0.12, 0.04), dark, 0, 0.85, 0.36)
-      h = 1.1
-      break
-    case 'router': // desktop router with external antennas, like a home or office gateway
-      add(box(1.3, 0.2, 0.85), mat, 0, 0.1, 0)
-      for (const x of [-0.5, 0, 0.5]) {
-        add(box(0.05, 0.7, 0.05), dark, x, 0.52, -0.38).rotation.z = x * 0.35
-      }
-      for (let i = 0; i < 4; i++) add(box(0.1, 0.05, 0.03), dark, -0.3 + i * 0.2, 0.12, 0.43)
-      h = 0.9
-      break
-    case 'l3switch': // thick 1U rack unit with two rows of ports
-    case 'switch':
-    case 'hub': {
-      const thick = type === 'l3switch' ? 0.28 : 0.2
-      add(box(1.7, thick, 0.62), mat, 0, thick / 2, 0)
-      add(box(1.78, thick, 0.04), dark, 0, thick / 2, 0.31) // rack ears
-      const rows = type === 'l3switch' ? 2 : 1
-      for (let r = 0; r < rows; r++) {
-        for (let i = -5; i <= 5; i++) {
-          add(
-            box(0.1, 0.05, 0.03),
-            dark,
-            i * 0.15,
-            thick * (rows === 2 ? 0.3 + r * 0.4 : 0.5),
-            0.33,
-          )
-        }
-      }
-      h = thick
-      break
-    }
-    case 'firewall':
-    case 'vpn_gateway':
-    case 'ids_ips': // rack appliance with a vent grille
-      add(box(1.5, 0.3, 0.75), mat, 0, 0.15, 0)
-      for (let i = 0; i < 6; i++) add(box(0.03, 0.18, 0.02), dark, -0.5 + i * 0.1, 0.15, 0.39)
-      add(box(0.2, 0.08, 0.02), dark, 0.5, 0.15, 0.39)
-      h = 0.3
-      break
-    case 'wifi_repeater': // wall-plug extender
-      add(box(0.5, 0.6, 0.3), mat, 0, 0.35, 0)
-      add(box(0.2, 0.04, 0.02), dark, 0, 0.5, 0.16)
-      add(cyl(0.03, 0.3, 6), dark, 0.18, 0.8, 0)
-      h = 1
-      break
-    case 'wifiap': // ceiling disc
-      add(cyl(0.45, 0.1, 40), mat, 0, 0.6, 0)
-      add(cyl(0.05, 0.5, 8), dark, 0, 0.3, 0)
-      add(cyl(0.12, 0.02, 20), dark, 0, 0.66, 0)
-      h = 0.8
-      break
-    case 'load_balancer':
-    case 'proxy':
-    case 'api_gateway':
-      add(box(1.5, 0.35, 0.75), mat, 0, 0.18, 0)
-      add(box(0.5, 0.06, 0.02), dark, -0.35, 0.18, 0.39)
-      add(box(0.1, 0.1, 0.02), dark, 0.5, 0.18, 0.39)
-      h = 0.4
-      break
-    case 'server':
-    case 'mailserver':
-    case 'dns':
-    case 'dhcp':
-    case 'fileserver': // 4U rack server with drive bays
-      add(box(1.5, 0.5, 0.8), mat, 0, 0.25, 0)
-      for (let i = 0; i < 6; i++) add(box(0.18, 0.3, 0.02), dark, -0.55 + i * 0.22, 0.25, 0.41)
-      h = 0.5
-      break
-    case 'database':
-    case 'virtualhost': // full-height rack cabinet
-      add(box(0.85, 1.7, 0.85), mat, 0, 0.85, 0)
-      for (let i = 0; i < 6; i++) add(box(0.7, 0.06, 0.03), dark, 0, 0.25 + i * 0.26, 0.43)
-      h = 1.7
-      break
-    case 'nas':
-      add(box(0.7, 0.9, 0.6), mat, 0, 0.45, 0)
-      for (let i = 0; i < 4; i++) add(box(0.5, 0.12, 0.02), dark, 0, 0.2 + i * 0.19, 0.31)
-      h = 0.9
-      break
-    case 'storage':
-      add(box(1.4, 0.9, 0.8), mat, 0, 0.45, 0)
-      for (let r = 0; r < 3; r++)
-        for (let i = 0; i < 6; i++)
-          add(box(0.14, 0.18, 0.02), dark, -0.55 + i * 0.22, 0.2 + r * 0.25, 0.41)
-      h = 0.9
-      break
-    case 'pc': // tower plus separate monitor on a stand
-      add(box(0.4, 0.9, 0.75), mat, -0.7, 0.45, 0)
-      add(box(0.32, 0.03, 0.02), dark, -0.7, 0.75, 0.38)
-      add(box(0.95, 0.58, 0.06), dark, 0.2, 0.75, 0)
-      add(box(0.88, 0.5, 0.03), mat, 0.2, 0.75, 0.04)
-      add(box(0.1, 0.3, 0.1), dark, 0.2, 0.3, 0)
-      add(box(0.45, 0.03, 0.3), dark, 0.2, 0.015, 0)
-      h = 1.1
-      break
-    case 'laptop': {
-      // open clamshell: flat base plus a tilted lid
-      add(box(1, 0.05, 0.7), mat, 0, 0.04, 0.1)
-      add(box(0.6, 0.012, 0.28), dark, 0, 0.07, 0.2)
-      const lid = add(box(1, 0.7, 0.04), dark, 0, 0.42, -0.25)
-      lid.rotation.x = -0.25
-      add(box(0.92, 0.62, 0.02), mat, 0, 0.42, -0.22).rotation.x = -0.25
-      h = 0.8
-      break
-    }
-    case 'phone':
-      add(box(0.32, 0.62, 0.05), dark, 0, 0.31, 0).rotation.x = -0.25
-      add(box(0.28, 0.54, 0.02), mat, 0, 0.31, 0.03).rotation.x = -0.25
-      h = 0.65
-      break
-    case 'printer':
-      add(box(1, 0.4, 0.75), mat, 0, 0.2, 0)
-      add(box(0.8, 0.05, 0.5), dark, 0, 0.42, 0)
-      add(box(0.6, 0.02, 0.35), dark, 0, 0.26, 0.4)
-      h = 0.5
-      break
-    case 'iot':
-      add(new THREE.SphereGeometry(0.28, 20, 14), mat, 0, 0.3, 0)
-      add(cyl(0.05, 0.1, 8), dark, 0, 0.05, 0)
-      h = 0.6
-      break
-    case 'isp': // carrier exchange: a small building with a mast
-      add(box(1.2, 0.9, 0.9), mat, 0, 0.45, 0)
-      add(cyl(0.04, 0.9, 6), dark, 0.4, 1.3, 0)
-      for (let i = 0; i < 3; i++) add(box(0.14, 0.12, 0.02), dark, -0.3 + i * 0.3, 0.55, 0.46)
-      h = 1.7
-      break
-    case 'www': // the internet: a globe on a plinth
-      add(new THREE.SphereGeometry(0.6, 28, 18), mat, 0, 0.85, 0)
-      add(new THREE.TorusGeometry(0.62, 0.015, 8, 48), dark, 0, 0.85, 0).rotation.x = Math.PI / 2
-      add(cyl(0.2, 0.25, 16), dark, 0, 0.12, 0)
-      h = 1.5
-      break
-    default: // isp, www, cloud
-      add(new THREE.SphereGeometry(0.6, 24, 16), mat, 0, 0.6, 0)
-      h = 1.2
-  }
-  return { group: g, h, w: 1.1 }
-}
-
 function makeBuilder(
   ref: { current: Snapshot },
   view: { current: View },
@@ -480,7 +285,9 @@ function makeBuilder(
     const sun = new THREE.DirectionalLight(0xffffff, 2.2)
     sun.position.set(6, 12, 8)
     sun.castShadow = true
-    sun.shadow.mapSize.set(2048, 2048)
+    sun.shadow.mapSize.set(4096, 4096)
+    sun.shadow.bias = -0.0004
+    sun.shadow.normalBias = 0.02
     sun.shadow.camera.left = -20
     sun.shadow.camera.right = 20
     sun.shadow.camera.top = 20
@@ -513,16 +320,82 @@ function makeBuilder(
       string,
       { curve: import('three').Curve<import('three').Vector3>; source: string }
     >()
-    const dots = new Map<string, import('three').Mesh>()
-    const dotGeo = new THREE.SphereGeometry(0.2, 16, 12)
-    const dotMats = new Map<string, import('three').MeshBasicMaterial>()
-    const dotMat = (color: string) => {
-      let m = dotMats.get(color)
+    // A packet is a small glowing parcel with a soft halo and a fading tail, so it reads as something moving along the cable.
+    interface Packet {
+      group: import('three').Group
+      color: string
+      trail: import('three').Sprite[]
+      core: import('three').Mesh
+    }
+    const dots = new Map<string, Packet>()
+    const TRAIL = 6
+    const glowTexture = (() => {
+      const c = document.createElement('canvas')
+      c.width = c.height = 128
+      const g = c.getContext('2d') as CanvasRenderingContext2D
+      const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+      grad.addColorStop(0, 'rgba(255,255,255,1)')
+      grad.addColorStop(0.25, 'rgba(255,255,255,0.55)')
+      grad.addColorStop(1, 'rgba(255,255,255,0)')
+      g.fillStyle = grad
+      g.fillRect(0, 0, 128, 128)
+      const t = new THREE.CanvasTexture(c)
+      t.colorSpace = THREE.SRGBColorSpace
+      return t
+    })()
+    const shellGeo = new RoundedBoxGeometry(0.3, 0.3, 0.3, 4, 0.07)
+    const coreGeo = new RoundedBoxGeometry(0.17, 0.17, 0.17, 3, 0.04)
+    const packetMats = new Map<
+      string,
+      {
+        shell: import('three').MeshPhysicalMaterial
+        core: import('three').MeshBasicMaterial
+        halo: import('three').SpriteMaterial
+      }
+    >()
+    const packetMat = (color: string) => {
+      let m = packetMats.get(color)
       if (!m) {
-        m = new THREE.MeshBasicMaterial({ color })
-        dotMats.set(color, m)
+        m = {
+          shell: new THREE.MeshPhysicalMaterial({
+            color,
+            emissive: color,
+            emissiveIntensity: 0.9,
+            roughness: 0.15,
+            transparent: true,
+            opacity: 0.55,
+            clearcoat: 1,
+            depthWrite: false,
+          }),
+          core: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
+          halo: new THREE.SpriteMaterial({
+            map: glowTexture,
+            color,
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            depthWrite: false,
+            opacity: 0.4,
+          }),
+        }
+        packetMats.set(color, m)
       }
       return m
+    }
+    const makePacket = (color: string): Packet => {
+      const m = packetMat(color)
+      const group = new THREE.Group()
+      const shell = new THREE.Mesh(shellGeo, m.shell)
+      const core = new THREE.Mesh(coreGeo, m.core)
+      const halo = new THREE.Sprite(m.halo)
+      halo.scale.setScalar(0.8)
+      group.add(shell, core, halo)
+      const trail: import('three').Sprite[] = []
+      for (let i = 0; i < TRAIL; i++) {
+        const s = new THREE.Sprite(m.halo)
+        s.renderOrder = 4
+        trail.push(s)
+      }
+      return { group, color, trail, core }
     }
     const traceStart = new Map<string, number>()
     const center = new THREE.Vector3()
@@ -558,6 +431,7 @@ function makeBuilder(
 
     const rebuild = (snap: Snapshot) => {
       clear()
+      const kit = createKit(disposables)
       const pos = new Map<string, import('three').Vector3>()
       const box = new THREE.Box3()
       for (const n of snap.nodes) {
@@ -584,21 +458,7 @@ function makeBuilder(
             np.state === 'tripped' ||
             np.state === 'overload')
         const off = n.config.powered === false
-        const color = new THREE.Color(dead || off ? '#3b4148' : m.color)
-        const mat = new THREE.MeshStandardMaterial({
-          color,
-          roughness: 0.4,
-          metalness: 0.35,
-          emissive: dead ? new THREE.Color('#ef6b5f') : color,
-          emissiveIntensity: dead ? 0.35 : off ? 0 : 0.14,
-        })
-        const dark = new THREE.MeshStandardMaterial({
-          color: 0x1b2024,
-          roughness: 0.6,
-          metalness: 0.4,
-        })
-        disposables.push(mat, dark)
-        const { group, h, w } = makeDevice(THREE, n.type, mat, dark, disposables)
+        const { group, h, w } = kit.make(n.type, { accent: m.color, on: !dead && !off })
         group.position.set(p.x, 0.06, p.z)
         group.traverse((o) => {
           o.castShadow = true
@@ -688,10 +548,18 @@ function makeBuilder(
       built = snap
     }
 
-    // Packets: one glowing dot per flight on the edge it is crossing, plus the dot of the trace being walked.
-    const syncDots = () => {
+    // Packets: one parcel per flight on the edge it is crossing, plus the one of the trace being walked.
+    const syncDots = (time: number) => {
       const l = live?.current
-      const want = new Map<string, { at: import('three').Vector3; color: string }>()
+      const want = new Map<
+        string,
+        {
+          curve: import('three').Curve<import('three').Vector3>
+          t: number
+          dir: number
+          color: string
+        }
+      >()
       if (l) {
         for (const f of l.flightsRef.current) {
           if (f.family && !l.enabled[f.family]) continue
@@ -699,7 +567,7 @@ function makeBuilder(
           if (!c) continue
           const forward = f.path[f.hop] === c.source
           const t = Math.min(1, Math.max(0, forward ? f.progress : 1 - f.progress))
-          want.set(`f-${f.id}`, { at: c.curve.getPoint(t), color: f.color })
+          want.set(`f-${f.id}`, { curve: c.curve, t, dir: forward ? 1 : -1, color: f.color })
         }
         const now = performance.now()
         for (const tr of l.trace) {
@@ -710,37 +578,42 @@ function makeBuilder(
           const run = Math.min(1, (now - (traceStart.get(key) as number)) / Math.max(120, tr.dur))
           const t = tr.state === 'done' ? (tr.reversed ? 0 : 1) : tr.reversed ? 1 - run : run
           want.set(`t-${tr.id}`, {
-            at: c.curve.getPoint(t),
+            curve: c.curve,
+            t,
+            dir: tr.reversed ? -1 : 1,
             color: tr.state === 'blocked' ? '#ef6b5f' : '#5ec27f',
           })
         }
         if (traceStart.size > 400) traceStart.clear()
       }
-      for (const [key, mesh] of dots) {
+      for (const [key, pk] of dots) {
         if (want.has(key)) continue
-        world.remove(mesh)
+        world.remove(pk.group, ...pk.trail)
         dots.delete(key)
       }
+      let i = 0
       for (const [key, w] of want) {
-        let mesh = dots.get(key)
-        if (!mesh) {
-          mesh = new THREE.Mesh(dotGeo, dotMat(w.color))
-          const halo = new THREE.Mesh(
-            dotGeo,
-            new THREE.MeshBasicMaterial({
-              color: w.color,
-              transparent: true,
-              opacity: 0.28,
-              depthWrite: false,
-            }),
-          )
-          halo.scale.setScalar(2.6)
-          mesh.add(halo)
-          world.add(mesh)
-          dots.set(key, mesh)
+        let pk = dots.get(key)
+        if (pk && pk.color !== w.color) {
+          world.remove(pk.group, ...pk.trail)
+          pk = undefined
         }
-        mesh.material = dotMat(w.color)
-        mesh.position.copy(w.at)
+        if (!pk) {
+          pk = makePacket(w.color)
+          world.add(pk.group, ...pk.trail)
+          dots.set(key, pk)
+        }
+        const lift = 0.07
+        const at = w.curve.getPoint(w.t)
+        pk.group.position.set(at.x, at.y + lift, at.z)
+        pk.core.rotation.set(time * 2 + i, time * 1.6, 0)
+        pk.trail.forEach((sp, k) => {
+          const tt = Math.min(1, Math.max(0, w.t - w.dir * (k + 1) * 0.022))
+          const p = w.curve.getPoint(tt)
+          sp.position.set(p.x, p.y + lift, p.z)
+          sp.scale.setScalar(0.5 * (1 - (k + 1) / (TRAIL + 1)))
+        })
+        i++
       }
     }
 
@@ -787,11 +660,19 @@ function makeBuilder(
           p.t = (p.t + 0.016 * p.speed) % 1
           p.mesh.position.copy(p.curve.getPoint(p.t))
         }
-        syncDots()
+        syncDots(performance.now() / 1000)
         applyCamera(0.14)
       },
       dispose() {
         clear()
+        shellGeo.dispose()
+        coreGeo.dispose()
+        glowTexture.dispose()
+        for (const m of packetMats.values()) {
+          m.shell.dispose()
+          m.core.dispose()
+          m.halo.dispose()
+        }
         grid.geometry.dispose()
         ground.geometry.dispose()
         ;(ground.material as import('three').Material).dispose()
