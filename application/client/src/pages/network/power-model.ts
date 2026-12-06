@@ -37,6 +37,9 @@ export const POWER_TYPES: readonly NodeType[] = [
 /** Devices outside the user's building. They have their own supply, so they never need a power line. */
 const EXTERNAL_TYPES: readonly NodeType[] = ['isp', 'www', 'cloud']
 
+/** Laptops and phones run on their own battery, so a missing mains feed does not switch them off. */
+const BATTERY_TYPES: readonly NodeType[] = ['laptop', 'phone']
+
 const SOURCE_PRIORITY: readonly NodeType[] = ['power_grid', 'solar', 'generator']
 
 export function isPowerType(type: string): boolean {
@@ -44,7 +47,11 @@ export function isPowerType(type: string): boolean {
 }
 
 export function needsPower(type: string): boolean {
-  return !isPowerType(type) && !(EXTERNAL_TYPES as readonly string[]).includes(type)
+  return (
+    !isPowerType(type) &&
+    !(EXTERNAL_TYPES as readonly string[]).includes(type) &&
+    !(BATTERY_TYPES as readonly string[]).includes(type)
+  )
 }
 
 /** Typical draw in watts. A real device varies with load; this is a plausible mid figure. */

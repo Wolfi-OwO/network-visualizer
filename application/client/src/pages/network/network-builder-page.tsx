@@ -53,8 +53,10 @@ import { dhcpServersReachable } from './dhcp-domain.ts'
 import { computePower, isNodeOn, isPowerType, offNodeIds, type PowerReport } from './power-model.ts'
 import { PowerContext } from './power-context.tsx'
 import PowerSummary from './power-summary.tsx'
+import { computeWifiLinks, wifiLabel } from './wifi-model.ts'
 
 const Network3DView = lazy(() => import('./network-3d-view.tsx'))
+import type { Live } from './network-3d-view.tsx'
 import { useBuilderActions } from './use-builder-actions.ts'
 import { useAmbientSettings, useAnalyzerState } from './use-ambient-settings.ts'
 import { samplePoint } from './flight-math.ts'
@@ -381,6 +383,82 @@ export default function NetworkBuilderPage() {
       return changed ? next : prev
     })
   }, [powerReport, nodes, setNodes])
+
+  // What the 3D view draws on top of the network: the flights the 2D engine moves and the edges a trace walks.
+  const live3d = useRef<Live>({ flightsRef, enabled: enabledProtocols, trace: [] })
+  live3d.current = {
+    flightsRef,
+    enabled: enabledProtocols,
+    trace: edges.flatMap((e) => {
+      const d = e.data as PacketEdgeData | undefined
+      const st = d?.packetState
+      return st === 'active' || st === 'blocked' || st === 'done'
+        ? [
+            {
+              id: e.id,
+              state: st,
+              reversed: Boolean(d?.packetReversed),
+              dur: d?.animDuration ?? 700,
+              version: d?.animVersion ?? 0,
+            },
+          ]
+        : []
+    }),
+  }
+
+  // ── Wi-Fi coverage ─────────────────────────────────────────────────────────
+  // Wireless devices inside an access point's radius join it without a cable. The links are derived from
+  // the positions, so they follow a dragged device and vanish when it leaves the cell or the AP loses power.
+  useEffect(() => {
+    const flow = nodes.map((n) => {
+      const d = n.data as NetworkNodeData
+      return { id: n.id, type: d.type, position: n.position, config: d.config }
+    })
+    const typeOf = new Map(flow.map((n) => [n.id, n.type]))
+    const wired = new Set<string>()
+    for (const e of edges) {
+      const m = (e.data as PacketEdgeData | undefined)?.medium
+      if (m === 'wireless' || m === 'power') continue
+      if (isPowerType(typeOf.get(e.source) ?? '') || isPowerType(typeOf.get(e.target) ?? ''))
+        continue
+      wired.add(e.source)
+      wired.add(e.target)
+    }
+    const want = computeWifiLinks(flow, wired)
+    const have = edges.filter((e) => (e.data as PacketEdgeData | undefined)?.medium === 'wireless')
+    const same =
+      want.length === have.length &&
+      want.every((w) =>
+        have.some((e) => {
+          const d = e.data as PacketEdgeData
+          return (
+            e.id === w.id &&
+            e.source === w.apId &&
+            e.target === w.clientId &&
+            d.edgeLabel === wifiLabel(w) &&
+            d.bandwidth === `${w.mbps} Mbps`
+          )
+        }),
+      )
+    if (same) return
+    setEdges((prev) => [
+      ...prev.filter((e) => (e.data as PacketEdgeData | undefined)?.medium !== 'wireless'),
+      ...want.map((w): Edge<PacketEdgeData> => ({
+        id: w.id,
+        source: w.apId,
+        target: w.clientId,
+        type: 'packet',
+        selectable: false,
+        data: {
+          packetState: 'idle',
+          linkStatus: 'up',
+          medium: 'wireless',
+          edgeLabel: wifiLabel(w),
+          bandwidth: `${w.mbps} Mbps`,
+        },
+      })),
+    ])
+  }, [nodes, edges, setEdges])
 
   // ── Make the whole network react INSTANTLY to any change ───────────────────
   // A signature of only the structural/config state (NOT the constantly-churning

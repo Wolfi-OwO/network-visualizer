@@ -372,7 +372,7 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
     if (!segBlock) return -1;
     for (let k = 1; k < nodePath.length; k++) {
       const t = pathNodes[k]?.type;
-      if (t === 'switch' || t === 'hub' || t === 'wifiap') return k;
+      if (t === 'switch' || t === 'hub' || t === 'wifiap' || t === 'wifi_repeater') return k;
     }
     return nodePath.length - 1;
   })();
@@ -593,8 +593,8 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
       });
     }
     // ── Switch / Hub / Wi-Fi AP ──────────────────────────────────────────────
-    else if (node.type === 'switch' || node.type === 'hub' || node.type === 'wifiap') {
-      const l2 = node.type === 'wifiap' ? 'Wireless (802.11) bridging' : 'Layer-2 forwarding';
+    else if (node.type === 'switch' || node.type === 'hub' || node.type === 'wifiap' || node.type === 'wifi_repeater') {
+      const l2 = node.type === 'wifiap' || node.type === 'wifi_repeater' ? 'Wireless (802.11) bridging' : 'Layer-2 forwarding';
       hops.push({
         step: i,
         nodeId: node.id,

@@ -100,6 +100,10 @@ export interface NetworkNodeConfig {
   webPage?: WebPage;
   /** Runtime only, never saved: the power grid does not reach this device. */
   gridOff?: boolean
+  /** Access point: how far its radio reaches, in canvas pixels. */
+  wifiRadius?: number
+  /** Wi-Fi generation of an access point, repeater or wireless client. */
+  wifiStandard?: 'wifi4' | 'wifi5' | 'wifi6' | 'wifi6e' | 'wifi7'
   power?: PowerConfig;
   powered?: boolean;
   zone?: string; // security zone (Internal/DMZ/External/Management/…)
@@ -141,6 +145,7 @@ export type NodeType =
   | 'ids_ips'
   | 'vpn_gateway'
   | 'wifiap'
+  | 'wifi_repeater'
   | 'load_balancer'
   | 'proxy'
   | 'api_gateway'
@@ -192,7 +197,7 @@ export interface NetworkEdge {
     encapsulation?: string;
     status?: 'up' | 'down';
     /** 'power' for a power line, anything else is a data cable. */
-    medium?: 'data' | 'power';
+    medium?: 'data' | 'power' | 'wireless';
     /** Power line: length in metres, which sets its loss. */
     lengthM?: number;
   };

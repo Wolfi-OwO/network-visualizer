@@ -17,7 +17,7 @@ export interface PacketEdgeData extends Record<string, unknown> {
   latencyMs?: number
   linkStatus?: 'up' | 'down'
   /** A power line instead of a data link (realistic difficulty). */
-  medium?: 'data' | 'power'
+  medium?: 'data' | 'power' | 'wireless'
   lengthM?: number
 }
 
@@ -139,12 +139,25 @@ export function PacketEdge({
 
   const edgePower = usePower()?.edges[id]
   const isPowerLine = d?.medium === 'power'
+  const isWireless = d?.medium === 'wireless'
   const isDown = d?.linkStatus === 'down'
   // A power line is coloured by its voltage and goes grey when nothing flows through it.
   const powerStroke = edgePower?.voltage ? VOLTAGE_COLOR[edgePower.voltage] : '#4b5563'
-  const stroke = isDown ? '#ef6b5f' : isPowerLine ? powerStroke : STATE_COLORS[state]
-  const strokeWidth = isPowerLine ? 2.5 : STATE_WIDTH[state]
-  const dashed = isDown || state === 'active' || state === 'blocked' || (isPowerLine && !edgePower)
+  // A wireless link is the radio path from an access point: thin and dotted, never a cable.
+  const stroke = isDown
+    ? '#ef6b5f'
+    : isPowerLine
+      ? powerStroke
+      : isWireless && state === 'idle'
+        ? '#4cc3b5'
+        : STATE_COLORS[state]
+  const strokeWidth = isPowerLine ? 2.5 : isWireless && state === 'idle' ? 1.5 : STATE_WIDTH[state]
+  const dashed =
+    isDown ||
+    (isWireless && state === 'idle') ||
+    state === 'active' ||
+    state === 'blocked' ||
+    (isPowerLine && !edgePower)
 
   // Start the motion exactly when the element mounts, not relative to the SVG
   // document timeline (which would make a freshly-added dot appear already
@@ -279,7 +292,9 @@ export function PacketEdge({
           strokeDasharray="2 10"
           strokeLinecap="round"
           className="nv-power-flow"
-          style={{ animationDuration: `${Math.max(0.4, 2.4 - Math.log10(edgePower.flowW + 1) * 0.5)}s` }}
+          style={{
+            animationDuration: `${Math.max(0.4, 2.4 - Math.log10(edgePower.flowW + 1) * 0.5)}s`,
+          }}
         />
       )}
       {isPowerLine && edgePower && (

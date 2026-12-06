@@ -215,6 +215,16 @@ export const DEVICE_META: Record<NodeType, DeviceMeta> = {
   },
 
   // ── Wireless ──
+  wifi_repeater: {
+    label: 'Wi-Fi Repeater',
+    Icon: RadioTower,
+    color: '#ffa657',
+    bg: '#2a1a0d',
+    role: 'wireless',
+    hint: 'Extends a cell at half speed',
+    canHostServices: false,
+    dhcpClient: false,
+  },
   wifiap: {
     label: 'Access Point',
     Icon: Wifi,
@@ -468,7 +478,8 @@ const HARDWARE: Partial<Record<NodeType, string[]>> = {
   firewall: ['Stateful inspection engine', 'WAN / LAN / DMZ NICs', 'Crypto accelerator'],
   ids_ips: ['Deep-packet-inspection engine', 'Monitoring NIC (SPAN)'],
   vpn_gateway: ['IPsec / SSL-VPN engine', 'Crypto accelerator', 'WAN NIC'],
-  wifiap: ['Wi-Fi 6 radio (2.4/5 GHz)', 'PoE Gigabit uplink'],
+  wifiap: ['Wi-Fi radio (2.4/5/6 GHz)', 'PoE Gigabit uplink'],
+  wifi_repeater: ['Single Wi-Fi radio', 'Wall plug', 'Optional Ethernet port'],
   load_balancer: ['L4/L7 balancing engine', 'Dual 10G NIC', 'TLS offload'],
   proxy: ['Reverse-proxy engine', 'TLS offload', 'Gigabit NIC'],
   api_gateway: ['API routing engine', 'Auth & rate-limiting', 'Gigabit NIC'],
@@ -498,7 +509,14 @@ const HARDWARE: Partial<Record<NodeType, string[]>> = {
   ups: ['Battery', 'Inverter', 'Charger'],
 }
 
-const WIRELESS_TYPES = new Set<NodeType>(['wifiap', 'laptop', 'phone', 'printer', 'iot'])
+const WIRELESS_TYPES = new Set<NodeType>([
+  'wifiap',
+  'wifi_repeater',
+  'laptop',
+  'phone',
+  'printer',
+  'iot',
+])
 
 export function hardwareFor(type: string): string[] {
   return HARDWARE[type as NodeType] ?? ['Network interface']
@@ -511,7 +529,7 @@ export function isWireless(type: string): boolean {
 export const PALETTE_CATEGORIES: { category: string; types: NodeType[] }[] = [
   { category: 'Routing & Switching', types: ['router', 'l3switch', 'switch', 'hub'] },
   { category: 'Security', types: ['firewall', 'ids_ips', 'vpn_gateway'] },
-  { category: 'Wireless', types: ['wifiap'] },
+  { category: 'Wireless', types: ['wifiap', 'wifi_repeater'] },
   { category: 'Traffic & Delivery', types: ['load_balancer', 'proxy', 'api_gateway'] },
   {
     category: 'Servers & Services',

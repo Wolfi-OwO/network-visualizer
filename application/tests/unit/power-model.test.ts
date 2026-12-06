@@ -51,6 +51,11 @@ describe('power model', () => {
     assert.equal(r.consumptionW, 0);
   });
 
+  it('keeps a laptop and a phone running on their battery without a power line', () => {
+    const nodes = [n('l', 'laptop'), n('p', 'phone')];
+    assert.deepEqual(offNodeIds(run(nodes, []), nodes), []);
+  });
+
   it('does not ask a router in the ISP cloud for a power line', () => {
     const r = run([n('isp', 'isp'), n('www', 'www')], []);
     assert.deepEqual(offNodeIds(r, [n('isp', 'isp'), n('www', 'www')]), []);

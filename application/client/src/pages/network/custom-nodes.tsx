@@ -3,6 +3,7 @@ import type { NodeProps } from '@xyflow/react'
 import { Power, Check, X } from 'lucide-react'
 import type { NetworkNodeConfig, NodeType } from '../../types/index.ts'
 import type { NodePower } from './power-model.ts'
+import { WIFI_STANDARDS, isWifiCell, radiusOf, standardOf } from './wifi-model.ts'
 import { DEVICE_META, meta, isDhcpClient } from './device-catalog.tsx'
 import { isPowerType, needsPower, nodeHasPower } from './power-model.ts'
 import { POWER_STATE_COLOR, POWER_STATE_LABEL, formatWatts, usePower } from './power-context.tsx'
@@ -69,6 +70,8 @@ function PowerReadout({ power, powerNode }: { power: NodePower; powerNode: boole
   )
 }
 
+const WIFI_TYPES = new Set(['wifiap', 'wifi_repeater', 'laptop', 'phone', 'printer', 'iot'])
+
 function getIpLabel(config: NetworkNodeConfig): string {
   const withIp = (config.interfaces ?? []).filter((i) => i.ipAddress)
   if (withIp.length === 0) return ''
@@ -127,6 +130,21 @@ function NetworkNodeComponent({ data, id, selected }: NodeProps) {
         transition: 'border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease',
       }}
     >
+      {/* The radio cell of an access point: every wireless device inside it joins without a cable. */}
+      {isWifiCell(type) && powered && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 rounded-full"
+          style={{
+            width: radiusOf({ type, config: d.config }) * 2,
+            height: radiusOf({ type, config: d.config }) * 2,
+            transform: 'translate(-50%, -50%)',
+            border: '1px dashed #4cc3b566',
+            background: '#4cc3b50d',
+            zIndex: -1,
+          }}
+        />
+      )}
       {powered && (hl === 'active' || hl === 'delivered') && (
         <div
           className="pointer-events-none absolute -inset-[5px] rounded-[7px]"
@@ -215,6 +233,8 @@ function NetworkNodeComponent({ data, id, selected }: NodeProps) {
       </div>
       <div className="mt-0.5 truncate text-[10px] leading-tight text-[var(--text-muted)]">
         {d.config.model ?? m.label}
+        {WIFI_TYPES.has(type) &&
+          ` · ${WIFI_STANDARDS[standardOf({ type, config: d.config })].label.split(' (')[0]}`}
       </div>
       {nodePower && <PowerReadout power={nodePower} powerNode={isPowerNode} />}
     </div>
