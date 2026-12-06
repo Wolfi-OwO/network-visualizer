@@ -147,9 +147,9 @@ describe('validation-service', () => {
 describe('control-plane-service', () => {
   it('returns role-appropriate tables', () => {
     const topo = buildDemoTopology();
-    assert.ok(controlPlaneForNode(topo, 'switch-1')!.macTable);
-    assert.ok(controlPlaneForNode(topo, 'fw-1')!.nat);
-    assert.ok(controlPlaneForNode(topo, 'pc-1')!.arp);
+    assert.ok(controlPlaneForNode(topo, 'co-sw-users')!.macTable);
+    assert.ok(controlPlaneForNode(topo, 'co-fw')!.nat);
+    assert.ok(controlPlaneForNode(topo, 'co-pc1')!.arp);
     assert.equal(controlPlaneForNode(topo, 'nope'), null);
   });
 });
@@ -159,14 +159,14 @@ describe('config-export-service', () => {
     const topo = buildDemoTopology();
     const cfg = deviceRunningConfig(
       topo,
-      topo.nodes.find((n) => n.id === 'fw-1')!,
+      topo.nodes.find((n) => n.id === 'co-fw')!,
     );
     assert.match(cfg, /hostname /);
     assert.match(cfg, /ip access-list extended/);
     assert.match(
       deviceRunningConfig(
         topo,
-        topo.nodes.find((n) => n.id === 'switch-1')!,
+        topo.nodes.find((n) => n.id === 'co-sw-users')!,
       ),
       /switchport access vlan/,
     );
@@ -178,15 +178,15 @@ describe('packet-sender-service.tracePacket', () => {
   const topo = buildDemoTopology();
   it('allowed LAN->server path', () => {
     assert.ok(
-      tracePacket(topo, { srcNodeId: 'pc-1', dstNodeId: 'server-1', protocol: 'tcp', dstPort: 443 })
+      tracePacket(topo, { srcNodeId: 'co-pc1', dstNodeId: 'co-web', protocol: 'tcp', dstPort: 443 })
         .path.length >= 2,
     );
   });
   it('to the internet (NAT edge)', () => {
     assert.ok(
       tracePacket(topo, {
-        srcNodeId: 'pc-1',
-        dstNodeId: 'internet-1',
+        srcNodeId: 'co-pc1',
+        dstNodeId: 'internet',
         protocol: 'tcp',
         dstPort: 443,
       }).hops.length >= 1,
@@ -195,8 +195,8 @@ describe('packet-sender-service.tracePacket', () => {
   it('blocks inbound SSH at the firewall', () => {
     assert.equal(
       tracePacket(topo, {
-        srcNodeId: 'internet-1',
-        dstNodeId: 'server-1',
+        srcNodeId: 'internet',
+        dstNodeId: 'co-web',
         protocol: 'tcp',
         dstPort: 22,
       }).blocked,
@@ -205,8 +205,8 @@ describe('packet-sender-service.tracePacket', () => {
   });
   it('low TTL on a multi-hop path', () => {
     const r = tracePacket(topo, {
-      srcNodeId: 'pc-1',
-      dstNodeId: 'server-1',
+      srcNodeId: 'co-pc1',
+      dstNodeId: 'co-web',
       protocol: 'tcp',
       dstPort: 443,
       ttl: 1,
@@ -216,13 +216,13 @@ describe('packet-sender-service.tracePacket', () => {
   it('icmp same-switch peers', () => {
     assert.ok(
       Array.isArray(
-        tracePacket(topo, { srcNodeId: 'pc-1', dstNodeId: 'pc-2', protocol: 'icmp' }).hops,
+        tracePacket(topo, { srcNodeId: 'co-pc1', dstNodeId: 'co-pc2', protocol: 'icmp' }).hops,
       ),
     );
   });
   it('errors on unknown nodes', () => {
     assert.equal(
-      tracePacket(topo, { srcNodeId: 'pc-1', dstNodeId: 'ghost', protocol: 'tcp' }).success,
+      tracePacket(topo, { srcNodeId: 'co-pc1', dstNodeId: 'ghost', protocol: 'tcp' }).success,
       false,
     );
   });

@@ -7,6 +7,7 @@ import {
   Trash2,
   GraduationCap,
   Hammer,
+  Globe2,
   Activity,
   Undo2,
   Redo2,
@@ -37,6 +38,10 @@ type ToolbarProps = {
   undo: () => void
   redo: () => void
   liveMode: boolean
+  difficulty: 'standard' | 'realistic'
+  setDifficulty: (d: 'standard' | 'realistic') => void
+  viewMode: '2d' | '3d'
+  setViewMode: (v: '2d' | '3d') => void
   setLiveMode: Dispatch<SetStateAction<boolean>>
   menuOpen: boolean
   setMenuOpen: Dispatch<SetStateAction<boolean>>
@@ -53,6 +58,7 @@ type ToolbarProps = {
   setShowState: Dispatch<SetStateAction<boolean>>
   setShowVersions: Dispatch<SetStateAction<boolean>>
   setShowTutorial: Dispatch<SetStateAction<boolean>>
+  setShowExamples: Dispatch<SetStateAction<boolean>>
 }
 
 /** The builder's top bar: history, live mode, traffic mix, analyzer, save and the "More" menu. */
@@ -69,6 +75,10 @@ export function BuilderToolbar({
   redo,
   liveMode,
   setLiveMode,
+  difficulty,
+  setDifficulty,
+  viewMode,
+  setViewMode,
   menuOpen,
   setMenuOpen,
   saveState,
@@ -84,6 +94,7 @@ export function BuilderToolbar({
   setShowState,
   setShowVersions,
   setShowTutorial,
+  setShowExamples,
 }: ToolbarProps) {
   const {
     enabledProtocols,
@@ -119,6 +130,58 @@ export function BuilderToolbar({
         >
           <Redo2 size={12} />
         </button>
+        <div
+          className="flex items-center rounded-[4px] border border-[var(--border-strong)] p-0.5"
+          role="group"
+          aria-label="Difficulty"
+        >
+          {(['standard', 'realistic'] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={difficulty === d}
+              onClick={() => setDifficulty(d)}
+              title={
+                d === 'standard'
+                  ? 'Standard: devices run whenever they are switched on'
+                  : 'Realistic: devices need power from a grid, generator or solar through transformers, breakers and UPS'
+              }
+              className={[
+                'rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition-colors',
+                difficulty === d
+                  ? 'bg-[var(--accent)] text-[var(--bg-950)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+              ].join(' ')}
+            >
+              {d === 'standard' ? 'Standard' : 'Realistic'}
+            </button>
+          ))}
+        </div>
+        <div
+          className="flex items-center rounded-[4px] border border-[var(--border-strong)] p-0.5"
+          role="group"
+          aria-label="View"
+        >
+          {(['2d', '3d'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={viewMode === v}
+              onClick={() => setViewMode(v)}
+              title={
+                v === '2d' ? 'Flat diagram: edit here' : 'Isometric 3D view of the same network'
+              }
+              className={[
+                'rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition-colors',
+                viewMode === v
+                  ? 'bg-[var(--accent)] text-[var(--bg-950)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+              ].join(' ')}
+            >
+              {v.toUpperCase()}
+            </button>
+          ))}
+        </div>
         <button
           onClick={() => setLiveMode((v) => !v)}
           className={liveMode ? 'btn-primary' : 'btn-ghost'}
@@ -273,6 +336,14 @@ export function BuilderToolbar({
                     disabled={guidedActive}
                     onClick={() => {
                       handleStartBuild()
+                      setMenuOpen(false)
+                    }}
+                  />
+                  <MenuItem
+                    icon={Globe2}
+                    label="Example networks"
+                    onClick={() => {
+                      setShowExamples(true)
                       setMenuOpen(false)
                     }}
                   />

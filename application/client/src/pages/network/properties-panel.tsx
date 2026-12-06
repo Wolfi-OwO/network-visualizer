@@ -29,6 +29,25 @@ import {
   newService,
 } from './panel-defaults.ts'
 import { Field, TinyInput } from './panel-fields.tsx'
+import {
+  WIFI_STANDARDS,
+  isWifiCell,
+  radiusOf,
+  standardOf,
+  type WifiStandard,
+} from './wifi-model.ts'
+
+const isWifiDevice = (t: string) =>
+  [
+    'wifiap',
+    'wifi_repeater',
+    'mesh_router',
+    'mesh_satellite',
+    'laptop',
+    'phone',
+    'printer',
+    'iot',
+  ].includes(t)
 import { InterfaceRow, RouteRow } from './network-rows.tsx'
 import { FirewallRuleRow } from './firewall-rule-row.tsx'
 import { ServiceRow } from './service-row.tsx'
@@ -54,6 +73,18 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
       setTab('info')
     }
   }, [node?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The power switch is flipped outside this panel (the node's own button, the power model), so mirror it here.
+  // Without this the header kept saying "On" and the next edit wrote the stale value back over the new one.
+  const nodePowered = node?.config.powered
+  const nodeGridOff = node?.config.gridOff
+  useEffect(() => {
+    setConfig((c) =>
+      c.powered === nodePowered && c.gridOff === nodeGridOff
+        ? c
+        : { ...c, powered: nodePowered, gridOff: nodeGridOff },
+    )
+  }, [nodePowered, nodeGridOff])
 
   if (!node) return null
 
@@ -98,7 +129,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
   const httpOn = services.some((s) => s.enabled && (s.port === 80 || s.port === 443))
   const m = meta(node.type)
   const HeaderIcon = m.Icon
-  const powered = config.powered !== false
+  const powered = config.powered !== false && !config.gridOff
 
   return (
     <div className="flex flex-col h-full bg-[var(--bg-900)] border-l border-[var(--border)] w-full">
@@ -175,6 +206,35 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                 placeholder="router-01"
               />
             </Field>
+            {isWifiDevice(node.type) && (
+              <>
+                <Field label="Wi-Fi generation">
+                  <select
+                    value={standardOf({ type: node.type, config })}
+                    onChange={(e) => push({ wifiStandard: e.target.value as WifiStandard })}
+                    className="w-full rounded-[3px] border border-[var(--border-strong)] bg-[var(--bg-950)] px-1.5 py-1 font-mono text-[11px] text-[var(--text-primary)]"
+                  >
+                    {(Object.keys(WIFI_STANDARDS) as WifiStandard[]).map((k) => (
+                      <option key={k} value={k}>
+                        {WIFI_STANDARDS[k].label} · {WIFI_STANDARDS[k].band}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {isWifiCell(node.type) && (
+                  <Field label="Wi-Fi range (px)">
+                    <TinyInput
+                      value={String(radiusOf({ type: node.type, config }))}
+                      onChange={(v) => {
+                        const r = Math.round(Number(v))
+                        if (Number.isFinite(r) && r >= 40 && r <= 1200) push({ wifiRadius: r })
+                      }}
+                      placeholder="260"
+                    />
+                  </Field>
+                )}
+              </>
+            )}
             <Field label="Description">
               <TinyInput
                 value={config.description ?? ''}

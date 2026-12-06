@@ -10,6 +10,8 @@ const topologySchema = new Schema(
     ownerId: { type: String, required: true, default: 'local', index: true },
     name: { type: String, required: true },
     description: { type: String },
+    /** 'realistic' switches on the power grid: sources, breakers, UPS and line loss. Absent means standard. */
+    difficulty: { type: String, enum: ['standard', 'realistic'] },
     nodes: { type: [Schema.Types.Mixed], default: [] },
     edges: { type: [Schema.Types.Mixed], default: [] },
     /** Marks the seeded sample topology returned by GET /api/network/default */

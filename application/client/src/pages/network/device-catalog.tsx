@@ -29,6 +29,13 @@ import {
   Globe,
   Cloud,
   Box,
+  Zap,
+  Fuel,
+  Sun,
+  Cable,
+  PlugZap,
+  BatteryCharging,
+  ToggleRight,
 } from 'lucide-react'
 import type { NodeType } from '../../types/index.ts'
 
@@ -42,6 +49,7 @@ export type DeviceRole =
   | 'storage'
   | 'endpoint'
   | 'internet'
+  | 'power'
 
 export interface DeviceMeta {
   label: string
@@ -102,6 +110,78 @@ export const DEVICE_META: Record<NodeType, DeviceMeta> = {
     dhcpClient: false,
   },
 
+  // ── Power & grid (realistic difficulty) ──
+  power_grid: {
+    label: 'Grid Feed',
+    Icon: Zap,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Utility connection, high voltage',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  generator: {
+    label: 'Generator',
+    Icon: Fuel,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Backup generator',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  solar: {
+    label: 'Solar Array',
+    Icon: Sun,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Output follows the sun',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  transformer: {
+    label: 'Transformer',
+    Icon: Cable,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Steps voltage up or down',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  breaker: {
+    label: 'Breaker',
+    Icon: ToggleRight,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Trips on overload',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  pdu: {
+    label: 'PDU',
+    Icon: PlugZap,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Power strip with breaker',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  ups: {
+    label: 'UPS',
+    Icon: BatteryCharging,
+    color: '#f2b84b',
+    bg: '#2a210d',
+    role: 'power',
+    hint: 'Battery backup',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+
   // ── Security ──
   firewall: {
     label: 'Firewall',
@@ -135,6 +215,36 @@ export const DEVICE_META: Record<NodeType, DeviceMeta> = {
   },
 
   // ── Wireless ──
+  mesh_router: {
+    label: 'Mesh Router',
+    Icon: Network,
+    color: '#ffa657',
+    bg: '#2a1a0d',
+    role: 'wireless',
+    hint: 'Base of a mesh with satellites',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  mesh_satellite: {
+    label: 'Mesh Satellite',
+    Icon: RadioTower,
+    color: '#ffa657',
+    bg: '#2a1a0d',
+    role: 'wireless',
+    hint: 'Extends the mesh over a dedicated backhaul',
+    canHostServices: false,
+    dhcpClient: false,
+  },
+  wifi_repeater: {
+    label: 'Wi-Fi Repeater',
+    Icon: RadioTower,
+    color: '#ffa657',
+    bg: '#2a1a0d',
+    role: 'wireless',
+    hint: 'Extends a cell at half speed',
+    canHostServices: false,
+    dhcpClient: false,
+  },
   wifiap: {
     label: 'Access Point',
     Icon: Wifi,
@@ -388,7 +498,10 @@ const HARDWARE: Partial<Record<NodeType, string[]>> = {
   firewall: ['Stateful inspection engine', 'WAN / LAN / DMZ NICs', 'Crypto accelerator'],
   ids_ips: ['Deep-packet-inspection engine', 'Monitoring NIC (SPAN)'],
   vpn_gateway: ['IPsec / SSL-VPN engine', 'Crypto accelerator', 'WAN NIC'],
-  wifiap: ['Wi-Fi 6 radio (2.4/5 GHz)', 'PoE Gigabit uplink'],
+  wifiap: ['Wi-Fi radio (2.4/5/6 GHz)', 'PoE Gigabit uplink'],
+  mesh_router: ['Tri-band Wi-Fi', 'Dedicated backhaul radio', '2.5 GbE uplink'],
+  mesh_satellite: ['Tri-band Wi-Fi', 'Dedicated backhaul radio', 'Optional wired backhaul'],
+  wifi_repeater: ['Single Wi-Fi radio', 'Wall plug', 'Optional Ethernet port'],
   load_balancer: ['L4/L7 balancing engine', 'Dual 10G NIC', 'TLS offload'],
   proxy: ['Reverse-proxy engine', 'TLS offload', 'Gigabit NIC'],
   api_gateway: ['API routing engine', 'Auth & rate-limiting', 'Gigabit NIC'],
@@ -409,9 +522,25 @@ const HARDWARE: Partial<Record<NodeType, string[]>> = {
   isp: ['Carrier backbone', 'BGP routers', 'Fibre uplinks'],
   www: ['Global Internet', 'Anycast edge'],
   cloud: ['Cloud region', 'Virtual networking'],
+  power_grid: ['Utility connection', 'Metering'],
+  generator: ['Engine', 'Alternator', 'Fuel tank'],
+  solar: ['Panels', 'Inverter'],
+  transformer: ['Windings', 'Tap changer'],
+  breaker: ['Thermal-magnetic trip', 'Reset lever'],
+  pdu: ['Outlets', 'Breaker'],
+  ups: ['Battery', 'Inverter', 'Charger'],
 }
 
-const WIRELESS_TYPES = new Set<NodeType>(['wifiap', 'laptop', 'phone', 'printer', 'iot'])
+const WIRELESS_TYPES = new Set<NodeType>([
+  'wifiap',
+  'wifi_repeater',
+  'mesh_router',
+  'mesh_satellite',
+  'laptop',
+  'phone',
+  'printer',
+  'iot',
+])
 
 export function hardwareFor(type: string): string[] {
   return HARDWARE[type as NodeType] ?? ['Network interface']
@@ -424,7 +553,7 @@ export function isWireless(type: string): boolean {
 export const PALETTE_CATEGORIES: { category: string; types: NodeType[] }[] = [
   { category: 'Routing & Switching', types: ['router', 'l3switch', 'switch', 'hub'] },
   { category: 'Security', types: ['firewall', 'ids_ips', 'vpn_gateway'] },
-  { category: 'Wireless', types: ['wifiap'] },
+  { category: 'Wireless', types: ['wifiap', 'mesh_router', 'mesh_satellite', 'wifi_repeater'] },
   { category: 'Traffic & Delivery', types: ['load_balancer', 'proxy', 'api_gateway'] },
   {
     category: 'Servers & Services',
@@ -434,3 +563,9 @@ export const PALETTE_CATEGORIES: { category: string; types: NodeType[] }[] = [
   { category: 'Endpoints', types: ['pc', 'laptop', 'phone', 'printer', 'iot'] },
   { category: 'Internet & Cloud', types: ['isp', 'www', 'cloud'] },
 ]
+
+/** Shown in the palette only in the realistic difficulty. */
+export const POWER_PALETTE: { category: string; types: NodeType[] } = {
+  category: 'Power & grid',
+  types: ['power_grid', 'solar', 'generator', 'transformer', 'breaker', 'pdu', 'ups'],
+}

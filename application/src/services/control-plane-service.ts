@@ -80,7 +80,7 @@ export interface ControlPlaneReport {
   nat?: NatEntry[];
 }
 
-const L2_TYPES = new Set(['switch', 'hub', 'l3switch', 'wifiap']);
+const L2_TYPES = new Set(['switch', 'hub', 'l3switch', 'wifiap', 'wifi_repeater', 'mesh_router', 'mesh_satellite']);
 const ROUTER_TYPES = new Set(['router', 'l3switch']);
 const CLIENT_TYPES = new Set(['pc', 'laptop', 'phone', 'printer', 'iot']);
 

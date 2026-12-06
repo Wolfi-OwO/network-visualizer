@@ -1,3 +1,4 @@
+import { toNetEdge } from './topology-convert.ts'
 import { useState } from 'react'
 import { Send, ChevronDown, Zap, Gauge, Pause, Play, ArrowRight } from 'lucide-react'
 import type { NetworkNode, NetworkEdge } from '../../types/index.ts'
@@ -39,6 +40,12 @@ interface PacketSenderProps {
   isAnimating: boolean
   onSpeedChange: (ms: number) => void
   onPauseToggle: () => void
+}
+
+function stripGridOff<T extends { gridOff?: boolean }>(config: T): T {
+  const rest = { ...config }
+  delete rest.gridOff
+  return rest
 }
 
 export default function PacketSender({
@@ -83,16 +90,15 @@ export default function PacketSender({
           type: n.type,
           label: n.label,
           position: n.position,
-          config: n.config,
+          // gridOff is runtime state the page derives; it is sent as unpoweredNodeIds, not stored
+          config: stripGridOff(n.config),
         }))
+        // toNetEdge keeps bandwidth, latency, link status and medium. Sending an empty config here used to wipe them:
+        // a link set to down came back up on the server and the Wi-Fi links lost their wireless medium.
         const netEdges: NetworkEdge[] = currentEdges.map((e) => ({
-          id: e.id,
-          source: e.source,
-          target: e.target,
+          ...toNetEdge(e),
           sourceHandle: e.sourceHandle ?? undefined,
           targetHandle: e.targetHandle ?? undefined,
-          label: (e.data as PacketEdgeData)?.edgeLabel,
-          config: {},
         }))
         await networkApi.update(topologyId, { nodes: netNodes, edges: netEdges })
       }
@@ -103,6 +109,7 @@ export default function PacketSender({
         protocol,
         dstPort: dstPort ? parseInt(dstPort) : undefined,
         ttl: parseInt(ttl) || 64,
+        unpoweredNodeIds: nodes.filter((n) => n.config.gridOff).map((n) => n.id),
         topologyId,
       })
       onTraceResult(data)

@@ -3,7 +3,7 @@ import { app, request, assert } from './common.ts';
 
 describe('config: GET', () => {
   it('device running-config is Cisco-style text', async () => {
-    const res = await request(app).get('/api/networks/default/nodes/fw-1/config');
+    const res = await request(app).get('/api/networks/default/nodes/co-fw/config');
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /text\/plain/);
     assert.match(res.text, /hostname /);

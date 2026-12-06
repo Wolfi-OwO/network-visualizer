@@ -1,3 +1,4 @@
+import { EXAMPLES, buildExample, type ExampleKey } from '../db/example-networks.js';
 import { Request, Response } from 'express';
 import * as networkService from '../db/network-service.js';
 import { validateTopology } from '../services/validation-service.js';
@@ -53,6 +54,8 @@ function assertValidTopologyPatch(body: unknown): void {
     throw new BadRequestError('Invalid nodes: each needs id, type, position {x,y}, config');
   if ('edges' in body && !validEdges(body.edges))
     throw new BadRequestError('Invalid edges: each needs id, source, target');
+  if ('difficulty' in body && body.difficulty !== 'standard' && body.difficulty !== 'realistic')
+    throw new BadRequestError("difficulty must be 'standard' or 'realistic'");
 }
 function assertValidNodeBody(body: unknown): void {
   if (!isObj(body)) throw new BadRequestError('Body must be an object');
@@ -121,6 +124,17 @@ export async function listTopologies(req: Request, res: Response): Promise<void>
     withLinks(t, topologyLinks(t.id)),
   );
   res.json({ _links: networksCollectionLinks(), count: items.length, items });
+}
+
+/** The ready-made example networks; they are built on demand and never stored. */
+export async function listExamples(_req: Request, res: Response): Promise<void> {
+  res.json({ count: EXAMPLES.length, items: EXAMPLES });
+}
+
+export async function getExample(req: Request, res: Response): Promise<void> {
+  const topology = buildExample(String(req.params.key) as ExampleKey);
+  if (!topology) throw new NotFoundError(`Example network '${String(req.params.key)}' not found`);
+  res.json(topology);
 }
 
 export async function getDefaultTopology(req: Request, res: Response): Promise<void> {
