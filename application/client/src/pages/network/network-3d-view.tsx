@@ -28,7 +28,10 @@ interface Props {
   nodes: NetworkNode[]
   edges: NetworkEdge[]
   power: PowerReport | null
-  onSelect?: (nodeId: string) => void
+  /** The device selected in the page, drawn with a ring. */
+  selectedId?: string | null
+  /** A click on a device selects it, a click on the floor clears the selection. */
+  onSelect?: (nodeId: string | null) => void
 }
 
 interface Snapshot {
@@ -55,9 +58,14 @@ interface View {
   fit: { tx: number; tz: number; dist: number }
   /** Draws one frame now, for reduced-motion users whose scene has no animation loop. */
   render: (() => void) | null
+  /** Which device lies under a point of the view (normalised device coordinates), set by the scene. */
+  pick: ((x: number, y: number) => string | null) | null
+  selectedId: string | null
 }
 
 const newView = (): View => ({
+  pick: null,
+  selectedId: null,
   yaw: 0.6,
   pitch: 0.62,
   dist: 12,
@@ -72,7 +80,7 @@ const newView = (): View => ({
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 /** A read-only isometric view of the same network. Editing stays in the 2D diagram. */
-export default function Network3DView({ nodes, edges, power, live }: Props) {
+export default function Network3DView({ nodes, edges, power, live, selectedId, onSelect }: Props) {
   // The page hands over fresh arrays on every render (a packet moving re-renders it). Rebuilding the scene each
   // time would tear every mesh down mid-flight, so the snapshot only changes when something visible does.
   const signature = JSON.stringify([
@@ -93,6 +101,7 @@ export default function Network3DView({ nodes, edges, power, live }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ref.current = useMemo(() => ({ nodes, edges, power }), [signature])
   const view = useRef<View>(newView())
+  view.current.selectedId = selectedId ?? null
   const build = useMemo<SceneBuilder>(() => makeBuilder(ref, view, live), [live])
   const [help, setHelp] = useState(false)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -127,14 +136,31 @@ export default function Network3DView({ nodes, edges, power, live }: Props) {
     view.current.render?.()
   }
 
+  const down = useRef<{ x: number; y: number } | null>(null)
+  const surface = useRef<HTMLDivElement>(null)
+  const ndc = (e: { clientX: number; clientY: number }) => {
+    const r = (surface.current as HTMLDivElement).getBoundingClientRect()
+    return [
+      ((e.clientX - r.left) / r.width) * 2 - 1,
+      -(((e.clientY - r.top) / r.height) * 2 - 1),
+    ] as const
+  }
   const onPointerDown = (e: React.PointerEvent) => {
+    down.current = pointers.current.size === 0 ? { x: e.clientX, y: e.clientY } : null
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     last.current.pinch = 0
   }
   const onPointerMove = (e: React.PointerEvent) => {
     const prev = pointers.current.get(e.pointerId)
-    if (!prev) return
+    if (!prev) {
+      // Hovering: a pointer cursor over a device says it can be clicked.
+      if (e.buttons === 0 && surface.current) {
+        const hit = view.current.pick?.(...ndc(e))
+        surface.current.style.cursor = hit ? 'pointer' : ''
+      }
+      return
+    }
     const dx = e.clientX - prev.x
     const dy = e.clientY - prev.y
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -155,6 +181,19 @@ export default function Network3DView({ nodes, edges, power, live }: Props) {
     }
   }
   const onPointerUp = (e: React.PointerEvent) => {
+    const start = down.current
+    down.current = null
+    // A press that barely moved is a click, not a drag: select what is under it.
+    if (
+      start &&
+      e.type === 'pointerup' &&
+      e.button === 0 &&
+      pointers.current.size === 1 &&
+      Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5 &&
+      !(e.target as HTMLElement).closest('button, dl')
+    ) {
+      onSelect?.(view.current.pick?.(...ndc(e)) ?? null)
+    }
     pointers.current.delete(e.pointerId)
     last.current.pinch = 0
   }
@@ -185,6 +224,7 @@ export default function Network3DView({ nodes, edges, power, live }: Props) {
 
   return (
     <div
+      ref={surface}
       className="absolute inset-0 cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] active:cursor-grabbing"
       role="application"
       tabIndex={0}
@@ -194,7 +234,10 @@ export default function Network3DView({ nodes, edges, power, live }: Props) {
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onWheel={(e) => zoom(e.deltaY > 0 ? 1.1 : 0.9)}
-      onDoubleClick={reset}
+      onDoubleClick={(e) => {
+        // Double-clicking a device only selects it; double-clicking the floor frames the network again.
+        if (!view.current.pick?.(...ndc(e))) reset()
+      }}
       onContextMenu={(e) => e.preventDefault()}
       onKeyDown={onKeyDown}
     >
@@ -314,68 +357,50 @@ function makeBuilder(
       t: number
     }[] = []
     const disposables: { dispose: () => void }[] = []
+    const positions = new Map<string, import('three').Vector3>()
     let built: Snapshot | null = null
     // Every edge's curve, so a packet can be placed on whichever edge it is crossing.
     const curves = new Map<
       string,
       { curve: import('three').Curve<import('three').Vector3>; source: string }
     >()
-    // A packet is a small glowing parcel with a soft halo and a fading tail, so it reads as something moving along the cable.
+    // A packet is a flat card lying on the cable: a coloured header band and lines of payload, the way packet
+    // diagrams draw it. No glow or sparkle, so it reads as a thing with a size and a direction.
     interface Packet {
       group: import('three').Group
       color: string
-      trail: import('three').Sprite[]
-      core: import('three').Mesh
     }
     const dots = new Map<string, Packet>()
-    const TRAIL = 6
-    const glowTexture = (() => {
-      const c = document.createElement('canvas')
-      c.width = c.height = 128
-      const g = c.getContext('2d') as CanvasRenderingContext2D
-      const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-      grad.addColorStop(0, 'rgba(255,255,255,1)')
-      grad.addColorStop(0.25, 'rgba(255,255,255,0.55)')
-      grad.addColorStop(1, 'rgba(255,255,255,0)')
-      g.fillStyle = grad
-      g.fillRect(0, 0, 128, 128)
-      const t = new THREE.CanvasTexture(c)
-      t.colorSpace = THREE.SRGBColorSpace
-      return t
-    })()
-    const shellGeo = new RoundedBoxGeometry(0.3, 0.3, 0.3, 4, 0.07)
-    const coreGeo = new RoundedBoxGeometry(0.17, 0.17, 0.17, 3, 0.04)
+    const cardGeo = new RoundedBoxGeometry(0.42, 0.05, 0.26, 3, 0.02)
+    const faceGeo = new THREE.PlaneGeometry(0.38, 0.22)
     const packetMats = new Map<
       string,
       {
-        shell: import('three').MeshPhysicalMaterial
-        core: import('three').MeshBasicMaterial
-        halo: import('three').SpriteMaterial
+        body: import('three').MeshStandardMaterial
+        face: import('three').MeshStandardMaterial
+        tex: import('three').CanvasTexture
       }
     >()
     const packetMat = (color: string) => {
       let m = packetMats.get(color)
       if (!m) {
+        const c = document.createElement('canvas')
+        c.width = 256
+        c.height = 152
+        const g = c.getContext('2d') as CanvasRenderingContext2D
+        g.fillStyle = '#eef1f3'
+        g.fillRect(0, 0, 256, 152)
+        g.fillStyle = color
+        g.fillRect(0, 0, 256, 48)
+        g.fillStyle = '#3a4147'
+        for (let i = 0; i < 3; i++) g.fillRect(18, 68 + i * 26, i === 2 ? 120 : 220, 10)
+        const tex = new THREE.CanvasTexture(c)
+        tex.colorSpace = THREE.SRGBColorSpace
+        tex.anisotropy = 8
         m = {
-          shell: new THREE.MeshPhysicalMaterial({
-            color,
-            emissive: color,
-            emissiveIntensity: 0.9,
-            roughness: 0.15,
-            transparent: true,
-            opacity: 0.55,
-            clearcoat: 1,
-            depthWrite: false,
-          }),
-          core: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
-          halo: new THREE.SpriteMaterial({
-            map: glowTexture,
-            color,
-            blending: THREE.AdditiveBlending,
-            transparent: true,
-            depthWrite: false,
-            opacity: 0.4,
-          }),
+          body: new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05 }),
+          face: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0 }),
+          tex,
         }
         packetMats.set(color, m)
       }
@@ -384,18 +409,13 @@ function makeBuilder(
     const makePacket = (color: string): Packet => {
       const m = packetMat(color)
       const group = new THREE.Group()
-      const shell = new THREE.Mesh(shellGeo, m.shell)
-      const core = new THREE.Mesh(coreGeo, m.core)
-      const halo = new THREE.Sprite(m.halo)
-      halo.scale.setScalar(0.8)
-      group.add(shell, core, halo)
-      const trail: import('three').Sprite[] = []
-      for (let i = 0; i < TRAIL; i++) {
-        const s = new THREE.Sprite(m.halo)
-        s.renderOrder = 4
-        trail.push(s)
-      }
-      return { group, color, trail, core }
+      const body = new THREE.Mesh(cardGeo, m.body)
+      body.castShadow = true
+      const face = new THREE.Mesh(faceGeo, m.face)
+      face.rotation.x = -Math.PI / 2
+      face.position.y = 0.027
+      group.add(body, face)
+      return { group, color }
     }
     const traceStart = new Map<string, number>()
     const center = new THREE.Vector3()
@@ -427,6 +447,7 @@ function makeBuilder(
       for (const d of disposables.splice(0)) d.dispose()
       pulses.length = 0
       curves.clear()
+      positions.clear()
     }
 
     const rebuild = (snap: Snapshot) => {
@@ -437,6 +458,7 @@ function makeBuilder(
       for (const n of snap.nodes) {
         const v = new THREE.Vector3(n.position.x * SCALE, 0, n.position.y * SCALE)
         pos.set(n.id, v)
+        positions.set(n.id, v)
         box.expandByPoint(v)
       }
       if (snap.nodes.length > 0) {
@@ -464,6 +486,7 @@ function makeBuilder(
           o.castShadow = true
           o.receiveShadow = true
         })
+        group.userData.nodeId = n.id
         world.add(group)
 
         const baseGeo = new THREE.CylinderGeometry(w * 0.78, w * 0.86, 0.06, 40)
@@ -471,6 +494,7 @@ function makeBuilder(
         const base = new THREE.Mesh(baseGeo, baseMat)
         base.position.set(p.x, 0.03, p.z)
         base.receiveShadow = true
+        base.userData.nodeId = n.id
         world.add(base)
         disposables.push(baseGeo, baseMat)
 
@@ -490,6 +514,7 @@ function makeBuilder(
         sprite.scale.set(2.1, 0.525, 1)
         sprite.position.set(p.x, h + 0.62, p.z)
         sprite.renderOrder = 10
+        sprite.userData.nodeId = n.id
         world.add(sprite)
         disposables.push(tex, sprite.material)
       }
@@ -549,7 +574,7 @@ function makeBuilder(
     }
 
     // Packets: one parcel per flight on the edge it is crossing, plus the one of the trace being walked.
-    const syncDots = (time: number) => {
+    const syncDots = () => {
       const l = live?.current
       const want = new Map<
         string,
@@ -588,32 +613,54 @@ function makeBuilder(
       }
       for (const [key, pk] of dots) {
         if (want.has(key)) continue
-        world.remove(pk.group, ...pk.trail)
+        world.remove(pk.group)
         dots.delete(key)
       }
-      let i = 0
       for (const [key, w] of want) {
         let pk = dots.get(key)
         if (pk && pk.color !== w.color) {
-          world.remove(pk.group, ...pk.trail)
+          world.remove(pk.group)
           pk = undefined
         }
         if (!pk) {
           pk = makePacket(w.color)
-          world.add(pk.group, ...pk.trail)
+          world.add(pk.group)
           dots.set(key, pk)
         }
-        const lift = 0.07
+        const lift = 0.1
         const at = w.curve.getPoint(w.t)
+        const tan = w.curve.getTangent(w.t)
         pk.group.position.set(at.x, at.y + lift, at.z)
-        pk.core.rotation.set(time * 2 + i, time * 1.6, 0)
-        pk.trail.forEach((sp, k) => {
-          const tt = Math.min(1, Math.max(0, w.t - w.dir * (k + 1) * 0.022))
-          const p = w.curve.getPoint(tt)
-          sp.position.set(p.x, p.y + lift, p.z)
-          sp.scale.setScalar(0.5 * (1 - (k + 1) / (TRAIL + 1)))
-        })
-        i++
+        // The long side follows the cable, so the card points the way it travels.
+        pk.group.rotation.y = Math.atan2(-tan.z * w.dir, tan.x * w.dir)
+      }
+    }
+
+    // Clicking: a ray from the camera through the point finds the device whose model, plinth or label it meets first.
+    const ray = new THREE.Raycaster()
+    view.current.pick = (x, y) => {
+      ray.setFromCamera(new THREE.Vector2(x, y), camera)
+      for (const hit of ray.intersectObjects(world.children, true)) {
+        for (let o: import('three').Object3D | null = hit.object; o; o = o.parent) {
+          const id = o.userData.nodeId as string | undefined
+          if (id) return id
+        }
+      }
+      return null
+    }
+    // A ring on the floor marks the selected device, like the highlight on a selected card in 2D.
+    const ringGeo = new THREE.TorusGeometry(1.05, 0.035, 10, 72)
+    const ringMat = new THREE.MeshBasicMaterial({ color: '#f2b84b', toneMapped: false })
+    const ring = new THREE.Mesh(ringGeo, ringMat)
+    ring.rotation.x = Math.PI / 2
+    ring.visible = false
+    scene.add(ring)
+    const syncRing = (time: number) => {
+      const at = view.current.selectedId ? positions.get(view.current.selectedId) : undefined
+      ring.visible = Boolean(at)
+      if (at) {
+        ring.position.set(at.x, 0.09, at.z)
+        ring.scale.setScalar(1 + Math.sin(time * 3) * 0.03)
       }
     }
 
@@ -651,6 +698,7 @@ function makeBuilder(
     view.current.render = () => {
       if (ref.current !== built) rebuild(ref.current)
       applyCamera(1)
+      syncRing(0)
       renderer.render(scene, camera)
     }
     return {
@@ -660,18 +708,20 @@ function makeBuilder(
           p.t = (p.t + 0.016 * p.speed) % 1
           p.mesh.position.copy(p.curve.getPoint(p.t))
         }
-        syncDots(performance.now() / 1000)
+        syncDots()
+        syncRing(performance.now() / 1000)
         applyCamera(0.14)
       },
       dispose() {
         clear()
-        shellGeo.dispose()
-        coreGeo.dispose()
-        glowTexture.dispose()
+        ringGeo.dispose()
+        ringMat.dispose()
+        cardGeo.dispose()
+        faceGeo.dispose()
         for (const m of packetMats.values()) {
-          m.shell.dispose()
-          m.core.dispose()
-          m.halo.dispose()
+          m.body.dispose()
+          m.face.dispose()
+          m.tex.dispose()
         }
         grid.geometry.dispose()
         ground.geometry.dispose()

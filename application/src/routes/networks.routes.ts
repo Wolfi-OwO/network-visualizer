@@ -9,6 +9,8 @@ const router = Router();
 router.get('/', asyncHandler(handlers.listTopologies));
 router.post('/', asyncHandler(handlers.createTopology));
 router.get('/default', asyncHandler(handlers.getDefaultTopology));
+router.get('/examples', asyncHandler(handlers.listExamples));
+router.get('/examples/:key', asyncHandler(handlers.getExample));
 router.get('/:id', asyncHandler(handlers.getTopologyById));
 router.put('/:id', asyncHandler(handlers.updateTopology));
 router.delete('/:id', asyncHandler(handlers.deleteTopology));

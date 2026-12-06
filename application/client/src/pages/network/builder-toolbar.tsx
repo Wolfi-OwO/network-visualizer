@@ -7,6 +7,7 @@ import {
   Trash2,
   GraduationCap,
   Hammer,
+  Globe2,
   Activity,
   Undo2,
   Redo2,
@@ -57,6 +58,7 @@ type ToolbarProps = {
   setShowState: Dispatch<SetStateAction<boolean>>
   setShowVersions: Dispatch<SetStateAction<boolean>>
   setShowTutorial: Dispatch<SetStateAction<boolean>>
+  setShowExamples: Dispatch<SetStateAction<boolean>>
 }
 
 /** The builder's top bar: history, live mode, traffic mix, analyzer, save and the "More" menu. */
@@ -92,6 +94,7 @@ export function BuilderToolbar({
   setShowState,
   setShowVersions,
   setShowTutorial,
+  setShowExamples,
 }: ToolbarProps) {
   const {
     enabledProtocols,
@@ -333,6 +336,14 @@ export function BuilderToolbar({
                     disabled={guidedActive}
                     onClick={() => {
                       handleStartBuild()
+                      setMenuOpen(false)
+                    }}
+                  />
+                  <MenuItem
+                    icon={Globe2}
+                    label="Example networks"
+                    onClick={() => {
+                      setShowExamples(true)
                       setMenuOpen(false)
                     }}
                   />

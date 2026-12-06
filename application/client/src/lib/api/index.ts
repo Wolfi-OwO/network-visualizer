@@ -17,6 +17,7 @@ export type {
   Severity,
   ControlPlaneReport,
   VersionSummary,
+  ExampleInfo,
 } from './networks.ts'
 export { send } from './traces.ts'
 export type { TraceHop, TraceResult } from './traces.ts'

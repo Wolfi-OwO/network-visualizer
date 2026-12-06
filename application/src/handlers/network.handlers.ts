@@ -1,3 +1,4 @@
+import { EXAMPLES, buildExample, type ExampleKey } from '../db/example-networks.js';
 import { Request, Response } from 'express';
 import * as networkService from '../db/network-service.js';
 import { validateTopology } from '../services/validation-service.js';
@@ -123,6 +124,17 @@ export async function listTopologies(req: Request, res: Response): Promise<void>
     withLinks(t, topologyLinks(t.id)),
   );
   res.json({ _links: networksCollectionLinks(), count: items.length, items });
+}
+
+/** The ready-made example networks; they are built on demand and never stored. */
+export async function listExamples(_req: Request, res: Response): Promise<void> {
+  res.json({ count: EXAMPLES.length, items: EXAMPLES });
+}
+
+export async function getExample(req: Request, res: Response): Promise<void> {
+  const topology = buildExample(String(req.params.key) as ExampleKey);
+  if (!topology) throw new NotFoundError(`Example network '${String(req.params.key)}' not found`);
+  res.json(topology);
 }
 
 export async function getDefaultTopology(req: Request, res: Response): Promise<void> {

@@ -3,7 +3,7 @@ import { app, request, assert } from './common.ts';
 
 describe('control-plane: GET', () => {
   it('switch returns a MAC table + STP', async () => {
-    const res = await request(app).get('/api/networks/default/nodes/switch-1/control-plane');
+    const res = await request(app).get('/api/networks/default/nodes/co-sw-users/control-plane');
     assert.equal(res.status, 200);
     assert.equal(res.body.type, 'switch');
     assert.ok(Array.isArray(res.body.macTable));
@@ -13,7 +13,7 @@ describe('control-plane: GET', () => {
   });
 
   it('firewall returns ACL hits + NAT + OSPF', async () => {
-    const res = await request(app).get('/api/networks/default/nodes/fw-1/control-plane');
+    const res = await request(app).get('/api/networks/default/nodes/co-fw/control-plane');
     assert.equal(res.status, 200);
     assert.ok(res.body.acl.length >= 1);
     assert.equal(typeof res.body.acl[0].hits, 'number');
@@ -22,7 +22,7 @@ describe('control-plane: GET', () => {
   });
 
   it('host returns an ARP table', async () => {
-    const res = await request(app).get('/api/networks/default/nodes/pc-1/control-plane');
+    const res = await request(app).get('/api/networks/default/nodes/co-pc1/control-plane');
     assert.equal(res.status, 200);
     assert.ok(Array.isArray(res.body.arp));
   });

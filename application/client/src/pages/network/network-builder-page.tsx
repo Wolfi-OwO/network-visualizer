@@ -21,6 +21,7 @@ import {
   type Node,
   type Edge,
   type Connection,
+  type ReactFlowInstance,
   type OnConnectStartParams,
   BackgroundVariant,
   ConnectionMode,
@@ -36,7 +37,8 @@ import type {
   NetworkInterface,
   RoutingTableEntry,
 } from '../../types/index.ts'
-import type { TraceResult } from '../../lib/api/index.ts'
+import type { ExampleInfo, TraceResult } from '../../lib/api/index.ts'
+import ExamplesDialog from './examples-dialog.tsx'
 import { network as networkApi } from '../../lib/api/index.ts'
 import { nodeTypes, type NetworkNodeData, type NodeHighlight } from './custom-nodes.tsx'
 import { isDhcpClient, meta } from './device-catalog.tsx'
@@ -153,6 +155,9 @@ export default function NetworkBuilderPage() {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<NetworkNodeData>>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<PacketEdgeData>>([])
   const reactFlowWrapper = useRef<HTMLDivElement>(null)
+  const flowRef = useRef<ReactFlowInstance<Node<NetworkNodeData>, Edge<PacketEdgeData>> | null>(
+    null,
+  )
   // Difficulty and view. 'realistic' adds the power grid; it is remembered per topology on save and, for a
   // signed-out visitor, in this browser.
   const [difficulty, setDifficultyState] = useState<'standard' | 'realistic'>(() =>
@@ -1748,8 +1753,11 @@ export default function NetworkBuilderPage() {
       event.preventDefault()
       const type = event.dataTransfer.getData('application/reactflow') as NodeType
       if (!type || !reactFlowWrapper.current) return
-      const rect = reactFlowWrapper.current.getBoundingClientRect()
-      addNodeOfType(type, { x: event.clientX - rect.left - 60, y: event.clientY - rect.top - 40 })
+      // The canvas is panned and zoomed, so screen pixels must go through the flow's own transform; the node is
+      // centred on the cursor (a card is about 150 x 80 flow units).
+      const at = flowRef.current?.screenToFlowPosition({ x: event.clientX, y: event.clientY })
+      if (!at) return
+      addNodeOfType(type, { x: at.x - 75, y: at.y - 40 })
     },
     [addNodeOfType],
   )
@@ -1778,7 +1786,12 @@ export default function NetworkBuilderPage() {
       // drop to the canvas center would.
       const rect = reactFlowWrapper.current.getBoundingClientRect()
       const offset = (keyboardAddCounter.current++ % 6) * 24
-      addNodeOfType(type, { x: rect.width / 2 - 60 + offset, y: rect.height / 2 - 40 + offset })
+      const at = flowRef.current?.screenToFlowPosition({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      })
+      if (!at) return
+      addNodeOfType(type, { x: at.x - 75 + offset, y: at.y - 40 + offset })
     },
     [addNodeOfType],
   )
@@ -2100,6 +2113,42 @@ export default function NetworkBuilderPage() {
     notify('Canvas cleared — build away!')
   }, [setNodes, setEdges, clearTrace, pushHistory, setSelectedNodeId, setSelectedEdgeId, notify])
 
+  const [showExamples, setShowExamples] = useState(false)
+  // Replaces the canvas with a ready-made network; pushHistory first so Undo brings the previous one back.
+  const handleLoadExample = useCallback(
+    (example: ExampleInfo) => {
+      networkApi
+        .example(example.key)
+        .then(({ data }) => {
+          pushHistory()
+          clearTrace()
+          setSelectedNodeId(null)
+          setSelectedEdgeId(null)
+          setNodes(data.nodes.map(toFlowNode))
+          setEdges(data.edges.map(toFlowEdge))
+          setShowExamples(false)
+          notify(`Loaded "${example.name}"`, 'success')
+          setTimeout(() => clearStatus(), 2500)
+          // Give the new nodes one frame to be measured before framing them.
+          setTimeout(
+            () => flowRef.current?.fitView({ padding: 0.12, maxZoom: 1, duration: 500 }),
+            80,
+          )
+        })
+        .catch(() => notify('The example could not be loaded', 'error'))
+    },
+    [
+      pushHistory,
+      clearTrace,
+      setNodes,
+      setEdges,
+      setSelectedNodeId,
+      setSelectedEdgeId,
+      notify,
+      clearStatus,
+    ],
+  )
+
   const handleStartBuild = useCallback(() => {
     setShowTutorial(false)
     setGuidedActive(true)
@@ -2160,6 +2209,7 @@ export default function NetworkBuilderPage() {
           setShowState={setShowState}
           setShowVersions={setShowVersions}
           setShowTutorial={setShowTutorial}
+          setShowExamples={setShowExamples}
         />
 
         {/* Packet Sender toolbar */}
@@ -2231,6 +2281,12 @@ export default function NetworkBuilderPage() {
                     edges={shownEdges.filter((e) => !e.hidden).map(toNetEdge)}
                     power={powerReport}
                     live={live3d}
+                    selectedId={selectedNodeId}
+                    onSelect={(id) => {
+                      if (traceResult) clearTrace()
+                      setSelectedEdgeId(null)
+                      setSelectedNodeId(id)
+                    }}
                   />
                 </Suspense>
               </div>
@@ -2261,6 +2317,9 @@ export default function NetworkBuilderPage() {
               edgeTypes={edgeTypes}
               connectionMode={ConnectionMode.Loose}
               defaultEdgeOptions={{ type: 'packet', data: { packetState: 'idle' } }}
+              onInit={(instance) => {
+                flowRef.current = instance
+              }}
               fitView
               fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
               minZoom={0.1}
@@ -2335,6 +2394,10 @@ export default function NetworkBuilderPage() {
                 nodeId={selectedNodeId}
                 onClose={() => setShowState(false)}
               />
+            )}
+
+            {showExamples && (
+              <ExamplesDialog onLoad={handleLoadExample} onClose={() => setShowExamples(false)} />
             )}
 
             {/* Snapshot history */}

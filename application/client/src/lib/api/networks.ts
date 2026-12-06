@@ -56,9 +56,18 @@ export interface ControlPlaneReport {
 }
 
 // Topologies — RESTful resource at /api/networks
+export interface ExampleInfo {
+  key: string
+  name: string
+  description: string
+  tryThis: string
+}
+
 export const network = {
   list: () => api.get<{ items: NetworkTopology[]; count: number }>('/networks'),
   getDefault: () => api.get<NetworkTopology>('/networks/default'),
+  examples: () => api.get<{ count: number; items: ExampleInfo[] }>('/networks/examples'),
+  example: (key: string) => api.get<NetworkTopology>(`/networks/examples/${key}`),
   get: (id: string) => api.get<NetworkTopology>(`/networks/${id}`),
   create: (name: string, description?: string) =>
     api.post<NetworkTopology>('/networks', { name, description }),
