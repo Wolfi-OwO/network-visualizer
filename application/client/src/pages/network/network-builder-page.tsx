@@ -70,7 +70,7 @@ import type { Live } from './network-3d-view.tsx'
 import { useBuilderActions } from './use-builder-actions.ts'
 import { useAmbientSettings, useAnalyzerState } from './use-ambient-settings.ts'
 import { samplePoint } from './flight-math.ts'
-import { toFlowNode, toFlowEdge, toNetEdge, hopDuration } from './topology-convert.ts'
+import { toFlowNode, toFlowEdge, toFlowEdges, toNetEdge, hopDuration } from './topology-convert.ts'
 import { ipToInt, intToIp, maskToCidr, setLastOctet, assignIface } from './ip-math.ts'
 import { findPath, reachableFrom } from './graph.ts'
 import { getEdgeState, getNodeHighlight } from './trace-view.ts'
@@ -562,7 +562,7 @@ export default function NetworkBuilderPage() {
             const t = JSON.parse(saved) as { nodes?: NetNode[]; edges?: NetEdge[] }
             if (t.nodes?.length) {
               setNodes(t.nodes.map(toFlowNode))
-              setEdges((t.edges ?? []).map(toFlowEdge))
+              setEdges(toFlowEdges(t.edges))
               bumpNodeCounter(t.nodes)
               restored = true
               notify('Restored your autosaved network')
@@ -574,7 +574,7 @@ export default function NetworkBuilderPage() {
         }
         if (!restored) {
           setNodes(data.nodes.map(toFlowNode))
-          setEdges(data.edges.map(toFlowEdge))
+          setEdges(toFlowEdges(data.edges))
           bumpNodeCounter(data.nodes)
         }
       })
@@ -652,7 +652,7 @@ export default function NetworkBuilderPage() {
       setSelectedNodeId(null)
       setSelectedEdgeId(null)
       setNodes(snap.nodes.map(toFlowNode))
-      setEdges(snap.edges.map(toFlowEdge))
+      setEdges(toFlowEdges(snap.edges))
     },
     [setNodes, setEdges, setSelectedNodeId, setSelectedEdgeId],
   )
@@ -2096,7 +2096,7 @@ export default function NetworkBuilderPage() {
       .then(({ data }) => {
         setTopology(data)
         setNodes(data.nodes.map(toFlowNode))
-        setEdges(data.edges.map(toFlowEdge))
+        setEdges(toFlowEdges(data.edges))
         clearTrace()
       })
       .catch(() => {})
@@ -2125,7 +2125,7 @@ export default function NetworkBuilderPage() {
           setSelectedNodeId(null)
           setSelectedEdgeId(null)
           setNodes(data.nodes.map(toFlowNode))
-          setEdges(data.edges.map(toFlowEdge))
+          setEdges(toFlowEdges(data.edges))
           setShowExamples(false)
           notify(`Loaded "${example.name}"`, 'success')
           setTimeout(() => clearStatus(), 2500)
@@ -2407,7 +2407,7 @@ export default function NetworkBuilderPage() {
                 onClose={() => setShowVersions(false)}
                 onRestored={(topo) => {
                   setNodes(topo.nodes.map(toFlowNode))
-                  setEdges(topo.edges.map(toFlowEdge))
+                  setEdges(toFlowEdges(topo.edges))
                   setTopology(topo)
                   setSelectedNodeId(null)
                   setSelectedEdgeId(null)

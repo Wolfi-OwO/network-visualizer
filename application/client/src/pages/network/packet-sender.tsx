@@ -1,3 +1,4 @@
+import { toNetEdge } from './topology-convert.ts'
 import { useState } from 'react'
 import { Send, ChevronDown, Zap, Gauge, Pause, Play, ArrowRight } from 'lucide-react'
 import type { NetworkNode, NetworkEdge } from '../../types/index.ts'
@@ -92,14 +93,12 @@ export default function PacketSender({
           // gridOff is runtime state the page derives; it is sent as unpoweredNodeIds, not stored
           config: stripGridOff(n.config),
         }))
+        // toNetEdge keeps bandwidth, latency, link status and medium. Sending an empty config here used to wipe them:
+        // a link set to down came back up on the server and the Wi-Fi links lost their wireless medium.
         const netEdges: NetworkEdge[] = currentEdges.map((e) => ({
-          id: e.id,
-          source: e.source,
-          target: e.target,
+          ...toNetEdge(e),
           sourceHandle: e.sourceHandle ?? undefined,
           targetHandle: e.targetHandle ?? undefined,
-          label: (e.data as PacketEdgeData)?.edgeLabel,
-          config: {},
         }))
         await networkApi.update(topologyId, { nodes: netNodes, edges: netEdges })
       }

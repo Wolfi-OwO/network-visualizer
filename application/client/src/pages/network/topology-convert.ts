@@ -31,6 +31,14 @@ export function toFlowEdge(e: NetEdge): Edge<PacketEdgeData> {
   }
 }
 
+// Wi-Fi links are derived from the device positions and are rebuilt on every change, so a stored copy is dropped on
+// load. Kept, it came back as a fixed cable: the radio model then saw its devices as wired and never linked them.
+export const isDerivedWifi = (e: NetEdge): boolean =>
+  e.config?.medium === 'wireless' || e.id.startsWith('wifi-')
+
+export const toFlowEdges = (edges: NetEdge[] | undefined): Edge<PacketEdgeData>[] =>
+  (edges ?? []).filter((e) => !isDerivedWifi(e)).map(toFlowEdge)
+
 // Parse a bandwidth string ("1 Gbps", "100 Mbps", "64 Kbps") to Mbps.
 export function bwToMbps(s?: string): number {
   if (!s) return 100
