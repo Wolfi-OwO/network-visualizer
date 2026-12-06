@@ -1,3 +1,7 @@
+## [v2.17.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.17.0) — 2026-12-06
+
+Realistic difficulty with an auto-built power grid, a 3D view with clickable devices and flat packet cards, Wi-Fi generations, repeaters and mesh systems, five example networks as the start network, and fixes for dropped-device position, stored Wi-Fi links and edge settings lost before a trace.
+
 ## [v2.16.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.16.2) — 2026-12-05
 
 Split the builder page, toolbar, inspector, properties panel and packet simulator into modules; kept long status messages inside the toolbar; no other behaviour change.
