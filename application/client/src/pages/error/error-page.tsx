@@ -1,3 +1,4 @@
+import { Plug } from '@lucasmarkes/hairline/react'
 import { Lock, ShieldX, SearchX, AlertTriangle, ArrowLeft, Home, LogIn } from 'lucide-react'
 
 // The only HTTP errors this page presents (per design): unauthorized, forbidden,
@@ -46,19 +47,6 @@ const GENERIC: ErrorMeta = {
   accent: 'var(--accent)',
 }
 
-// A link between two nodes that stops in the middle: NetViz's own subject, so the not-found screen is about a
-// network rather than a generic magnifier.
-function BrokenLink({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
-      <circle cx="7" cy="20" r="4.5" stroke="currentColor" strokeWidth="2" />
-      <circle cx="33" cy="20" r="4.5" stroke="currentColor" strokeWidth="2" />
-      <path d="M12 20h5M23 20h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M20 16.5v7" stroke="var(--red)" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 interface ErrorPageProps {
   /** HTTP status to present (defaults to 404). */
   code?: number
@@ -91,18 +79,25 @@ export default function ErrorPage({ code = 404, overlay = false, onDismiss }: Er
           : { minHeight: '70vh', width: '100%' }
       }
     >
-      <div
-        className="flex items-center justify-center rounded-2xl"
-        style={{
-          width: 72,
-          height: 72,
-          background: 'var(--bg-900)',
-          border: '1px solid var(--border)',
-          color: e.accent,
-        }}
-      >
-        {code === 404 ? <BrokenLink size={48} /> : <Icon size={34} />}
-      </div>
+      {code === 404 ? (
+        // A plug that stops short of the socket: a link that does not reach, which is what a dead address is.
+        <div className="w-56">
+          <Plug label="A plug pulled toward a socket, stopping short" />
+        </div>
+      ) : (
+        <div
+          className="flex items-center justify-center rounded-2xl"
+          style={{
+            width: 72,
+            height: 72,
+            background: 'var(--bg-900)',
+            border: '1px solid var(--border)',
+            color: e.accent,
+          }}
+        >
+          <Icon size={34} />
+        </div>
+      )}
 
       <p className="font-semibold text-lg" style={{ color: e.accent }}>
         {e.code} Error
