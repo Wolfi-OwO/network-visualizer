@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, Network, Calculator, ArrowUpRight } from 'lucide-react'
 import { useAuth } from '../../context/auth-context.tsx'
@@ -8,6 +8,18 @@ import { meta as deviceMeta } from '../network/device-catalog.tsx'
 import { TUTORIAL_SEEN_KEY } from '../network/tutorial.tsx'
 import { GettingStarted } from '../../components/getting-started.tsx'
 import { Skeleton } from '../../components/skeleton.tsx'
+
+// three.js stays out of the dashboard bundle until the card is on screen.
+const Network3DView = lazy(() => import('../network/network-3d-view.tsx'))
+
+function hasWebGL(): boolean {
+  try {
+    const canvas = document.createElement('canvas')
+    return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'))
+  } catch {
+    return false
+  }
+}
 
 const PROTO_COLORS: Record<string, string> = {
   HTTP: '#5ec27f',
@@ -173,7 +185,7 @@ function Readout({
 }) {
   return (
     <div>
-      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+      <dt className="font-mono text-[10px] text-[var(--text-muted)]">
         {label}
       </dt>
       <dd className="mt-0.5 font-mono text-lg tabular-nums leading-none text-[var(--text-primary)]">
@@ -221,6 +233,7 @@ const TOOLS = [
 ]
 
 export default function DashboardPage() {
+  const [webgl] = useState(hasWebGL)
   const [stats, setStats] = useState<PacketStats | null>(null)
   const [topology, setTopology] = useState<NetworkTopology | null>(null)
   const arrivals = useRef<{ t: number; n: number }[]>([])
@@ -332,7 +345,7 @@ export default function DashboardPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8">
         <header className="flex flex-col gap-3 border-b border-[var(--border)] pb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[var(--text-muted)]">
             <span>{today}</span>
             <span className="flex items-center gap-1.5">
               <span
@@ -369,7 +382,7 @@ export default function DashboardPage() {
           </p>
           {!user && (
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--text-muted)]">
-              <span className="rounded-[3px] border border-[var(--border-strong)] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em]">
+              <span className="rounded-[3px] border border-[var(--border-strong)] px-1.5 py-0.5 font-mono text-[10px]">
                 anonymous
               </span>
               Networks you build stay in this browser.
@@ -386,7 +399,7 @@ export default function DashboardPage() {
           <section className="flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-900)] lg:col-span-7">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
               <div className="min-w-0">
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                <p className="font-mono text-[10px] text-[var(--text-muted)]">
                   {!user && local ? 'Pick up where you left off' : 'Sample network'}
                 </p>
                 <h2 className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
@@ -408,7 +421,16 @@ export default function DashboardPage() {
               }}
             >
               {shown && shown.nodes.length > 0 ? (
-                <TopologyPlan topology={shown} />
+                webgl ? (
+                  // The same 3D scene as the builder, so the first thing you see is the real thing, drawn in depth.
+                  <div className="relative h-full w-full">
+                    <Suspense fallback={<TopologyPlan topology={shown} />}>
+                      <Network3DView nodes={shown.nodes} edges={shown.edges} power={null} />
+                    </Suspense>
+                  </div>
+                ) : (
+                  <TopologyPlan topology={shown} />
+                )
               ) : !topologySettled ? (
                 <Skeleton className="h-full w-full rounded-none" />
               ) : (
@@ -436,7 +458,7 @@ export default function DashboardPage() {
             <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-900)] p-4">
               <div className="flex items-end justify-between gap-3">
                 <div>
-                  <h2 className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  <h2 className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
                     On the wire
                     <span
                       className="h-[6px] w-[6px] rounded-[1px]"
@@ -499,7 +521,7 @@ export default function DashboardPage() {
             </section>
 
             <nav aria-label="Tools" className="grid gap-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              <p className="font-mono text-[10px] text-[var(--text-muted)]">
                 Start something
               </p>
               {TOOLS.map(({ to, name, hint, Icon }) => (
