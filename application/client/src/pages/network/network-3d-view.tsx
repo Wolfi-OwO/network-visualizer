@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { HelpCircle, Home, Minus, Plus, X } from 'lucide-react'
+import { Footprints, HelpCircle, Home, Minus, Plus, X } from 'lucide-react'
 import { Scene3D, type SceneBuilder } from './scene-3d.tsx'
 import { meta } from './device-catalog.tsx'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -61,6 +61,20 @@ interface View {
   /** Which device lies under a point of the view (normalised device coordinates), set by the scene. */
   pick: ((x: number, y: number) => string | null) | null
   selectedId: string | null
+  /** Walk mode: the camera stands in the scene at eye height instead of circling the network. */
+  walk: boolean
+  /** Set when walk mode starts, so the scene begins the walk from where the camera is now. */
+  walkInit: boolean
+  wx: number
+  wy: number
+  wz: number
+  /** Heading uses the same angle as the orbit yaw: forward is (-sin, -cos) on the floor. */
+  wyaw: number
+  wpitch: number
+  /** Movement keys currently held down. */
+  held: Set<string>
+  /** Moves the walker by dt seconds of the held keys; the scene calls it every frame. */
+  advance: ((dt: number) => void) | null
 }
 
 const newView = (): View => ({
@@ -71,6 +85,15 @@ const newView = (): View => ({
   dist: 12,
   tx: 0,
   tz: 0,
+  walk: false,
+  walkInit: false,
+  wx: 0,
+  wy: 1.4,
+  wz: 0,
+  wyaw: 0,
+  wpitch: -0.2,
+  held: new Set<string>(),
+  advance: null,
   userMoved: false,
   refit: false,
   fit: { tx: 0, tz: 0, dist: 12 },
@@ -130,6 +153,28 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
     v.tz += (Math.sin(v.yaw) * dx + Math.cos(v.yaw) * dy) * k
     touch()
   }
+  const reducedMotion = useMemo(
+    () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+    [],
+  )
+  const [walking, setWalking] = useState(false)
+  const toggleWalk = () => {
+    const v = view.current
+    v.walk = !v.walk
+    v.walkInit = v.walk
+    v.held.clear()
+    setWalking(v.walk)
+    // Back in the orbit view the network is framed again, the walker's spot means nothing there.
+    if (!v.walk) v.refit = true
+    v.render?.()
+  }
+  // Looking around: dragging turns the head like a mouse-look, dragging right turns right.
+  const look = (dx: number, dy: number) => {
+    const v = view.current
+    v.wyaw -= dx * 0.005
+    v.wpitch = clamp(v.wpitch - dy * 0.004, -1.3, 1.3)
+    v.render?.()
+  }
   const reset = () => {
     view.current.userMoved = false
     view.current.refit = true
@@ -174,6 +219,8 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
       if (last.current.pinch > 0) zoom(last.current.pinch / spread)
       last.current.pinch = spread
       pan(dx / 2, dy / 2)
+    } else if (view.current.walk) {
+      look(dx, dy)
     } else if (e.buttons & 2 || e.shiftKey || e.buttons & 4) {
       pan(dx, dy)
     } else {
@@ -197,7 +244,36 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
     pointers.current.delete(e.pointerId)
     last.current.pinch = 0
   }
+  const WALK_KEYS = ['w', 'a', 's', 'd', ' ', 'c', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']
+  const onKeyUp = (e: React.KeyboardEvent) => {
+    view.current.held.delete(e.key.toLowerCase())
+    if (e.key === 'Shift') view.current.held.delete('shift')
+  }
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault()
+      toggleWalk()
+      return
+    }
+    const v = view.current
+    if (v.walk) {
+      const k = e.key.toLowerCase()
+      if (e.key === 'Escape') return setHelp(false)
+      if (k === '0' || e.key === 'Home') return toggleWalk()
+      if (k === '?') return setHelp((h) => !h)
+      if (e.shiftKey) v.held.add('shift')
+      if (WALK_KEYS.includes(k)) {
+        e.preventDefault()
+        v.held.add(k)
+        // Reduced motion draws no frames of its own, so each press is one visible step.
+        if (reducedMotion) {
+          v.advance?.(0.25)
+          v.render?.()
+          v.held.delete(k)
+        }
+      }
+      return
+    }
     const step = 28
     const keys: Record<string, () => void> = {
       ArrowLeft: () => orbit(-step, 0),
@@ -206,8 +282,10 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
       ArrowDown: () => orbit(0, step),
       a: () => pan(step, 0),
       d: () => pan(-step, 0),
-      w: () => pan(0, step),
-      s: () => pan(0, -step),
+      // Forward is away from the camera. pan() adds its second argument along the camera-to-target-opposite axis, so
+      // W needs the negative value; the other way round W walked the scene towards the viewer.
+      w: () => pan(0, -step),
+      s: () => pan(0, step),
       '+': () => zoom(0.85),
       '=': () => zoom(0.85),
       '-': () => zoom(1.18),
@@ -228,7 +306,7 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
       className="absolute inset-0 cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] active:cursor-grabbing"
       role="application"
       tabIndex={0}
-      aria-label="3D network view. Arrow keys turn, W A S D move, plus and minus zoom, 0 resets, question mark opens help."
+      aria-label="3D network view. Arrow keys turn, W A S D move, plus and minus zoom, 0 resets, F walks through the network, question mark opens help."
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -240,6 +318,8 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
       }}
       onContextMenu={(e) => e.preventDefault()}
       onKeyDown={onKeyDown}
+      onKeyUp={onKeyUp}
+      onBlur={() => view.current.held.clear()}
     >
       <Scene3D
         build={build}
@@ -257,6 +337,12 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
         {[
           { label: 'Zoom in', icon: <Plus size={14} />, run: () => zoom(0.8) },
           { label: 'Zoom out', icon: <Minus size={14} />, run: () => zoom(1.25) },
+          {
+            label: walking ? 'Stop walking' : 'Walk through the network',
+            icon: <Footprints size={14} />,
+            run: toggleWalk,
+            active: walking,
+          },
           { label: 'Reset view', icon: <Home size={14} />, run: reset },
           { label: 'Help', icon: <HelpCircle size={14} />, run: () => setHelp((h) => !h) },
         ].map((b) => (
@@ -265,8 +351,13 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
             type="button"
             title={b.label}
             aria-label={b.label}
+            aria-pressed={'active' in b ? b.active : undefined}
             onClick={b.run}
-            className="flex h-8 w-8 items-center justify-center rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-900)] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            className={`flex h-8 w-8 items-center justify-center rounded-[4px] border bg-[var(--bg-900)] transition-colors hover:text-[var(--text-primary)] ${
+              'active' in b && b.active
+                ? 'border-[var(--accent)] text-[var(--accent)]'
+                : 'border-[var(--border-strong)] text-[var(--text-secondary)]'
+            }`}
           >
             {b.icon}
           </button>
@@ -301,6 +392,8 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
             <dd>Turn and tilt</dd>
             <dt className="font-mono text-[var(--text-primary)]">W A S D</dt>
             <dd>Pan across the floor</dd>
+            <dt className="font-mono text-[var(--text-primary)]">F or the feet button</dt>
+            <dd>Walk through the network at eye height. Hold W A S D to move, drag to look, Shift runs, Space and C rise and sink, F or 0 stops</dd>
             <dt className="font-mono text-[var(--text-primary)]">Double-click or 0</dt>
             <dd>Frame the whole network again</dd>
           </dl>
@@ -672,8 +765,50 @@ function makeBuilder(
       tx: 0,
       tz: 0,
     }
+    const walkCur = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }
+    view.current.advance = (dt: number) => {
+      const v = view.current
+      const h = v.held
+      const speed = (h.has('shift') ? 9 : 3.5) * dt
+      const f = (h.has('w') || h.has('arrowup') ? 1 : 0) - (h.has('s') || h.has('arrowdown') ? 1 : 0)
+      const r = (h.has('d') ? 1 : 0) - (h.has('a') ? 1 : 0)
+      // Forward is the way the camera faces on the floor, right is a quarter turn clockwise from it.
+      v.wx += (-Math.sin(v.wyaw) * f + Math.cos(v.wyaw) * r) * speed
+      v.wz += (-Math.cos(v.wyaw) * f - Math.sin(v.wyaw) * r) * speed
+      v.wy = clamp(v.wy + ((h.has(' ') ? 1 : 0) - (h.has('c') ? 1 : 0)) * speed, 0.35, 8)
+      v.wyaw += ((h.has('arrowleft') ? 1 : 0) - (h.has('arrowright') ? 1 : 0)) * 1.8 * dt
+      // The floor is 200 wide; keep the walker on it.
+      v.wx = clamp(v.wx, -90, 90)
+      v.wz = clamp(v.wz, -90, 90)
+    }
+    const applyWalk = (ease: number) => {
+      const v = view.current
+      if (v.walkInit) {
+        // Start from the orbit camera and settle to eye height, still facing the network.
+        walkCur.x = v.wx = camera.position.x
+        walkCur.y = camera.position.y
+        walkCur.z = v.wz = camera.position.z
+        walkCur.yaw = v.wyaw = cur.yaw
+        walkCur.pitch = -cur.pitch
+        v.wy = 1.4
+        v.wpitch = -0.2
+        v.walkInit = false
+      }
+      walkCur.x += (v.wx - walkCur.x) * ease
+      walkCur.y += (v.wy - walkCur.y) * ease
+      walkCur.z += (v.wz - walkCur.z) * ease
+      walkCur.yaw += (v.wyaw - walkCur.yaw) * ease
+      walkCur.pitch += (v.wpitch - walkCur.pitch) * ease
+      camera.position.set(walkCur.x, walkCur.y, walkCur.z)
+      camera.lookAt(
+        walkCur.x - Math.sin(walkCur.yaw) * Math.cos(walkCur.pitch),
+        walkCur.y + Math.sin(walkCur.pitch),
+        walkCur.z - Math.cos(walkCur.yaw) * Math.cos(walkCur.pitch),
+      )
+    }
     const applyCamera = (ease: number) => {
       const v = view.current
+      if (v.walk) return applyWalk(ease === 1 ? 1 : 0.2)
       if (v.refit) {
         v.tx = v.fit.tx
         v.tz = v.fit.tz
@@ -710,6 +845,7 @@ function makeBuilder(
         }
         syncDots()
         syncRing(performance.now() / 1000)
+        if (view.current.walk) view.current.advance?.(0.016)
         applyCamera(0.14)
       },
       dispose() {
