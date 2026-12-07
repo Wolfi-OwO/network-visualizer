@@ -37,11 +37,12 @@ export function assignIfaceAt(
       ? [...config.interfaces]
       : [{ name: 'eth0', status: 'up', speed: '1 Gbps' }]
   // The slot can be gone when a lease lands after the card was deleted; never write a half-filled interface.
+  const slot = base[index] as NetworkInterface | undefined
   base[index] = {
-    name: `eth${index}`,
-    status: 'up',
     speed: '1 Gbps',
-    ...base[index],
+    ...slot,
+    name: slot?.name ?? `eth${index}`,
+    status: slot?.status ?? 'up',
     ipAddress: ip,
     subnetMask: mask,
     cidr,
