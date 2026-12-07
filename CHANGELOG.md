@@ -1,3 +1,7 @@
+## [v2.22.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.2) — 2026-12-07
+
+The broken link on the 404 screen is easier to read.
+
 ## [v2.22.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.1) — 2026-12-07
 
 The 404 screen shows two nodes joined by a broken link.
