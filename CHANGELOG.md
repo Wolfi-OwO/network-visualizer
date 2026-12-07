@@ -1,3 +1,7 @@
+## [v2.21.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.21.1) — 2026-12-07
+
+Small labels in the network builder now use the 10 and 12px steps of the type scale instead of 9, 9.5 and 11.5px.
+
 ## [v2.21.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.21.0) — 2026-12-07
 
 New default network, The neighbourhood: three homes (plain, mesh, home office), a company with edge router, firewall, DMZ and three subnets, two ISPs and a real power grid. Also: live interface panel, 3D framing of large networks, compact interface form.
