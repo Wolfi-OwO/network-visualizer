@@ -1,7 +1,7 @@
 // The network every new workspace starts with: a company on the left, a medium-voltage power line down the
 // middle and three homes on the right, two internet providers on top. Each building has its own transformer,
 // so the Realistic difficulty has a working grid from the first second. Addresses are documentation and
-// private ranges (RFC 5737, RFC 1918); the provider names are only labels.
+// private ranges (RFC 5737, RFC 1918): homes on 10.0.N.0/24, the company on 172.16.0.0/16; the provider names are only labels.
 
 import type { NetworkEdge, NetworkNode, NetworkNodeConfig, NetworkTopology } from '../types/index.js';
 import { Sketch, iface, resetMacs, route, rule, service } from './example-kit.js';
@@ -91,6 +91,8 @@ function buildProviders(s: Sketch): void {
       records: [
         { id: 'a1', hostname: 'www.example.com', type: 'A', value: '198.51.100.80', ttl: 300 },
         { id: 'a2', hostname: 'shop.example-co.net', type: 'A', value: '172.16.10.10', ttl: 300 },
+        { id: 'a3', hostname: 'youtube.com', type: 'A', value: '198.51.100.90', ttl: 300 },
+        { id: 'a4', hostname: 'iot.example.com', type: 'A', value: '198.51.100.100', ttl: 300 },
       ],
     },
     services: [service('DNS', 53, 'udp')],
@@ -101,6 +103,19 @@ function buildProviders(s: Sketch): void {
     services: [service('HTTP', 80), service('HTTPS', 443)],
     webPage: { title: 'Example Domain', body: 'This domain is for use in illustrative examples.' },
   });
+  s.host('pub-video', 'server', 'youtube.com', -880, 420, { ip: '198.51.100.90', prefix: 24, gw: '198.51.100.1' }, {
+    osType: 'Linux',
+    description: 'A video platform: the smart TVs and laptops stream from here',
+    services: [service('HTTPS', 443), service('QUIC', 443, 'udp')],
+    webPage: { title: 'Video platform', body: 'Watch videos in the browser.' },
+  });
+  s.host('pub-iot', 'server', 'iot.example.com', -520, 820, { ip: '198.51.100.100', prefix: 24, gw: '198.51.100.1' }, {
+    osType: 'Linux',
+    description: 'Cloud of the smart-home vendor: the only machine here that runs an MQTT broker',
+    services: [service('MQTT', 1883), service('MQTT over TLS', 8883), service('HTTPS', 443)],
+  });
+  s.link('isp-magenta', 'pub-video', '198.51.100.90', '10 Gbps', '1ms');
+  s.link('isp-magenta', 'pub-iot', '198.51.100.100', '1 Gbps', '1ms');
   s.link('isp-magenta', 'pub-dns', '198.51.100.53', '1 Gbps', '1ms');
   s.link('isp-magenta', 'pub-web', '198.51.100.80', '1 Gbps', '1ms');
 }
@@ -148,9 +163,12 @@ function ring(
   r: number,
   items: Array<[string, NetworkNode['type'], string, NetworkNodeConfig?]>,
   start = 20,
+  span = 360,
 ): string[] {
+  // A full circle spreads the items evenly; an arc puts the first and last item on its two ends.
+  const step = span >= 360 ? span / items.length : span / Math.max(items.length - 1, 1);
   return items.map(([id, type, label, cfg], i) => {
-    const angle = ((start + (360 / items.length) * i) * Math.PI) / 180;
+    const angle = ((start + step * i) * Math.PI) / 180;
     // (cx, cy) is the access point's card centre; a card is about 130 x 40 px, so shift to its top-left corner.
     return s.host(id, type, label, Math.round(cx + Math.cos(angle) * r - 65), Math.round(cy + Math.sin(angle) * r - 20), {}, cfg ?? {});
   });
@@ -159,11 +177,11 @@ function ring(
 /** Home 1: the plain home. One provider router, one access point, wired PC and a few smart things. */
 function buildHomePlain(s: Sketch, h: HomeSpec): void {
   const gw = homeRouter(s, h, 'Provider router: NAT, firewall and DHCP in one box');
-  s.add('h1-ap', 'wifiap', 'Wi-Fi Box', 600, 360, { description: 'The provider box has Wi-Fi, drawn as its own device', wifiStandard: 'wifi5' });
+  s.add('h1-ap', 'wifiap', 'Wi-Fi Box', 600, 360, { description: 'The provider box has Wi-Fi, drawn as its own device', wifiStandard: 'wifi5', wifiRadius: 340 });
   s.link(gw, 'h1-ap', 'LAN');
-  s.host('h1-pc', 'pc', 'Desktop PC', 200, 160, { ip: '192.168.1.10', prefix: 24, gw: '192.168.1.1' }, { osType: 'Windows 11', description: 'Wired to the router' });
+  s.host('h1-pc', 'pc', 'Desktop PC', 200, 160, { ip: '10.0.1.10', prefix: 24, gw: '10.0.1.1' }, { osType: 'Windows 11', description: 'Wired to the router' });
   s.link(gw, 'h1-pc', 'LAN 2');
-  ring(s, 665, 380, 215, [
+  ring(s, 665, 380, 260, [
     ['h1-laptop', 'laptop', 'Laptop', { osType: 'macOS' }],
     ['h1-phone1', 'phone', 'Phone (parents)', { osType: 'Android' }],
     ['h1-phone2', 'phone', 'Phone (kid)', { osType: 'iOS' }],
@@ -178,38 +196,40 @@ function buildHomePlain(s: Sketch, h: HomeSpec): void {
 /** Home 2: a mesh system with two satellites, a NAS and a house full of smart devices. */
 function buildHomeMesh(s: Sketch, h: HomeSpec): void {
   const gw = homeRouter(s, h, 'Provider router in bridge mode for the mesh below it');
-  s.add('h2-mesh', 'mesh_router', 'Mesh Router', 600, 340, { description: 'Wired base of the mesh', wifiStandard: 'wifi6' });
-  s.add('h2-sat1', 'mesh_satellite', 'Satellite (upstairs)', 270, 640, { description: 'On the dedicated backhaul band', wifiStandard: 'wifi6' });
-  s.add('h2-sat2', 'mesh_satellite', 'Satellite (garden)', 940, 640, { description: 'Covers the terrace', wifiStandard: 'wifi6' });
+  s.add('h2-mesh', 'mesh_router', 'Mesh Router', 600, 400, { description: 'Wired base of the mesh', wifiStandard: 'wifi6', wifiRadius: 420 });
+  s.add('h2-sat1', 'mesh_satellite', 'Satellite (upstairs)', 200, 680, { description: 'On the dedicated backhaul band', wifiStandard: 'wifi6', wifiRadius: 340 });
+  s.add('h2-sat2', 'mesh_satellite', 'Satellite (garden)', 1000, 680, { description: 'Covers the terrace', wifiStandard: 'wifi6', wifiRadius: 340 });
   s.link(gw, 'h2-mesh', 'LAN');
-  s.host('h2-pc', 'pc', 'Workstation', 180, 140, { ip: '192.168.2.10', prefix: 24, gw: '192.168.2.1' }, { osType: 'Linux' });
-  s.host('h2-nas', 'nas', 'Family NAS', 1010, 140, { ip: '192.168.2.20', prefix: 24, gw: '192.168.2.1' }, {
+  // The wired devices stay above the router so no Wi-Fi card ever lands on them.
+  s.host('h2-pc', 'pc', 'Workstation', 150, -120, { ip: '10.0.2.10', prefix: 24, gw: '10.0.2.1' }, { osType: 'Linux' });
+  s.host('h2-nas', 'nas', 'Family NAS', 1050, -120, { ip: '10.0.2.20', prefix: 24, gw: '10.0.2.1' }, {
     description: 'Photos and backups',
     services: [service('SMB', 445), service('HTTPS', 443)],
   });
-  s.host('h2-hub', 'iot', 'Smart Home Hub', 380, 120, { ip: '192.168.2.30', prefix: 24, gw: '192.168.2.1' }, {
+  s.host('h2-hub', 'iot', 'Smart Home Hub', 380, -120, { ip: '10.0.2.30', prefix: 24, gw: '10.0.2.1' }, {
     description: 'Talks to the lights and sensors, wired for reliability',
   });
   s.link(gw, 'h2-pc', 'LAN 2');
   s.link(gw, 'h2-nas', 'LAN 3');
   s.link(gw, 'h2-hub', 'LAN 4');
-  ring(s, 665, 360, 220, [
+  // Living room: the upper half of the mesh router's cell. Each satellite then serves the side facing away from it.
+  ring(s, 665, 420, 300, [
     ['h2-laptop1', 'laptop', 'Laptop (living room)', { osType: 'Windows 11' }],
-    ['h2-phone1', 'phone', 'Phone', { osType: 'Android' }],
-    ['h2-tv', 'iot', 'Smart TV', { description: 'Streams over Wi-Fi 6', wifiStandard: 'wifi6' }],
     ['h2-speaker', 'iot', 'Smart Speaker', { wifiStandard: 'wifi5' }],
+    ['h2-tv', 'iot', 'Smart TV', { description: 'Streams over Wi-Fi 6', wifiStandard: 'wifi6' }],
     ['h2-vacuum', 'iot', 'Robot Vacuum', { description: 'Maps the ground floor', wifiStandard: 'wifi4' }],
-  ], 0);
-  ring(s, 335, 660, 225, [
+    ['h2-phone1', 'phone', 'Phone', { osType: 'Android' }],
+  ], 200, 140);
+  ring(s, 265, 700, 250, [
     ['h2-laptop2', 'laptop', 'Laptop (office)', { osType: 'Linux' }],
     ['h2-lights', 'iot', 'Light Strip', { description: 'Colour lights upstairs', wifiStandard: 'wifi4' }],
     ['h2-sensor', 'iot', 'Window Sensor', { description: 'Reports open or closed', wifiStandard: 'wifi4' }],
-  ], 30);
-  ring(s, 1005, 660, 225, [
+  ], 100, 160);
+  ring(s, 1065, 700, 250, [
     ['h2-fridge', 'iot', 'Smart Fridge', { description: 'Sends a message when the door stays open', wifiStandard: 'wifi5' }],
     ['h2-camera', 'iot', 'Garden Camera', { description: 'Motion clips to the NAS', wifiStandard: 'wifi5' }],
     ['h2-phone2', 'phone', 'Phone (terrace)', { osType: 'iOS' }],
-  ], 150);
+  ], 280, 160);
 }
 
 /** Home 3: a wired home office with its own solar panels and a battery, plus a smart home bridge. */
@@ -217,16 +237,16 @@ function buildHomeOffice(s: Sketch, h: HomeSpec): void {
   const gw = homeRouter(s, h, 'Provider router, cabled to a switch for the office');
   s.add('h3-sw', 'switch', 'Office Switch', 600, 260, { description: 'Cabled office, one port per desk' });
   s.link(gw, 'h3-sw', 'LAN');
-  s.host('h3-pc1', 'pc', 'Desk PC 1', 240, 220, { ip: '192.168.3.11', prefix: 24, gw: '192.168.3.1' }, { osType: 'Windows 11' });
-  s.host('h3-pc2', 'pc', 'Desk PC 2', 240, 400, { ip: '192.168.3.12', prefix: 24, gw: '192.168.3.1' }, { osType: 'Linux' });
-  s.host('h3-printer', 'printer', 'Office Printer', 960, 220, { ip: '192.168.3.30', prefix: 24, gw: '192.168.3.1' }, {});
-  s.host('h3-bridge', 'iot', 'Smart Home Bridge', 960, 400, { ip: '192.168.3.40', prefix: 24, gw: '192.168.3.1' }, {
+  s.host('h3-pc1', 'pc', 'Desk PC 1', 240, 220, { ip: '10.0.3.11', prefix: 24, gw: '10.0.3.1' }, { osType: 'Windows 11' });
+  s.host('h3-pc2', 'pc', 'Desk PC 2', 240, 400, { ip: '10.0.3.12', prefix: 24, gw: '10.0.3.1' }, { osType: 'Linux' });
+  s.host('h3-printer', 'printer', 'Office Printer', 960, 220, { ip: '10.0.3.30', prefix: 24, gw: '10.0.3.1' }, {});
+  s.host('h3-bridge', 'iot', 'Smart Home Bridge', 960, 400, { ip: '10.0.3.40', prefix: 24, gw: '10.0.3.1' }, {
     description: 'Bridges the Zigbee sensors to the network',
   });
   for (const id of ['h3-pc1', 'h3-pc2', 'h3-printer', 'h3-bridge']) s.link('h3-sw', id);
-  s.add('h3-ap', 'wifiap', 'Access Point', 600, 600, { description: 'Ceiling access point, powered through the switch', wifiStandard: 'wifi6e' });
+  s.add('h3-ap', 'wifiap', 'Access Point', 600, 600, { description: 'Ceiling access point, powered through the switch', wifiStandard: 'wifi6e', wifiRadius: 340 });
   s.link('h3-sw', 'h3-ap', 'PoE');
-  ring(s, 665, 620, 215, [
+  ring(s, 665, 620, 260, [
     ['h3-laptop', 'laptop', 'Laptop', { osType: 'macOS' }],
     ['h3-phone', 'phone', 'Phone', { osType: 'iOS' }],
     ['h3-door', 'iot', 'Smart Lock', { description: 'Front door', wifiStandard: 'wifi4' }],
@@ -245,13 +265,13 @@ function buildCompany(s: Sketch): void {
     interfaces: [
       iface('WAN-Magenta', '203.0.113.2', 30, 'Main line'),
       iface('WAN-A1', '203.0.113.6', 30, 'Backup line'),
-      iface('LAN', '10.255.0.1', 30, 'To the firewall'),
+      iface('LAN', '172.16.255.1', 30, 'To the firewall'),
     ],
     routingTable: [
       route('0.0.0.0', 0, '203.0.113.1', 'WAN-Magenta', 'default', 1),
       route('0.0.0.0', 0, '203.0.113.5', 'WAN-A1', 'default', 10),
-      route('172.16.10.0', 24, '10.255.0.2', 'LAN'),
-      route('10.10.0.0', 16, '10.255.0.2', 'LAN'),
+      route('172.16.10.0', 24, '172.16.255.2', 'LAN'),
+      route('172.16.16.0', 20, '172.16.255.2', 'LAN'),
     ],
   });
   s.add('co-fw', 'firewall', 'Perimeter Firewall', 1500, 300, {
@@ -259,21 +279,21 @@ function buildCompany(s: Sketch): void {
     description: 'Three zones: outside, DMZ and inside',
     zone: 'External',
     interfaces: [
-      iface('Gi0/0', '10.255.0.2', 30, 'Outside, to the edge router'),
+      iface('Gi0/0', '172.16.255.2', 30, 'Outside, to the edge router'),
       iface('Gi0/1', '172.16.10.1', 24, 'DMZ'),
-      iface('Gi0/2', '10.0.0.1', 30, 'Inside, to the core'),
+      iface('Gi0/2', '172.16.0.1', 30, 'Inside, to the core'),
     ],
     routingTable: [
-      route('0.0.0.0', 0, '10.255.0.1', 'Gi0/0', 'default'),
-      route('10.10.0.0', 16, '10.0.0.2', 'Gi0/2'),
+      route('0.0.0.0', 0, '172.16.255.1', 'Gi0/0', 'default'),
+      route('172.16.16.0', 20, '172.16.0.2', 'Gi0/2'),
       route('172.16.10.0', 24, '0.0.0.0', 'Gi0/1', 'connected', 0),
     ],
     firewallRules: [
       rule(1, 'allow', 'tcp', 'any', '172.16.10.10', '80,443', 'in', 'Web traffic goes to the load balancer address only'),
       rule(2, 'allow', 'tcp', 'any', '172.16.10.20', '25', 'in', 'Mail from the internet to the DMZ mail server'),
       rule(3, 'allow', 'udp', 'any', '172.16.10.40', '1194', 'in', 'VPN clients'),
-      rule(4, 'allow', 'any', '10.10.0.0/16', 'any', 'any', 'out', 'Staff may reach the internet and the DMZ'),
-      rule(5, 'deny', 'any', '172.16.10.0/24', '10.10.0.0/16', 'any', 'in', 'The DMZ never starts a connection into the inside'),
+      rule(4, 'allow', 'any', '172.16.16.0/20', 'any', 'any', 'out', 'Staff may reach the internet and the DMZ'),
+      rule(5, 'deny', 'any', '172.16.10.0/24', '172.16.16.0/20', 'any', 'in', 'The DMZ never starts a connection into the inside'),
       rule(6, 'allow', 'icmp', 'any', 'any', 'any', 'both', 'Ping for diagnosis'),
       rule(7, 'drop', 'any', 'any', 'any', 'any', 'in', 'Default deny'),
     ],
@@ -322,14 +342,14 @@ function buildCompany(s: Sketch): void {
     description: 'Routes between the two inside subnets',
     zone: 'Internal',
     interfaces: [
-      iface('Vlan1', '10.0.0.2', 30, 'Uplink to the firewall'),
-      iface('Vlan10', '10.10.10.1', 24, 'Users'),
-      iface('Vlan20', '10.10.20.1', 24, 'Servers'),
+      iface('Vlan1', '172.16.0.2', 30, 'Uplink to the firewall'),
+      iface('Vlan10', '172.16.20.1', 24, 'Users'),
+      iface('Vlan20', '172.16.30.1', 24, 'Servers'),
     ],
     routingTable: [
-      route('0.0.0.0', 0, '10.0.0.1', 'Vlan1', 'default'),
-      route('10.10.10.0', 24, '0.0.0.0', 'Vlan10', 'connected', 0),
-      route('10.10.20.0', 24, '0.0.0.0', 'Vlan20', 'connected', 0),
+      route('0.0.0.0', 0, '172.16.0.1', 'Vlan1', 'default'),
+      route('172.16.20.0', 24, '0.0.0.0', 'Vlan10', 'connected', 0),
+      route('172.16.30.0', 24, '0.0.0.0', 'Vlan20', 'connected', 0),
     ],
     dhcpRelay: true,
     vlans: [
@@ -347,40 +367,40 @@ function buildCompany(s: Sketch): void {
     ['co-pc3', 'PC Support', 13],
     ['co-pc4', 'PC Finance', 14],
   ].forEach(([id, label, host], i) => {
-    s.host(String(id), 'pc', String(label), 1400 + i * 230, 1300, { ip: `10.10.10.${host}`, prefix: 24, gw: '10.10.10.1' }, { osType: 'Windows 11', zone: 'Internal' });
+    s.host(String(id), 'pc', String(label), 1400 + i * 230, 1300, { ip: `172.16.20.${host}`, prefix: 24, gw: '172.16.20.1' }, { osType: 'Windows 11', zone: 'Internal' });
     s.link('co-sw-users', String(id));
   });
-  s.add('co-ap', 'wifiap', 'Office Wi-Fi', 2400, 1250, { description: 'Staff Wi-Fi, bridges to VLAN 10', wifiStandard: 'wifi6e' });
+  s.add('co-ap', 'wifiap', 'Office Wi-Fi', 2400, 1250, { description: 'Staff Wi-Fi, bridges to VLAN 10', wifiStandard: 'wifi6e', wifiRadius: 340 });
   s.link('co-sw-users', 'co-ap', 'PoE');
-  s.host('co-lap1', 'laptop', 'Laptop (Sales)', 2300, 1520, { ip: '10.10.10.31', prefix: 24, gw: '10.10.10.1' }, { zone: 'Internal', osType: 'Windows 11' });
-  s.host('co-lap2', 'laptop', 'Laptop (Management)', 2560, 1500, { ip: '10.10.10.32', prefix: 24, gw: '10.10.10.1' }, { zone: 'Internal', osType: 'macOS' });
-  s.host('co-printer', 'printer', 'Office Printer', 1900, 1520, { ip: '10.10.10.40', prefix: 24, gw: '10.10.10.1' }, { zone: 'Internal' });
+  s.host('co-lap1', 'laptop', 'Laptop (Sales)', 2300, 1520, { ip: '172.16.20.31', prefix: 24, gw: '172.16.20.1' }, { zone: 'Internal', osType: 'Windows 11' });
+  s.host('co-lap2', 'laptop', 'Laptop (Management)', 2560, 1500, { ip: '172.16.20.32', prefix: 24, gw: '172.16.20.1' }, { zone: 'Internal', osType: 'macOS' });
+  s.host('co-printer', 'printer', 'Office Printer', 1900, 1520, { ip: '172.16.20.40', prefix: 24, gw: '172.16.20.1' }, { zone: 'Internal' });
   s.link('co-sw-users', 'co-printer');
 
   s.accessSwitch('co-sw-srv', 'SW-Servers', 3000, 960, { id: 20, name: 'Servers' }, ['Internal DNS', 'DHCP Server', 'Database', 'File Server', 'Backup NAS'], { zone: 'Internal', description: 'Server room, VLAN 20' });
   s.link('co-core', 'co-sw-srv', 'VLAN 20', '10 Gbps');
   const srv = (id: string, type: NetworkNode['type'], label: string, ip: string, x: number, cfg: NetworkNodeConfig) => {
-    s.host(id, type, label, x, 1300, { ip, prefix: 24, gw: '10.10.20.1' }, { zone: 'Internal', ...cfg });
+    s.host(id, type, label, x, 1300, { ip, prefix: 24, gw: '172.16.30.1' }, { zone: 'Internal', ...cfg });
     s.link('co-sw-srv', id, undefined, '10 Gbps');
   };
-  srv('co-dns', 'dns', 'Internal DNS', '10.10.20.5', 2680, {
+  srv('co-dns', 'dns', 'Internal DNS', '172.16.30.5', 2680, {
     dns: {
       enabled: true,
       forwarders: '198.51.100.53',
       records: [
-        { id: 'd1', hostname: 'files.corp.local', type: 'A', value: '10.10.20.11', ttl: 600 },
-        { id: 'd2', hostname: 'db.corp.local', type: 'A', value: '10.10.20.10', ttl: 600 },
+        { id: 'd1', hostname: 'files.corp.local', type: 'A', value: '172.16.30.11', ttl: 600 },
+        { id: 'd2', hostname: 'db.corp.local', type: 'A', value: '172.16.30.10', ttl: 600 },
       ],
     },
     services: [service('DNS', 53, 'udp')],
   });
-  srv('co-dhcp', 'dhcp', 'DHCP Server', '10.10.20.6', 2910, {
-    dhcp: { enabled: true, poolStart: '10.10.10.100', poolEnd: '10.10.10.200', subnetMask: '255.255.255.0', gateway: '10.10.10.1', dnsServers: '10.10.20.5', leaseHours: 8 },
+  srv('co-dhcp', 'dhcp', 'DHCP Server', '172.16.30.6', 2910, {
+    dhcp: { enabled: true, poolStart: '172.16.20.100', poolEnd: '172.16.20.200', subnetMask: '255.255.255.0', gateway: '172.16.20.1', dnsServers: '172.16.30.5', leaseHours: 8 },
     services: [service('DHCP', 67, 'udp')],
   });
-  srv('co-db', 'database', 'Database', '10.10.20.10', 3140, { services: [service('PostgreSQL', 5432)] });
-  srv('co-files', 'fileserver', 'File Server', '10.10.20.11', 3370, { services: [service('SMB', 445)] });
-  srv('co-backup', 'nas', 'Backup NAS', '10.10.20.30', 3600, { description: 'Nightly backups of the database and the files' });
+  srv('co-db', 'database', 'Database', '172.16.30.10', 3140, { services: [service('PostgreSQL', 5432)] });
+  srv('co-files', 'fileserver', 'File Server', '172.16.30.11', 3370, { services: [service('SMB', 445)] });
+  srv('co-backup', 'nas', 'Backup NAS', '172.16.30.30', 3600, { description: 'Nightly backups of the database and the files' });
 }
 
 // ── power ────────────────────────────────────────────────────────────────────
@@ -391,11 +411,11 @@ function buildCompany(s: Sketch): void {
  */
 function buildPower(g: Grid, providerHosts: NetworkNode[], company: NetworkNode[], homes: Array<{ key: string; ox: number; oy: number; nodes: NetworkNode[] }>): void {
   const LINE_X = 4000;
-  g.node('pw-plant', 'power_grid', 'Power plant (110 kV)', LINE_X, 3900, { from: 'hv', capacityW: 5_000_000 });
-  g.node('pw-substation', 'transformer', 'Substation (110 kV to 20 kV)', LINE_X, 3500, { from: 'hv', to: 'mv' });
+  g.node('pw-plant', 'power_grid', 'Power plant (110 kV)', LINE_X, 3000, { from: 'hv', capacityW: 5_000_000 });
+  g.node('pw-substation', 'transformer', 'Substation (110 kV to 20 kV)', LINE_X, 2700, { from: 'hv', to: 'mv' });
   g.line('pw-plant', 'pw-substation', 12_000);
 
-  const pylons: Array<[string, number]> = [['pw-p4', 3100], ['pw-p3', 1700], ['pw-p2', 700], ['pw-p1', 150], ['pw-p0', -650]];
+  const pylons: Array<[string, number]> = [['pw-p4', 2300], ['pw-p3', 1100], ['pw-p2', 600], ['pw-p1', 150], ['pw-p0', -650]];
   let previous = 'pw-substation';
   for (const [id, y] of pylons) {
     g.node(id, 'breaker', `Pylon ${id.slice(-1)} (line switch)`, LINE_X, y, { ratingW: 2_000_000 });
@@ -474,9 +494,9 @@ export function buildStartNetwork(): NetworkTopology {
   merge(company);
 
   const specs: Array<{ key: string; oy: number; spec: HomeSpec; build: (s: Sketch, h: HomeSpec) => void; isp: string; ispIface: string }> = [
-    { key: 'h1', oy: 0, isp: 'isp-magenta', ispIface: '192.0.2.0/30', build: buildHomePlain, spec: { key: 'h1', label: 'Home 1', wan: { ip: '192.0.2.2', gw: '192.0.2.1', upstream: 'Magenta', link: '192.0.2.0/30' }, lan: '192.168.1' } },
-    { key: 'h2', oy: 1700, isp: 'isp-a1', ispIface: '203.0.113.8/30', build: buildHomeMesh, spec: { key: 'h2', label: 'Home 2', wan: { ip: '203.0.113.10', gw: '203.0.113.9', upstream: 'A1', link: '203.0.113.8/30' }, lan: '192.168.2' } },
-    { key: 'h3', oy: 3400, isp: 'isp-magenta', ispIface: '192.0.2.4/30', build: buildHomeOffice, spec: { key: 'h3', label: 'Home 3', wan: { ip: '192.0.2.6', gw: '192.0.2.5', upstream: 'Magenta', link: '192.0.2.4/30' }, lan: '192.168.3' } },
+    { key: 'h1', oy: 0, isp: 'isp-magenta', ispIface: '192.0.2.0/30', build: buildHomePlain, spec: { key: 'h1', label: 'Home 1', wan: { ip: '192.0.2.2', gw: '192.0.2.1', upstream: 'Magenta', link: '192.0.2.0/30' }, lan: '10.0.1' } },
+    { key: 'h2', oy: 1000, isp: 'isp-a1', ispIface: '203.0.113.8/30', build: buildHomeMesh, spec: { key: 'h2', label: 'Home 2', wan: { ip: '203.0.113.10', gw: '203.0.113.9', upstream: 'A1', link: '203.0.113.8/30' }, lan: '10.0.2' } },
+    { key: 'h3', oy: 2150, isp: 'isp-magenta', ispIface: '192.0.2.4/30', build: buildHomeOffice, spec: { key: 'h3', label: 'Home 3', wan: { ip: '192.0.2.6', gw: '192.0.2.5', upstream: 'Magenta', link: '192.0.2.4/30' }, lan: '10.0.3' } },
   ];
   const homes: Array<{ key: string; ox: number; oy: number; nodes: NetworkNode[] }> = [];
   for (const h of specs) {

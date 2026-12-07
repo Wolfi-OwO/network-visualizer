@@ -3,6 +3,7 @@ import { assert } from './common.ts';
 import { EXAMPLES, buildExample, type ExampleKey } from '../../src/db/example-networks.ts';
 import { validateTopology } from '../../src/services/validation-service.ts';
 import { computePower, needsPower } from '../../client/src/pages/network/power-model.ts';
+import { computeWifiLinks } from '../../client/src/pages/network/wifi-model.ts';
 
 describe('example networks', () => {
   for (const ex of EXAMPLES) {
@@ -50,7 +51,7 @@ describe('example networks', () => {
 
     it('holds the company, three homes, two providers and a power line', () => {
       const ids = topo.nodes.map((n) => n.id);
-      for (const id of ['co-router', 'co-fw', 'co-lb', 'co-dmz', 'h1-router', 'h2-router', 'h3-router', 'isp-magenta', 'isp-a1', 'pw-plant', 'pw-p1', 'pw-co-xfmr', 'pw-h1-xfmr', 'pw-h2-xfmr', 'pw-h3-xfmr']) {
+      for (const id of ['co-router', 'co-fw', 'co-lb', 'co-dmz', 'h1-router', 'h2-router', 'h3-router', 'isp-magenta', 'isp-a1', 'pub-video', 'pub-iot', 'pw-plant', 'pw-p1', 'pw-co-xfmr', 'pw-h1-xfmr', 'pw-h2-xfmr', 'pw-h3-xfmr']) {
         assert.ok(ids.includes(id), id);
       }
     });
@@ -62,6 +63,25 @@ describe('example networks', () => {
     it('gives every device that needs mains power a live feed', () => {
       const dark = topo.nodes.filter((n) => needsPower(n.type) && power.nodes[n.id]?.state !== 'on').map((n) => `${n.id}:${power.nodes[n.id]?.state}`);
       assert.deepEqual(dark, []);
+    });
+
+    it('puts every wireless device inside the cell of an access point', () => {
+      const wired = new Set<string>();
+      for (const e of topo.edges) {
+        if (e.config?.medium === 'power') continue;
+        wired.add(e.source);
+        wired.add(e.target);
+      }
+      const wifiNodes = topo.nodes.map((n) => ({ id: n.id, type: n.type, position: n.position, config: n.config }));
+      const joined = new Set(computeWifiLinks(wifiNodes, wired).map((l) => l.clientId));
+      const wireless = ['laptop', 'phone', 'printer', 'iot', 'mesh_satellite'];
+      const lost = topo.nodes.filter((n) => wireless.includes(n.type) && !wired.has(n.id) && !joined.has(n.id)).map((n) => n.id);
+      assert.deepEqual(lost, []);
+    });
+
+    it('lets only a broker receive MQTT', () => {
+      const brokers = topo.nodes.filter((n) => (n.config.services ?? []).some((s) => s.port === 1883 || s.port === 8883)).map((n) => n.id);
+      assert.deepEqual(brokers, ['pub-iot']);
     });
 
     it('cuts every home beyond a switched-off pylon, and the company falls back on its generator', () => {
