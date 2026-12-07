@@ -23,7 +23,7 @@ export default function Toast({
 }) {
   const Icon = ICONS[toast.type]
   return (
-    <div className="animate-rise flex items-center gap-2 px-3 py-2 rounded-xl backdrop-blur-xl bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-[0_1px_0_0_rgba(255,255,255,0.06)_inset,0_16px_40px_-16px_rgba(0,0,0,0.8)] text-xs text-[var(--text-primary)]">
+    <div className="animate-rise flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--bg-900)] border border-[var(--glass-border)] shadow-[0_1px_0_0_rgba(255,255,255,0.06)_inset,0_16px_40px_-16px_rgba(0,0,0,0.8)] text-xs text-[var(--text-primary)]">
       <Icon size={14} className={COLORS[toast.type]} />
       <span className="flex-1">{toast.message}</span>
       <button
