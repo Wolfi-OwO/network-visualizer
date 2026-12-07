@@ -1,3 +1,7 @@
+## [v2.22.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.1) — 2026-12-07
+
+The 404 screen shows two nodes joined by a broken link.
+
 ## [v2.22.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.0) — 2026-12-07
 
 A real 404 page: unknown URLs show a not-found screen and get a 404 status. security.txt and favicon.ico are served as real files.
