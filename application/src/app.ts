@@ -135,7 +135,7 @@ app.use('/api/packets', packetsRouter);
 app.use('/api/capture', captureRouter);
 
 // RFC 9116. A dot-directory is skipped by express.static, so this one file is served by hand.
-app.get('/.well-known/security.txt', (_req, res, next) => {
+app.get('/.well-known/security.txt', apiLimiter, (_req, res, next) => {
   res
     .type('text/plain')
     .sendFile(
