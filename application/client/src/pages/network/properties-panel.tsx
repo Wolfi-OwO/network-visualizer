@@ -295,7 +295,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
 
             {/* Hardware / capabilities */}
             <div className="pt-2 mt-1 border-t border-[var(--border)]">
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5 flex items-center gap-1">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5 flex items-center gap-1">
                 <Cpu size={10} /> Hardware &amp; capabilities
               </div>
               <div className="flex flex-wrap gap-1">
@@ -447,7 +447,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
           <div className="p-3 space-y-3">
             {/* Quick-add common services */}
             <div>
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
                 Quick add
               </div>
               <div className="flex flex-wrap gap-1">
@@ -488,7 +488,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
 
             {/* Open ports / running services — fully editable */}
             <div className="space-y-1.5">
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Open ports / services
               </div>
               {services.map((s, i) => (
@@ -517,7 +517,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             {/* Mini web page editor (when HTTP/HTTPS is on) */}
             {httpOn && (
               <div className="space-y-1.5 border-t border-[var(--border)] pt-2">
-                <div className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1">
                   <Globe size={10} /> Hosted web page
                 </div>
                 <Field label="Title">
@@ -776,7 +776,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                     {vlan.ports.map((p) => (
                       <span
                         key={p}
-                        className="text-[9px] font-mono text-[var(--text-muted)] bg-[var(--bg-700)] px-1 py-0.5 rounded"
+                        className="text-[10px] font-mono text-[var(--text-muted)] bg-[var(--bg-700)] px-1 py-0.5 rounded"
                       >
                         {p}
                       </span>

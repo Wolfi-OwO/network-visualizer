@@ -88,7 +88,7 @@ function HopRow({ hop, active, done }: { hop: TraceHop; active: boolean; done: b
     >
       {/* Step badge */}
       <div
-        className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 mt-0.5"
+        className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5"
         style={{ background: cfg.bg, color: cfg.color }}
       >
         {hop.step}
@@ -109,7 +109,7 @@ function HopRow({ hop, active, done }: { hop: TraceHop; active: boolean; done: b
             <ActionIcon size={10} strokeWidth={2.4} /> {cfg.label}
           </span>
           {hop.latencyMs > 0 && (
-            <span className="text-[9px] font-mono text-[var(--text-muted)] flex items-center gap-0.5 ml-auto">
+            <span className="text-[10px] font-mono text-[var(--text-muted)] flex items-center gap-0.5 ml-auto">
               <Clock size={8} /> {hop.latencyMs.toFixed(2)}ms
             </span>
           )}
@@ -122,7 +122,7 @@ function HopRow({ hop, active, done }: { hop: TraceHop; active: boolean; done: b
 
         {/* Firewall rule */}
         {hop.firewallRule && (
-          <div className="mt-1 px-2 py-1 rounded text-[9px] font-mono bg-[var(--bg-700)] text-[var(--text-muted)]">
+          <div className="mt-1 px-2 py-1 rounded text-[10px] font-mono bg-[var(--bg-700)] text-[var(--text-muted)]">
             Rule #{hop.firewallRule.priority}: {hop.firewallRule.description}
           </div>
         )}
@@ -177,7 +177,7 @@ export default function TracePanel({ result, activeStep, onClose }: TracePanelPr
             ['TTL', String(result.packet.ttl)],
           ].map(([k, v]) => (
             <div key={k} className="flex items-center gap-1">
-              <span className="text-[9px] text-[var(--text-muted)] uppercase">{k}:</span>
+              <span className="text-[10px] text-[var(--text-muted)] uppercase">{k}:</span>
               <span className="text-[10px] font-mono text-[var(--text-primary)]">{v}</span>
             </div>
           ))}

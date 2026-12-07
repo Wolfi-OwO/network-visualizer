@@ -22,7 +22,7 @@ export default function NodePalette({ onDragStart, onActivate, showPower }: Node
       <div className="flex-1 overflow-y-auto p-2 space-y-3">
         {categories.map(({ category, types }) => (
           <div key={category} className="space-y-1">
-            <div className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)] px-1 pb-0.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] px-1 pb-0.5">
               {category}
             </div>
             {types.map((type) => {
@@ -53,7 +53,7 @@ export default function NodePalette({ onDragStart, onActivate, showPower }: Node
                   />
                   <Icon size={16} color={m.color} strokeWidth={1.75} className="shrink-0" />
                   <div className="min-w-0">
-                    <div className="font-mono text-[11.5px] font-medium text-[var(--text-primary)] truncate">
+                    <div className="font-mono text-[12px] font-medium text-[var(--text-primary)] truncate">
                       {m.label}
                     </div>
                     <div className="text-[10px] leading-snug text-[var(--text-muted)]">

@@ -36,7 +36,7 @@ export function InterfaceRow({
             e.stopPropagation()
             onUpdate({ ...iface, status: iface.status === 'up' ? 'down' : 'up' })
           }}
-          className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${iface.status === 'up' ? 'bg-[rgba(94,194,127,0.2)] text-[var(--green)]' : 'bg-[rgba(239,107,95,0.2)] text-[var(--red)]'}`}
+          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${iface.status === 'up' ? 'bg-[rgba(94,194,127,0.2)] text-[var(--green)]' : 'bg-[rgba(239,107,95,0.2)] text-[var(--red)]'}`}
         >
           {iface.status.toUpperCase()}
         </button>
