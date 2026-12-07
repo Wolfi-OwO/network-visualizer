@@ -115,7 +115,7 @@ export default function ErrorPage({ code = 404, overlay = false, onDismiss }: Er
           <button
             type="button"
             onClick={() => go('/login')}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-white transition-all active:scale-95"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-white transition-[color,background-color,border-color,box-shadow,transform,opacity] active:scale-95"
             style={{ background: 'var(--accent)' }}
           >
             <LogIn size={15} /> Sign in
@@ -124,7 +124,7 @@ export default function ErrorPage({ code = 404, overlay = false, onDismiss }: Er
           <button
             type="button"
             onClick={() => go('/')}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-white transition-all active:scale-95"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-white transition-[color,background-color,border-color,box-shadow,transform,opacity] active:scale-95"
             style={{ background: 'var(--accent)' }}
           >
             <Home size={15} /> Go home
@@ -133,7 +133,7 @@ export default function ErrorPage({ code = 404, overlay = false, onDismiss }: Er
         <button
           type="button"
           onClick={back}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-[var(--text-primary)] bg-[var(--bg-800)] hover:bg-[var(--bg-700)] transition-all active:scale-95"
+          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-[var(--text-primary)] bg-[var(--bg-800)] hover:bg-[var(--bg-700)] transition-[color,background-color,border-color,box-shadow,transform,opacity] active:scale-95"
         >
           <ArrowLeft size={15} /> Go back
         </button>

@@ -74,7 +74,7 @@ export default function LoginPage() {
           {info?.providers.includes('google') && (
             <a
               href={auth.oauthUrl('google')}
-              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg text-xs font-medium bg-white text-gray-800 transition-all duration-200 hover:brightness-95 hover:shadow-lg active:scale-[0.98]"
+              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg text-xs font-medium bg-white text-gray-800 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-200 hover:brightness-95 hover:shadow-lg active:scale-[0.98]"
             >
               <span className="font-bold text-[#4285F4]">G</span> Sign in with Google
             </a>
@@ -82,7 +82,7 @@ export default function LoginPage() {
           {info?.providers.includes('microsoft') && (
             <a
               href={auth.oauthUrl('microsoft')}
-              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg text-xs font-medium bg-[#2f2f2f] text-white border border-white/10 transition-all duration-200 hover:bg-[#3a3a3a] hover:shadow-lg active:scale-[0.98]"
+              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg text-xs font-medium bg-[#2f2f2f] text-white border border-white/10 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-200 hover:bg-[#3a3a3a] hover:shadow-lg active:scale-[0.98]"
             >
               <span className="font-bold text-[#00a4ef]">⊞</span> Sign in with Microsoft
             </a>

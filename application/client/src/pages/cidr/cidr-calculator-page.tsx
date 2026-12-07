@@ -31,7 +31,7 @@ function CopyBtn({ value }: { value: string }) {
         setCopied(true)
         setTimeout(() => setCopied(false), 1500)
       }}
-      className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-700)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:scale-105 transition-all ml-1 font-mono"
+      className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-700)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:scale-105 transition-[color,background-color,border-color,box-shadow,transform,opacity] ml-1 font-mono"
       title={copied ? 'Copied' : 'Copy'}
     >
       {copied ? (
@@ -211,7 +211,7 @@ export default function CIDRCalculatorPage() {
                   dispatch({ type: 'set', key: 'input', value: p })
                   calculate(p)
                 }}
-                className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white/5 text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-white/10 hover:border-white/20 transition-all border border-white/10 active:scale-[0.97]"
+                className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white/5 text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-white/10 hover:border-white/20 transition-[color,background-color,border-color,box-shadow,transform,opacity] border border-white/10 active:scale-[0.97]"
               >
                 {p}
               </button>
