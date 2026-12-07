@@ -1,3 +1,7 @@
+## [v2.20.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.20.0) — 2026-12-07
+
+Extra network cards and virtual cards request an address by DHCP and share the first address.
+
 ## [v2.19.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.19.0) — 2026-12-07
 
 Walk through the 3D network view with the keyboard and the mouse.
