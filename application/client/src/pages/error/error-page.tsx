@@ -46,6 +46,19 @@ const GENERIC: ErrorMeta = {
   accent: 'var(--accent)',
 }
 
+// A link between two nodes that stops in the middle: NetViz's own subject, so the not-found screen is about a
+// network rather than a generic magnifier.
+function BrokenLink({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <circle cx="8" cy="20" r="5" stroke="currentColor" strokeWidth="2" />
+      <circle cx="32" cy="20" r="5" stroke="currentColor" strokeWidth="2" />
+      <path d="M13 20h5M22 20h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M19 15l2 10" stroke="var(--red)" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 interface ErrorPageProps {
   /** HTTP status to present (defaults to 404). */
   code?: number
@@ -88,7 +101,7 @@ export default function ErrorPage({ code = 404, overlay = false, onDismiss }: Er
           color: e.accent,
         }}
       >
-        <Icon size={34} />
+        {code === 404 ? <BrokenLink size={40} /> : <Icon size={34} />}
       </div>
 
       <p className="font-semibold text-lg" style={{ color: e.accent }}>
