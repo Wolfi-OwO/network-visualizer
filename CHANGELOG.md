@@ -1,3 +1,7 @@
+## [v2.21.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.21.2) — 2026-12-07
+
+Section captions in the builder, packets and admin pages are now sentence case instead of tracked-out capitals; table headers keep capitals.
+
 ## [v2.21.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.21.1) — 2026-12-07
 
 Small labels in the network builder now use the 10 and 12px steps of the type scale instead of 9, 9.5 and 11.5px.
