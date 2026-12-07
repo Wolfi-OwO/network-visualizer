@@ -35,7 +35,7 @@ export function FirewallRuleRow({
         <span className={`text-[10px] font-bold ${actionColor} w-10`}>
           {rule.action.toUpperCase()}
         </span>
-        <span className="badge text-[9px] bg-[var(--bg-700)] text-[var(--text-secondary)]">
+        <span className="badge text-[10px] bg-[var(--bg-700)] text-[var(--text-secondary)]">
           {rule.protocol.toUpperCase()}
         </span>
         <span className="text-[10px] text-[var(--text-muted)] flex-1 truncate">

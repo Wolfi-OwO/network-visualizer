@@ -38,7 +38,7 @@ export function ServiceRow({
         <span className="text-[11px] font-semibold text-[var(--text-primary)] flex-1 truncate">
           {svc.name || 'service'}
         </span>
-        <span className="badge text-[9px] bg-[var(--bg-700)] text-[var(--text-secondary)] font-mono">
+        <span className="badge text-[10px] bg-[var(--bg-700)] text-[var(--text-secondary)] font-mono">
           {svc.protocol}/{svc.port}
         </span>
         <button

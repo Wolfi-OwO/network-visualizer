@@ -31,7 +31,7 @@ function CopyBtn({ value }: { value: string }) {
         setCopied(true)
         setTimeout(() => setCopied(false), 1500)
       }}
-      className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded bg-[var(--bg-700)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:scale-105 transition-all ml-1 font-mono"
+      className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-700)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:scale-105 transition-all ml-1 font-mono"
       title={copied ? 'Copied' : 'Copy'}
     >
       {copied ? (
@@ -412,7 +412,7 @@ export default function CIDRCalculatorPage() {
                         ].map((h) => (
                           <th
                             key={h}
-                            className="px-2 py-1.5 text-left text-[var(--text-muted)] font-semibold uppercase text-[9px] tracking-wider whitespace-nowrap"
+                            className="px-2 py-1.5 text-left text-[var(--text-muted)] font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap"
                           >
                             {h}
                           </th>

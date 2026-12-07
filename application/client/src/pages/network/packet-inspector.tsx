@@ -201,7 +201,7 @@ export default function PacketInspector({
             ))}
           </div>
           <div className="shrink-0 max-h-[28%] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg-950)] p-2">
-            <pre className="text-[9.5px] font-mono leading-[1.5] text-[var(--text-muted)] whitespace-pre">
+            <pre className="text-[10px] font-mono leading-[1.5] text-[var(--text-muted)] whitespace-pre">
               {sel.payloadHex}
             </pre>
           </div>
