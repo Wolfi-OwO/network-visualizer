@@ -51,10 +51,10 @@ const GENERIC: ErrorMeta = {
 function BrokenLink({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
-      <circle cx="8" cy="20" r="5" stroke="currentColor" strokeWidth="2" />
-      <circle cx="32" cy="20" r="5" stroke="currentColor" strokeWidth="2" />
-      <path d="M13 20h5M22 20h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M19 15l2 10" stroke="var(--red)" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="7" cy="20" r="4.5" stroke="currentColor" strokeWidth="2" />
+      <circle cx="33" cy="20" r="4.5" stroke="currentColor" strokeWidth="2" />
+      <path d="M12 20h5M23 20h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M20 16.5v7" stroke="var(--red)" strokeWidth="2" strokeLinecap="round" />
     </svg>
   )
 }
@@ -101,7 +101,7 @@ export default function ErrorPage({ code = 404, overlay = false, onDismiss }: Er
           color: e.accent,
         }}
       >
-        {code === 404 ? <BrokenLink size={40} /> : <Icon size={34} />}
+        {code === 404 ? <BrokenLink size={48} /> : <Icon size={34} />}
       </div>
 
       <p className="font-semibold text-lg" style={{ color: e.accent }}>
