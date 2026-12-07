@@ -15,7 +15,7 @@ import {
   Cable,
 } from 'lucide-react'
 import type { NetworkNode, NetworkNodeConfig } from '../../types/index.ts'
-import { meta, canHostServices, hardwareFor, isWireless } from './device-catalog.tsx'
+import { meta, canHostServices, hardwareFor, isWireless, isDhcpClient } from './device-catalog.tsx'
 
 import {
   SECURITY_ZONES,
@@ -334,11 +334,37 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
               />
             ))}
             <button
-              onClick={() => push({ interfaces: [...ifaces, newIface(ifaces)] })}
+              onClick={() =>
+                push({
+                  // A host gets its address from DHCP like its first card; a router or switch keeps a static one.
+                  interfaces: [
+                    ...ifaces,
+                    isDhcpClient(node.type)
+                      ? { ...newIface(ifaces), ipAddress: undefined }
+                      : newIface(ifaces),
+                  ],
+                })
+              }
               className="btn-ghost w-full justify-center text-[10px]"
             >
               <Plus size={10} /> Add Interface
             </button>
+            {isDhcpClient(node.type) && (
+              <button
+                onClick={() =>
+                  push({
+                    interfaces: [
+                      ...ifaces,
+                      { ...newIface(ifaces), ipAddress: undefined, virtual: true, description: 'Virtual card' },
+                    ],
+                  })
+                }
+                className="btn-ghost w-full justify-center text-[10px]"
+                title="A virtual card inside the device asks DHCP too and gets the address the device already has"
+              >
+                <Plus size={10} /> Add virtual card
+              </button>
+            )}
           </div>
         )}
 
