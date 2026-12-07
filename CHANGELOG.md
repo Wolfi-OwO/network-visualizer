@@ -1,3 +1,7 @@
+## [v2.19.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.19.0) — 2026-12-07
+
+Walk through the 3D network view with the keyboard and the mouse.
+
 ## [v2.18.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.18.0) — 2026-12-07
 
 The dashboard previews the network in 3D with the builder's scene, and its captions are sentence case.
