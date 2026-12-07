@@ -1,3 +1,7 @@
+## [v2.23.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.23.0) — 2026-12-07
+
+The not-found page shows an animated plug figure.
+
 ## [v2.22.5](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.5) — 2026-12-07
 
 Toolbars and toasts are solid instead of blurred glass.
