@@ -1,3 +1,7 @@
+## [v2.22.4](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.4) — 2026-12-07
+
+Transitions name their properties, toggle knobs move by transform, admin table head in sentence case.
+
 ## [v2.22.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.3) — 2026-12-07
 
 Three small controls are easier to hit: the sidebar sign-in button, the checklist close button and Open builder.
