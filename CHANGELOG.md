@@ -1,3 +1,7 @@
+## [v2.22.5](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.5) — 2026-12-07
+
+Toolbars and toasts are solid instead of blurred glass.
+
 ## [v2.22.4](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.4) — 2026-12-07
 
 Transitions name their properties, toggle knobs move by transform, admin table head in sentence case.
