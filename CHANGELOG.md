@@ -1,3 +1,7 @@
+## [v2.21.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.21.0) — 2026-12-07
+
+New default network, The neighbourhood: three homes (plain, mesh, home office), a company with edge router, firewall, DMZ and three subnets, two ISPs and a real power grid. Also: live interface panel, 3D framing of large networks, compact interface form.
+
 ## [v2.20.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.20.0) — 2026-12-07
 
 Extra network cards and virtual cards request an address by DHCP and share the first address.
