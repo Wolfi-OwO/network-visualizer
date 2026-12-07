@@ -39,7 +39,7 @@ function Stat({
         <Icon size={16} className="text-[var(--accent)] shrink-0" />
       </div>
       <div className="min-w-0">
-        <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
+        <div className="text-[10px] text-[var(--text-muted)]">{label}</div>
         <div className="text-sm font-medium text-[var(--text-primary)] truncate">{value}</div>
         {sub && <div className="text-[10px] text-[var(--text-muted)]">{sub}</div>}
       </div>
@@ -107,7 +107,7 @@ function UsersPanel({ currentUserId }: { currentUserId?: string }) {
     <div>
       <div className="flex items-center gap-2 mb-2">
         <ShieldCheck size={14} className="text-[var(--accent)]" />
-        <div className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+        <div className="text-xs font-semibold text-[var(--text-muted)]">
           Users &amp; roles
         </div>
         <span className="text-[10px] text-[var(--text-muted)]">{list.length} account(s)</span>
@@ -265,7 +265,7 @@ export default function AdminPage() {
           </div>
 
           <div>
-            <div className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-2">
+            <div className="text-xs font-semibold text-[var(--text-muted)] mb-2">
               Stored data
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -277,7 +277,7 @@ export default function AdminPage() {
           </div>
 
           <div>
-            <div className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-2">
+            <div className="text-xs font-semibold text-[var(--text-muted)] mb-2">
               Packet capture
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

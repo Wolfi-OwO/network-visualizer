@@ -23,7 +23,7 @@ function Section({
 }) {
   return (
     <div className="mb-3">
-      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">
+      <div className="text-[10px] text-[var(--text-muted)] mb-1">
         {title}
       </div>
       <div className="text-[10px] font-mono text-[var(--green)] mb-1">$ {cmd}</div>
@@ -318,7 +318,7 @@ export default function DeviceStatePanel({
         {config && (
           <div className="mb-1">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+              <span className="text-[10px] text-[var(--text-muted)]">
                 Running config
               </span>
               <button

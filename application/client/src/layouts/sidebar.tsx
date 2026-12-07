@@ -49,7 +49,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
       {/* Nav */}
       <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
         <div className="px-2 py-1.5 mb-1">
-          <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+          <span className="text-[10px] font-semibold text-[var(--text-muted)]">
             Tools
           </span>
         </div>

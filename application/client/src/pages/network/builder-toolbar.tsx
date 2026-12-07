@@ -220,7 +220,7 @@ export function BuilderToolbar({
                   border: '1px solid var(--border)',
                 }}
               >
-                <div className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-2">
+                <div className="text-[11px] font-semibold text-[var(--text-secondary)] mb-2">
                   Live traffic
                 </div>
 

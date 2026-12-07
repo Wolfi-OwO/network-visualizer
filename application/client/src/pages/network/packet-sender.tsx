@@ -138,7 +138,7 @@ export default function PacketSender({
         {/* Label */}
         <div className="flex items-center gap-1.5 shrink-0">
           <Zap size={12} className="text-[var(--yellow)]" />
-          <span className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
+          <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
             Send Packet
           </span>
         </div>

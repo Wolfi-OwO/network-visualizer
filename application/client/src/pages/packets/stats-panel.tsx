@@ -45,7 +45,7 @@ export default function StatsPanel({ stats }: StatsPanelProps) {
           { label: 'Throughput', value: `${formatBytes(stats.bytesPerSecond)}/s` },
         ].map(({ label, value }) => (
           <div key={label} className="card p-2">
-            <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider mb-0.5">
+            <div className="text-[10px] text-[var(--text-muted)] mb-0.5">
               {label}
             </div>
             <div className="text-sm font-mono font-semibold text-[var(--text-primary)]">
@@ -58,7 +58,7 @@ export default function StatsPanel({ stats }: StatsPanelProps) {
       {/* Protocol chart */}
       {chartData.length > 0 && (
         <div>
-          <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider mb-2">
+          <div className="text-[10px] text-[var(--text-muted)] mb-2">
             Protocol Distribution
           </div>
           <div className="h-36">

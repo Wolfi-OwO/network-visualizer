@@ -52,7 +52,7 @@ export default function Footer() {
           {testMode && (
             <span
               title="Sign-in is off: everyone is the test user."
-              className="mr-2 inline-flex items-center rounded-lg border border-[var(--accent)] px-2.5 py-1 font-mono text-[12px] font-semibold uppercase tracking-wide text-[var(--accent)]"
+              className="mr-2 inline-flex items-center rounded-lg border border-[var(--accent)] px-2.5 py-1 font-mono text-[12px] font-semibold text-[var(--accent)]"
             >
               Test mode
             </span>

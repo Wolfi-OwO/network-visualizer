@@ -22,7 +22,7 @@ export default function NodePalette({ onDragStart, onActivate, showPower }: Node
       <div className="flex-1 overflow-y-auto p-2 space-y-3">
         {categories.map(({ category, types }) => (
           <div key={category} className="space-y-1">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] px-1 pb-0.5">
+            <div className="text-[10px] font-semibold text-[var(--text-muted)] px-1 pb-0.5">
               {category}
             </div>
             {types.map((type) => {

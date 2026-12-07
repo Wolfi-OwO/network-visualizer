@@ -65,7 +65,7 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll }
             {HEADERS.map((h, i) => (
               <div
                 key={h}
-                className="px-2 py-1.5 text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider shrink-0 border-r border-[var(--border)] last:border-r-0"
+                className="px-2 py-1.5 text-[10px] font-semibold text-[var(--text-muted)] shrink-0 border-r border-[var(--border)] last:border-r-0"
                 style={{
                   width: COL_WIDTHS[i],
                   minWidth: COL_WIDTHS[i],
