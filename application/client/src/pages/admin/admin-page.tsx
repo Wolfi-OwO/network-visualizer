@@ -115,7 +115,7 @@ function UsersPanel({ currentUserId }: { currentUserId?: string }) {
       {error && <div className="text-[11px] text-amber-400 mb-2">{error}</div>}
       <div className="rounded-lg border border-[var(--border)] overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="bg-[var(--bg-950)] text-[var(--text-muted)] text-[10px] uppercase tracking-wider">
+          <thead className="bg-[var(--bg-950)] text-[var(--text-muted)] text-xs">
             <tr>
               <th className="text-left px-3 py-2 font-medium">User</th>
               <th className="text-left px-3 py-2 font-medium">Provider</th>

@@ -563,7 +563,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                     className={`w-8 h-4 rounded-full transition-colors relative ${config.dhcpRelay ? 'bg-[var(--green)]' : 'bg-[var(--bg-600)]'}`}
                   >
                     <span
-                      className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all ${config.dhcpRelay ? 'left-4' : 'left-0.5'}`}
+                      className={`absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white transition-transform ${config.dhcpRelay ? 'translate-x-3.5' : ''}`}
                     />
                   </button>
                 </div>
@@ -600,7 +600,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                       className={`w-8 h-4 rounded-full transition-colors relative ${dhcp.enabled ? 'bg-[var(--green)]' : 'bg-[var(--bg-600)]'}`}
                     >
                       <span
-                        className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all ${dhcp.enabled ? 'left-4' : 'left-0.5'}`}
+                        className={`absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white transition-transform ${dhcp.enabled ? 'translate-x-3.5' : ''}`}
                       />
                     </button>
                   </label>
@@ -688,7 +688,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                       className={`w-8 h-4 rounded-full transition-colors relative ${dns.enabled ? 'bg-[var(--green)]' : 'bg-[var(--bg-600)]'}`}
                     >
                       <span
-                        className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all ${dns.enabled ? 'left-4' : 'left-0.5'}`}
+                        className={`absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white transition-transform ${dns.enabled ? 'translate-x-3.5' : ''}`}
                       />
                     </button>
                   </label>

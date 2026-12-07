@@ -526,7 +526,7 @@ export default function Tutorial({
               <span
                 key={idx}
                 aria-hidden="true"
-                className="rounded-full transition-all"
+                className="rounded-full transition-[opacity,transform]"
                 style={{
                   flex: idx === i ? '0 0 16px' : '1 1 0',
                   minWidth: 0,
