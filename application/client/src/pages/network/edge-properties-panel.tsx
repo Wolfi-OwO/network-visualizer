@@ -61,7 +61,11 @@ export default function EdgePropertiesPanel({
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         <div className="space-y-2">
+<<<<<<< HEAD
           <div className="text-[10px] font-semibold text-[var(--text-muted)]">
+=======
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+>>>>>>> origin/main
             Link
           </div>
 
@@ -125,7 +129,11 @@ export default function EdgePropertiesPanel({
         {/* Connect two private networks — site-to-site WAN link */}
         {canConfigureWan && (
           <div className="border-t border-[var(--border)] pt-3 space-y-2">
+<<<<<<< HEAD
             <div className="text-[10px] font-semibold text-[var(--text-muted)]">
+=======
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+>>>>>>> origin/main
               Two-router WAN link
             </div>
             <button
