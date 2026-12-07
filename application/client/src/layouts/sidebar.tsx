@@ -111,7 +111,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
               navigate('/login')
               onClose?.()
             }}
-            className="flex items-center gap-2 w-full px-2 py-1.5 rounded-md bg-[var(--bg-800)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-700)] transition-colors"
+            className="flex min-h-9 items-center gap-2 w-full px-2 py-1.5 rounded-md bg-[var(--bg-800)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-700)] transition-colors"
           >
             <LogIn size={13} className="text-[var(--accent)]" />
             <span className="text-[10px] font-medium">Sign in</span>

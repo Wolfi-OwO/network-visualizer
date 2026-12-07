@@ -408,7 +408,7 @@ export default function DashboardPage() {
               </div>
               <Link
                 to="/network"
-                className="flex shrink-0 items-center gap-1 rounded-[4px] border border-[var(--border-strong)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                className="flex min-h-8 shrink-0 items-center gap-1 rounded-[4px] border border-[var(--border-strong)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
                 Open builder <ArrowUpRight size={12} />
               </Link>
