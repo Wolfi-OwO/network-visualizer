@@ -1,3 +1,7 @@
+## [v2.22.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.3) — 2026-12-07
+
+Three small controls are easier to hit: the sidebar sign-in button, the checklist close button and Open builder.
+
 ## [v2.22.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.2) — 2026-12-07
 
 The broken link on the 404 screen is easier to read.
