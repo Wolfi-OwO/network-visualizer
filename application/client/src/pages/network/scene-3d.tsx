@@ -85,7 +85,7 @@ export function Scene3D({
       const pmrem = new THREE.PMREMGenerator(renderer)
       const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
       scene.environment = environment
-      const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100)
+      const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 1500)
       camera.position.set(0, 0, 9)
 
       const handle = build({ THREE, scene, camera, renderer })

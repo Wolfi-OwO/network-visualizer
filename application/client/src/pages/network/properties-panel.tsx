@@ -86,6 +86,14 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
     )
   }, [nodePowered, nodeGridOff])
 
+  // A DHCP lease (or any other change made outside this panel) rewrites the interface list while the panel is open.
+  // Without mirroring it the new address stayed invisible until the device was selected again, and the next edit
+  // here wrote the stale list back over the lease.
+  const nodeInterfaces = node?.config.interfaces
+  useEffect(() => {
+    setConfig((c) => (c.interfaces === nodeInterfaces ? c : { ...c, interfaces: nodeInterfaces }))
+  }, [nodeInterfaces])
+
   if (!node) return null
 
   const push = (partial: Partial<NetworkNodeConfig>) => {

@@ -109,6 +109,10 @@ interface TopoSnapshot {
 
 let nodeCounter = 100
 
+/** A mains cable is not a data link: packets, DHCP broadcasts and subnet searches must never travel over it. */
+const isMainsLine = (e: { data?: unknown }): boolean =>
+  (e.data as PacketEdgeData | undefined)?.medium === 'power'
+
 export default function NetworkBuilderPage() {
   const [builder, dispatch] = useReducer(builderReducer, initialBuilderState)
   const { user } = useAuth()
@@ -1088,6 +1092,7 @@ export default function NetworkBuilderPage() {
       const simpleEdges = edgesRef.current
         .filter(
           (e) =>
+            !isMainsLine(e) &&
             poweredIds.has(e.source) &&
             poweredIds.has(e.target) &&
             (e.data?.linkStatus ?? 'up') !== 'down',
@@ -1348,6 +1353,7 @@ export default function NetworkBuilderPage() {
     const simpleEdges = edgesRef.current
       .filter(
         (e) =>
+          !isMainsLine(e) &&
           poweredIds.has(e.source) &&
           poweredIds.has(e.target) &&
           (e.data?.linkStatus ?? 'up') !== 'down',
@@ -1441,16 +1447,24 @@ export default function NetworkBuilderPage() {
       let candidates = flowNodes.filter(
         (n) => isOn(n) && hasIp(n) && n.id !== src.id && SERVICE[data(n).type],
       )
-      if (srcType === 'iot')
-        candidates = candidates.filter((n) =>
-          ['api_gateway', 'www', 'server'].includes(data(n).type),
-        )
+      // IoT devices publish telemetry, and only to a machine that really runs a broker (MQTT 1883 or 8883).
+      // Sending MQTT to a plain web server was wrong: it never listens on that port.
+      const runsBroker = (n: (typeof flowNodes)[number]) =>
+        (data(n).config.services ?? []).some((x) => x.port === 1883 || x.port === 8883)
+      const speaksWeb = (n: (typeof flowNodes)[number]) =>
+        (data(n).config.services ?? []).some((x) => x.port === 443 || x.port === 80)
+      if (srcType === 'iot') {
+        // Without a broker in reach a smart device falls back to calling a web service, like a cloud API.
+        const brokers = candidates.filter(runsBroker)
+        candidates = brokers.length > 0 ? brokers : candidates.filter(speaksWeb)
+      }
       if (candidates.length === 0) continue
       const dst = candidates[Math.floor(Math.random() * candidates.length)]
       const svc = SERVICE[data(dst).type]
       if (!svc) continue
-      const label = srcType === 'iot' ? 'MQTT' : svc.label
-      const color = srcType === 'iot' ? '#7ee787' : svc.color
+      const mqtt = srcType === 'iot' && runsBroker(dst)
+      const label = mqtt ? 'MQTT' : svc.label
+      const color = mqtt ? '#7ee787' : svc.color
 
       const p = findPath(src.id, dst.id, simpleEdges)
       if (!p) continue
@@ -1930,7 +1944,7 @@ export default function NetworkBuilderPage() {
       // Subnets a router serves = private subnets of IP-bearing devices reachable
       // from it WITHOUT crossing the WAN edge.
       const simpleEdges = edgesRef.current
-        .filter((e) => e.id !== edgeId)
+        .filter((e) => e.id !== edgeId && !isMainsLine(e))
         .map((e) => ({ source: e.source, target: e.target }))
       type Sub = { net: string; mask: string }
       const lanSubnets = (routerId: string): Sub[] => {

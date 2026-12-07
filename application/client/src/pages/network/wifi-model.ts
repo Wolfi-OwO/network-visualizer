@@ -14,7 +14,7 @@ interface StandardInfo {
   label: string
   /** Realistic best-case throughput of a typical two-stream device, not the marketing PHY rate. */
   mbps: number
-  /** Default radius in canvas pixels: the 5 and 6 GHz bands of newer generations carry less far than 2.4 GHz. */
+  /** Default radius in canvas pixels. Wi-Fi 5 and newer share one reach, so a newer standard never covers less than an older one; only Wi-Fi 4 (2.4 GHz) reaches further. */
   radius: number
   band: string
 }
@@ -23,8 +23,8 @@ export const WIFI_STANDARDS: Record<WifiStandard, StandardInfo> = {
   wifi4: { label: 'Wi-Fi 4 (802.11n)', mbps: 300, radius: 300, band: '2.4 / 5 GHz' },
   wifi5: { label: 'Wi-Fi 5 (802.11ac)', mbps: 867, radius: 260, band: '5 GHz' },
   wifi6: { label: 'Wi-Fi 6 (802.11ax)', mbps: 1200, radius: 260, band: '2.4 / 5 GHz' },
-  wifi6e: { label: 'Wi-Fi 6E', mbps: 1800, radius: 220, band: '6 GHz' },
-  wifi7: { label: 'Wi-Fi 7 (802.11be)', mbps: 2880, radius: 220, band: '2.4 / 5 / 6 GHz' },
+  wifi6e: { label: 'Wi-Fi 6E', mbps: 1800, radius: 260, band: '6 GHz' },
+  wifi7: { label: 'Wi-Fi 7 (802.11be)', mbps: 2880, radius: 260, band: '2.4 / 5 / 6 GHz' },
 }
 const ORDER: WifiStandard[] = ['wifi4', 'wifi5', 'wifi6', 'wifi6e', 'wifi7']
 

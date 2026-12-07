@@ -13,7 +13,12 @@ import * as sim from '../../src/services/packet-simulator.js';
 import * as netdb from '../../src/db/network-service.js';
 import * as authService from '../../src/services/auth-service.js';
 import * as packetsHandlers from '../../src/handlers/packets.handlers.js';
-import { buildDemoTopology } from '../../src/db/seed.js';
+import { buildExample } from '../../src/db/example-networks.js';
+import type { NetworkTopology } from '../../src/types/index.js';
+
+// The tests below address devices by id (co-fw, home-gw ...), so they use the fixed 'world' example and not the
+// starting network, which is free to change shape.
+const buildDemoTopology = (): NetworkTopology => buildExample('world') as NetworkTopology;
 import type { NetworkTopology } from '../../src/types/index.js';
 
 describe('cidr-service', () => {

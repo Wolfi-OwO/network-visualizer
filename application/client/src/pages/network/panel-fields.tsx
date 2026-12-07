@@ -6,11 +6,21 @@ import type { ReactElement } from 'react'
 // cloning an id onto that single child gives every one of the ~40 fields in
 // this panel a real <label htmlFor> association instead of a decorative
 // <span> that screen readers never connect to the input.
-export function Field({ label, children }: { label: string; children: React.ReactNode }) {
+// `compact` narrows the label column for dense forms such as the interface rows, where a wide label left the input
+// too small to show an address.
+export function Field({
+  label,
+  children,
+  compact = false,
+}: {
+  label: string
+  children: React.ReactNode
+  compact?: boolean
+}) {
   const id = useId()
   return (
     <div className="flex gap-2 items-start">
-      <label htmlFor={id} className="text-[10px] text-[var(--text-muted)] w-20 shrink-0 pt-1.5">
+      <label htmlFor={id} className={`text-[10px] text-[var(--text-muted)] shrink-0 pt-1.5 ${compact ? 'w-12' : 'w-20'}`}>
         {label}
       </label>
       <div className="flex-1">

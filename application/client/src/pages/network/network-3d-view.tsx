@@ -42,6 +42,10 @@ interface Snapshot {
 
 // Canvas pixels per world unit: the 2D diagram is in screen pixels, the 3D one in metres of a tabletop.
 const SCALE = 1 / 48
+// A network of a few thousand canvas pixels is over a hundred units wide, so the camera has to be able to back off
+// far enough to frame all of it. A cap of 90 cut off everything past the first building.
+const MAX_DIST = 420
+const WORLD = 3000
 
 /** Camera state shared between the React controls and the scene loop. */
 interface View {
@@ -136,7 +140,7 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
   }
   const zoom = (factor: number) => {
     const v = view.current
-    v.dist = clamp(v.dist * factor, 2.5, 90)
+    v.dist = clamp(v.dist * factor, 2.5, MAX_DIST)
     touch()
   }
   const orbit = (dx: number, dy: number) => {
@@ -431,15 +435,21 @@ function makeBuilder(
     scene.add(sun)
 
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(200, 200),
+      new THREE.PlaneGeometry(WORLD, WORLD),
       new THREE.MeshStandardMaterial({ color: 0x0c0f10, roughness: 0.95 }),
     )
     ground.rotation.x = -Math.PI / 2
     ground.position.y = -0.01
     ground.receiveShadow = true
     scene.add(ground)
-    const grid = new THREE.GridHelper(200, 100, 0x2a3036, 0x1a1f22)
+    const grid = new THREE.GridHelper(600, 300, 0x2a3036, 0x1a1f22)
     scene.add(grid)
+
+    // The far ground fades into the page colour. Without fog the ground ended in a hard edge with a black band
+    // above it, because the canvas is transparent over the page.
+    const fogColour = getComputedStyle(document.documentElement).getPropertyValue('--bg-950').trim() || '#0f1110'
+    scene.fog = new THREE.Fog(fogColour, 60, 400)
+    ground.material.color.set(fogColour)
 
     const world = new THREE.Group()
     scene.add(world)
@@ -557,7 +567,7 @@ function makeBuilder(
       if (snap.nodes.length > 0) {
         box.getCenter(center)
         radius = Math.max(6, box.getSize(new THREE.Vector3()).length() * 0.5)
-        view.current.fit = { tx: center.x, tz: center.z, dist: clamp(radius * 2.7, 8, 90) }
+        view.current.fit = { tx: center.x, tz: center.z, dist: clamp(radius * 2.3, 8, MAX_DIST) }
         if (!view.current.userMoved) view.current.refit = true
       }
 
@@ -777,9 +787,9 @@ function makeBuilder(
       v.wz += (-Math.cos(v.wyaw) * f - Math.sin(v.wyaw) * r) * speed
       v.wy = clamp(v.wy + ((h.has(' ') ? 1 : 0) - (h.has('c') ? 1 : 0)) * speed, 0.35, 8)
       v.wyaw += ((h.has('arrowleft') ? 1 : 0) - (h.has('arrowright') ? 1 : 0)) * 1.8 * dt
-      // The floor is 200 wide; keep the walker on it.
-      v.wx = clamp(v.wx, -90, 90)
-      v.wz = clamp(v.wz, -90, 90)
+      // Keep the walker on the ground plane (WORLD wide); a quarter of it each way stays well inside the fog.
+      v.wx = clamp(v.wx, -WORLD / 4, WORLD / 4)
+      v.wz = clamp(v.wz, -WORLD / 4, WORLD / 4)
     }
     const applyWalk = (ease: number) => {
       const v = view.current
@@ -827,6 +837,12 @@ function makeBuilder(
         Math.sin(cur.pitch) * cur.dist,
         cur.tz + Math.cos(cur.yaw) * Math.cos(cur.pitch) * cur.dist,
       )
+      // Keep the nearest ground sharp and let the horizon dissolve, whatever the zoom.
+      const fog = scene.fog as import('three').Fog | null
+      if (fog) {
+        fog.near = cur.dist * 1.4
+        fog.far = cur.dist * 5
+      }
       camera.lookAt(cur.tx, 0.3, cur.tz)
     }
     // Without an animation loop (reduced motion) the controls draw their own frames, jumping straight to the target.

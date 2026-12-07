@@ -12,8 +12,10 @@ import type {
   FirewallRule,
   RoutingTableEntry,
 } from '../types/index.js';
+import { buildStartNetwork } from './example-start.js';
+import { Sketch, iface, resetMacs, route, rule, service } from './example-kit.js';
 
-export type ExampleKey = 'world' | 'home' | 'company' | 'cafe' | 'isp';
+export type ExampleKey = 'start' | 'world' | 'home' | 'company' | 'cafe' | 'isp';
 type Part = 'home' | 'company' | 'cafe';
 
 export interface ExampleInfo {
@@ -25,6 +27,13 @@ export interface ExampleInfo {
 }
 
 export const EXAMPLES: ExampleInfo[] = [
+  {
+    key: 'start',
+    name: 'The neighbourhood',
+    description:
+      'A company with a firewall, load balancer and three subnets, three homes on two providers, and the power line that feeds them all.',
+    tryThis: 'Switch to Realistic and turn off a pylon: every building further down the line goes dark.',
+  },
   {
     key: 'world',
     name: 'The connected world',
@@ -60,165 +69,6 @@ export const EXAMPLES: ExampleInfo[] = [
     tryThis: 'Look up a name through the public DNS from a customer router.',
   },
 ];
-
-// ── helpers ──────────────────────────────────────────────────────────────────
-const maskOf = (p: number): string =>
-  [0, 8, 16, 24].map((s) => String((p >= s + 8 ? 255 : p <= s ? 0 : 256 - 2 ** (8 - (p - s))))).join('.');
-
-let macCounter = 0;
-const mac = (): string => {
-  macCounter += 1;
-  const n = macCounter.toString(16).padStart(6, '0');
-  return `02:00:5e:${n.slice(0, 2)}:${n.slice(2, 4)}:${n.slice(4, 6)}`;
-};
-
-const iface = (
-  name: string,
-  ip?: string,
-  prefix?: number,
-  description?: string,
-  speed = '1 Gbps',
-): NetworkInterface => ({
-  name,
-  ...(ip && prefix !== undefined
-    ? { ipAddress: ip, subnetMask: maskOf(prefix), cidr: `/${prefix}` }
-    : {}),
-  macAddress: mac(),
-  status: 'up',
-  speed,
-  ...(description ? { description } : {}),
-});
-
-const route = (
-  destination: string,
-  prefix: number,
-  gateway: string,
-  ifaceName: string,
-  type: RoutingTableEntry['type'] = 'static',
-  metric = 1,
-): RoutingTableEntry => ({
-  id: `r-${destination}-${prefix}-${ifaceName}`,
-  destination,
-  mask: maskOf(prefix),
-  gateway,
-  interface: ifaceName,
-  metric,
-  type,
-});
-
-const rule = (
-  priority: number,
-  action: FirewallRule['action'],
-  protocol: FirewallRule['protocol'],
-  src: string,
-  dst: string,
-  dstPort: string,
-  direction: FirewallRule['direction'],
-  description: string,
-): FirewallRule => ({
-  id: `fw-${priority}`,
-  priority,
-  action,
-  protocol,
-  srcIp: src,
-  srcPort: 'any',
-  dstIp: dst,
-  dstPort,
-  direction,
-  description,
-  enabled: true,
-});
-
-class Sketch {
-  nodes: NetworkNode[] = [];
-  edges: NetworkEdge[] = [];
-
-  constructor(
-    private readonly ox: number,
-    private readonly oy: number,
-  ) {}
-
-  add(
-    id: string,
-    type: NetworkNode['type'],
-    label: string,
-    x: number,
-    y: number,
-    config: NetworkNodeConfig = {},
-  ): string {
-    this.nodes.push({
-      id,
-      type,
-      label,
-      position: { x: this.ox + x, y: this.oy + y },
-      config: { hostname: label, ...config },
-    });
-    return id;
-  }
-
-  /** A host with one interface and a default route; without an address it asks DHCP. */
-  host(
-    id: string,
-    type: NetworkNode['type'],
-    label: string,
-    x: number,
-    y: number,
-    net: { ip?: string; prefix?: number; gw?: string },
-    config: NetworkNodeConfig = {},
-  ): string {
-    const name = type === 'pc' || type === 'laptop' ? 'Ethernet' : 'eth0';
-    return this.add(id, type, label, x, y, {
-      interfaces: [iface(name, net.ip, net.prefix)],
-      ...(net.ip && net.gw
-        ? { routingTable: [route('0.0.0.0', 0, net.gw, name, 'default')] }
-        : {}),
-      ...config,
-    });
-  }
-
-  /** An access switch: port 1 is the uplink, the others carry one VLAN and are named after what plugs in. */
-  accessSwitch(
-    id: string,
-    label: string,
-    x: number,
-    y: number,
-    vlan: { id: number; name: string },
-    attached: string[],
-    config: NetworkNodeConfig = {},
-  ): string {
-    const names = attached.map((_, i) => `GigabitEthernet0/${i + 2}`);
-    return this.add(id, 'switch', label, x, y, {
-      interfaces: [
-        iface('GigabitEthernet0/1', undefined, undefined, 'Uplink'),
-        ...names.map((n, i) => iface(n, undefined, undefined, attached[i])),
-      ],
-      vlans: [
-        { id: 1, name: 'Default', ports: ['GigabitEthernet0/1'], tagged: false },
-        { id: vlan.id, name: vlan.name, ports: names, tagged: false },
-      ],
-      ...config,
-    });
-  }
-
-  link(a: string, b: string, label?: string, bandwidth = '1 Gbps', latency = '0.2ms'): void {
-    this.edges.push({
-      id: `e-${a}-${b}`,
-      source: a,
-      target: b,
-      ...(label ? { label } : {}),
-      config: { bandwidth, latency, duplex: 'full', status: 'up' },
-    });
-  }
-}
-
-const service = (name: string, port: number, protocol: 'tcp' | 'udp' = 'tcp', version?: string) => ({
-  id: `svc-${name.toLowerCase()}-${port}`,
-  name,
-  port,
-  protocol,
-  enabled: true,
-  ...(version ? { version } : {}),
-});
 
 // ── the ISP and the internet ─────────────────────────────────────────────────
 // 192.0.2.0/24 and 203.0.113.0/24 are the provider's customer links, 198.51.100.0/24 its public servers.
@@ -485,8 +335,8 @@ function buildCafe(s: Sketch, stub: boolean): string {
 // ── composition ──────────────────────────────────────────────────────────────
 const ISP_AT = { x: 1500, y: 700 };
 
-function compose(key: ExampleKey, parts: Part[], stubs: Part[] = []): NetworkTopology {
-  macCounter = 0;
+function compose(key: Exclude<ExampleKey, 'start'>, parts: Part[], stubs: Part[] = []): NetworkTopology {
+  resetMacs();
   const now = Date.now();
   const world = parts.length > 1 || stubs.length > 0;
   const nodes: NetworkNode[] = [];
@@ -521,12 +371,13 @@ function compose(key: ExampleKey, parts: Part[], stubs: Part[] = []): NetworkTop
     });
   }
 
-  const meta: Record<ExampleKey, { name: string; description: string }> = {
-    world: { name: 'The connected world', description: EXAMPLES[0]?.description ?? '' },
-    home: { name: 'Home network', description: EXAMPLES[1]?.description ?? '' },
-    company: { name: 'Company network', description: EXAMPLES[2]?.description ?? '' },
-    cafe: { name: 'Public café', description: EXAMPLES[3]?.description ?? '' },
-    isp: { name: 'ISP and internet', description: EXAMPLES[4]?.description ?? '' },
+  const describe = (k: ExampleKey): string => EXAMPLES.find((e) => e.key === k)?.description ?? '';
+  const meta: Record<Exclude<ExampleKey, 'start'>, { name: string; description: string }> = {
+    world: { name: 'The connected world', description: describe('world') },
+    home: { name: 'Home network', description: describe('home') },
+    company: { name: 'Company network', description: describe('company') },
+    cafe: { name: 'Public café', description: describe('cafe') },
+    isp: { name: 'ISP and internet', description: describe('isp') },
   };
   return {
     id: `example-${key}`,
@@ -541,6 +392,8 @@ function compose(key: ExampleKey, parts: Part[], stubs: Part[] = []): NetworkTop
 
 export function buildExample(key: ExampleKey): NetworkTopology | null {
   switch (key) {
+    case 'start':
+      return buildStartNetwork();
     case 'world':
       return compose('world', ['home', 'company', 'cafe']);
     case 'home':

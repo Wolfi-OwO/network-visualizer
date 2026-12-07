@@ -96,6 +96,8 @@ export interface NetworkNodeConfig {
   firewallRules?: FirewallRule[];
   vlans?: VlanConfig[];
   dhcp?: DhcpConfig;
+  /** Router, L3 switch or firewall: forwards DHCP broadcasts to a server in another segment. */
+  dhcpRelay?: boolean;
   dns?: DnsConfig;
   services?: ServiceConfig[];
   webPage?: WebPage;

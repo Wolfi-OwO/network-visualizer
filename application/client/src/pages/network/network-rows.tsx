@@ -52,46 +52,46 @@ export function InterfaceRow({
       </div>
       {open && (
         <div className="px-2 pb-2 space-y-1.5 border-t border-[var(--border)]">
-          <div className="pt-1.5 grid grid-cols-2 gap-1.5">
-            <Field label="Name">
+          <div className="pt-1.5 grid grid-cols-1 gap-1.5">
+            <Field compact label="Name">
               <TinyInput value={iface.name} onChange={(v) => upd('name', v)} placeholder="eth0" />
             </Field>
-            <Field label="IP">
+            <Field compact label="IP">
               <TinyInput
                 value={iface.ipAddress ?? ''}
                 onChange={(v) => upd('ipAddress', v)}
                 placeholder="10.0.0.1"
               />
             </Field>
-            <Field label="Mask">
+            <Field compact label="Mask">
               <TinyInput
                 value={iface.subnetMask ?? ''}
                 onChange={(v) => upd('subnetMask', v)}
                 placeholder="255.255.255.0"
               />
             </Field>
-            <Field label="CIDR">
+            <Field compact label="CIDR">
               <TinyInput
                 value={iface.cidr ?? ''}
                 onChange={(v) => upd('cidr', v)}
                 placeholder="/24"
               />
             </Field>
-            <Field label="Speed">
+            <Field compact label="Speed">
               <TinyInput
                 value={iface.speed ?? ''}
                 onChange={(v) => upd('speed', v)}
                 placeholder="1 Gbps"
               />
             </Field>
-            <Field label="MAC">
+            <Field compact label="MAC">
               <TinyInput
                 value={iface.macAddress ?? ''}
                 onChange={(v) => upd('macAddress', v)}
                 placeholder="aa:bb:cc:dd:ee:ff"
               />
             </Field>
-            <Field label="VLAN">
+            <Field compact label="VLAN">
               <TinyInput
                 value={iface.vlan != null ? String(iface.vlan) : ''}
                 onChange={(v) =>
@@ -102,7 +102,7 @@ export function InterfaceRow({
               />
             </Field>
           </div>
-          <Field label="Desc">
+          <Field compact label="Desc">
             <TinyInput
               value={iface.description ?? ''}
               onChange={(v) => upd('description', v)}
