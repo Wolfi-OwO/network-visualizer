@@ -100,7 +100,7 @@ export default function LoginPage() {
           <>
             <div className="flex items-center gap-2 my-4">
               <div className="flex-1 h-px bg-[var(--border)]" />
-              <span className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider">
+              <span className="text-[10px] text-[var(--text-muted)]">
                 or local login
               </span>
               <div className="flex-1 h-px bg-[var(--border)]" />

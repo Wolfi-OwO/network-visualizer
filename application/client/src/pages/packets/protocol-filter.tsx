@@ -42,7 +42,7 @@ export default function ProtocolFilter({
   return (
     <div className="relative shrink-0">
       <div className="flex items-center gap-1.5 px-4 py-1.5 bg-[var(--bg-900)] border-b border-[var(--glass-border)] overflow-x-auto">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] shrink-0 mr-1">
+        <span className="text-[10px] font-semibold text-[var(--text-muted)] shrink-0 mr-1">
           Protocols
         </span>
 

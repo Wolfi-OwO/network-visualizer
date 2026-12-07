@@ -183,7 +183,7 @@ export default function CIDRCalculatorPage() {
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {/* Input section */}
         <div className="card p-4 space-y-3">
-          <div className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
+          <div className="text-xs font-semibold text-[var(--text-secondary)]">
             Network Input
           </div>
           <div className="flex gap-2">
@@ -272,7 +272,7 @@ export default function CIDRCalculatorPage() {
                 <ResultRow label="Prefix Length" value={`/${result.cidrPrefix}`} mono />
 
                 <div className="pt-2 space-y-1.5">
-                  <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider">
+                  <div className="text-[10px] text-[var(--text-muted)]">
                     Binary Representation
                   </div>
                   <div className="space-y-1">
@@ -314,7 +314,7 @@ export default function CIDRCalculatorPage() {
 
             {/* Visual subnet bar */}
             <div className="card p-4">
-              <div className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-3">
+              <div className="text-xs font-semibold text-[var(--text-secondary)] mb-3">
                 Address Space Visualization
               </div>
               <div className="relative h-8 rounded overflow-hidden bg-[var(--bg-700)]">
@@ -354,7 +354,7 @@ export default function CIDRCalculatorPage() {
                 className="flex items-center justify-between cursor-pointer"
                 onClick={() => dispatch({ type: 'set', key: 'showSubnets', value: (v) => !v })}
               >
-                <div className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
+                <div className="text-xs font-semibold text-[var(--text-secondary)]">
                   Subnet Calculator
                 </div>
                 {showSubnets ? (
@@ -456,7 +456,7 @@ export default function CIDRCalculatorPage() {
 
         {/* Supernet Calculator */}
         <div className="card p-4">
-          <div className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-3">
+          <div className="text-xs font-semibold text-[var(--text-secondary)] mb-3">
             Supernet Calculator
           </div>
           <div className="space-y-2">
