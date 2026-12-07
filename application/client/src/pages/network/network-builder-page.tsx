@@ -71,7 +71,7 @@ import { useBuilderActions } from './use-builder-actions.ts'
 import { useAmbientSettings, useAnalyzerState } from './use-ambient-settings.ts'
 import { samplePoint } from './flight-math.ts'
 import { toFlowNode, toFlowEdge, toFlowEdges, toNetEdge, hopDuration } from './topology-convert.ts'
-import { ipToInt, intToIp, maskToCidr, setLastOctet, assignIface } from './ip-math.ts'
+import { ipToInt, intToIp, maskToCidr, setLastOctet, assignIface, assignIfaceAt } from './ip-math.ts'
 import { findPath, reachableFrom } from './graph.ts'
 import { getEdgeState, getNodeHighlight } from './trace-view.ts'
 import { ResultOverlay } from './result-overlay.tsx'
@@ -1070,15 +1070,21 @@ export default function NetworkBuilderPage() {
   const dhcpWarnedRef = useRef<Set<string>>(new Set())
 
   const startDhcpForHost = useCallback(
-    (hostId: string) => {
-      if (dhcpInProgressRef.current.has(hostId)) return
+    (hostId: string, ifaceIndex = 0) => {
+      // Every interface runs its own DORA, so the in-progress and warned flags are per interface.
+      const flagKey = ifaceIndex === 0 ? hostId : `${hostId}#${ifaceIndex}`
+      if (dhcpInProgressRef.current.has(flagKey)) return
       const flowNodes = nodesRef.current
       const data = (n: Node<NetworkNodeData>) => n.data as NetworkNodeData
       const host = flowNodes.find((n) => n.id === hostId)
       if (!host) return
       const hd = data(host)
-      if (!isNodeOn(hd.config) || hd.config.interfaces?.[0]?.ipAddress || !isDhcpClient(hd.type))
-        return
+      const iface = hd.config.interfaces?.[ifaceIndex]
+      if (!isNodeOn(hd.config) || iface?.ipAddress || !isDhcpClient(hd.type)) return
+      if (ifaceIndex > 0 && (!iface || iface.status !== 'up')) return
+      // A virtual card inside the device asks too, but is handed the address the device already holds.
+      const sharedIp = iface?.virtual ? hd.config.interfaces?.[0]?.ipAddress : undefined
+      if (iface?.virtual && !sharedIp) return // wait for the primary lease first
 
       // Only traverse links whose BOTH ends are powered on and which are up —
       // a packet can't pass through a switch (or any device) that is off.
@@ -1110,8 +1116,8 @@ export default function NetworkBuilderPage() {
       const dhcpNode = flowNodes.find((n) => servers.includes(n.id))
       if (!dhcpNode) {
         // Said once per host: the retry on every power cycle would otherwise repeat it.
-        if (!dhcpWarnedRef.current.has(hostId)) {
-          dhcpWarnedRef.current.add(hostId)
+        if (!dhcpWarnedRef.current.has(flagKey)) {
+          dhcpWarnedRef.current.add(flagKey)
           notify(
             `${hd.config.hostname ?? hd.label}: no DHCP server in its network segment. Broadcasts do not cross a router, L3 switch or firewall; put a DHCP server in this segment or enable DHCP relay on the router.`,
             'warn',
@@ -1119,7 +1125,7 @@ export default function NetworkBuilderPage() {
         }
         return
       }
-      dhcpWarnedRef.current.delete(hostId)
+      dhcpWarnedRef.current.delete(flagKey)
 
       const cfg = data(dhcpNode).config.dhcp!
       const mask = cfg.subnetMask || '255.255.255.0'
@@ -1133,51 +1139,60 @@ export default function NetworkBuilderPage() {
       const dns = cfg.dnsServers || '8.8.8.8'
       // Reserve a free address so concurrent hosts never grab the same one
       const used = new Set<number>(reservedIpsRef.current)
+      // Every interface counts: a second card must not be offered an address another one already holds.
       flowNodes.forEach((n) => {
-        const ip = data(n).config.interfaces?.[0]?.ipAddress
-        if (ip) used.add(ipToInt(ip))
+        for (const i of data(n).config.interfaces ?? []) if (i.ipAddress) used.add(ipToInt(i.ipAddress))
       })
-      let ipInt = ipToInt(cfg.poolStart || '192.168.1.100')
+      let ipInt = ipToInt(sharedIp ?? (cfg.poolStart || '192.168.1.100'))
       const end = ipToInt(cfg.poolEnd || '192.168.1.200')
-      while (used.has(ipInt) && ipInt <= end) ipInt++
-      if (ipInt > end) {
-        notify('DHCP pool exhausted', 'error')
-        return
+      if (!sharedIp) {
+        while (used.has(ipInt) && ipInt <= end) ipInt++
+        if (ipInt > end) {
+          notify('DHCP pool exhausted', 'error')
+          return
+        }
+        reservedIpsRef.current.add(ipInt)
       }
       const assignedIp = intToIp(ipInt)
-      reservedIpsRef.current.add(ipInt)
-      dhcpInProgressRef.current.add(hostId)
+      dhcpInProgressRef.current.add(flagKey)
 
       const dhcpId = dhcpNode.id
       const hostName = hd.config.hostname ?? hd.label
+      const leaseName = ifaceIndex === 0 ? hostName : `${hostName} (${iface?.name ?? `eth${ifaceIndex}`})`
       const fwd = findPath(hostId, dhcpId, simpleEdges)
 
       // Free the in-progress flag and the reserved address (idempotent). Called
       // both on success and on abort, so an interrupted DORA simply retries later.
       const release = () => {
-        dhcpInProgressRef.current.delete(hostId)
-        reservedIpsRef.current.delete(ipInt)
+        dhcpInProgressRef.current.delete(flagKey)
+        // A shared address was never reserved here and still belongs to the primary interface.
+        if (!sharedIp) reservedIpsRef.current.delete(ipInt)
       }
       const onAbort = () => {
         release()
-        notify(`${hostName}: DHCP failed (link/device down) — will retry`, 'warn')
+        notify(`${leaseName}: DHCP failed (link/device down) — will retry`, 'warn')
       }
 
       const applyLease = () => {
         setNodes((prev) =>
           prev.map((n) => {
             const d = n.data as NetworkNodeData
+            // The card may have been deleted while the exchange was running: then there is nothing to lease to.
+            if (n.id === hostId && ifaceIndex > 0 && !d.config.interfaces?.[ifaceIndex]) return n
             if (n.id === hostId)
               return {
                 ...n,
                 data: {
                   ...d,
-                  config: assignIface(
+                  config: assignIfaceAt(
                     d.config,
+                    ifaceIndex,
                     assignedIp,
                     mask,
                     cidr,
-                    `DHCP lease — GW ${gw}, DNS ${dns}`,
+                    sharedIp
+                      ? `Virtual card, same address as ${hd.config.interfaces?.[0]?.name ?? 'eth0'}`
+                      : `DHCP lease — GW ${gw}, DNS ${dns}`,
                   ),
                 },
               }
@@ -1207,7 +1222,7 @@ export default function NetworkBuilderPage() {
           }),
         )
         release()
-        notify(`${hostName} obtained ${assignedIp} via DHCP`, 'success')
+        notify(`${leaseName} obtained ${assignedIp} via DHCP`, 'success')
       }
 
       if (!fwd) {
@@ -1215,7 +1230,7 @@ export default function NetworkBuilderPage() {
         return
       }
       const back = { path: [...fwd.path].reverse(), edgePath: [...fwd.edgePath].reverse() }
-      notify(`${hostName}: DHCP Discover sent${viaRelay ? ' (relayed by the router)' : ''}`)
+      notify(`${leaseName}: DHCP Discover sent${viaRelay ? ' (relayed by the router)' : ''}`)
       // Decoded DHCP packets for the analyzer (client uses 0.0.0.0 -> broadcast).
       const dhcpSrvIp = data(dhcpNode).config.interfaces?.[0]?.ipAddress || setLastOctet(gw, 2)
       const dpkt = (mt: string, phase: 'request' | 'reply'): PacketInfo =>
@@ -1352,6 +1367,14 @@ export default function NetworkBuilderPage() {
         (n) => isOn(n) && isDhcpClient(data(n).type) && !data(n).config.interfaces?.[0]?.ipAddress,
       )
       .forEach((n) => startDhcpForHost(n.id))
+    // Added cards ask as well, once the primary one holds an address (a virtual card waits for it).
+    flowNodes
+      .filter((n) => isOn(n) && isDhcpClient(data(n).type))
+      .forEach((n) =>
+        (data(n).config.interfaces ?? []).forEach((i, idx) => {
+          if (idx > 0 && !i.ipAddress) startDhcpForHost(n.id, idx)
+        }),
+      )
 
     // 2) Ambient traffic while Live is on — only from hosts that actually hold
     //    an IP (a device without an address can't make application requests).

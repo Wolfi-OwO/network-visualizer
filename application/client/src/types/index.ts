@@ -179,6 +179,8 @@ export interface NetworkInterface {
   duplex?: 'full' | 'half'
   description?: string
   vlan?: number // access VLAN of this port (untagged = 1)
+  /** A virtual card inside the device (VM, bridge): its DHCP request returns the address the device already holds. */
+  virtual?: boolean
 }
 
 export interface RoutingTableEntry {
