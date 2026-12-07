@@ -23,9 +23,10 @@ export function setLastOctet(ip: string, last: number): string {
   return p.join('.')
 }
 
-// Set the primary interface's IP / mask / cidr (creating eth0 if needed)
-export function assignIface(
+// Set one interface's IP / mask / cidr (creating eth0 if needed); index 0 is the primary interface
+export function assignIfaceAt(
   config: NetworkNodeConfig,
+  index: number,
   ip: string,
   mask: string,
   cidr: string,
@@ -35,8 +36,12 @@ export function assignIface(
     config.interfaces && config.interfaces.length
       ? [...config.interfaces]
       : [{ name: 'eth0', status: 'up', speed: '1 Gbps' }]
-  base[0] = {
-    ...base[0],
+  // The slot can be gone when a lease lands after the card was deleted; never write a half-filled interface.
+  base[index] = {
+    name: `eth${index}`,
+    status: 'up',
+    speed: '1 Gbps',
+    ...base[index],
     ipAddress: ip,
     subnetMask: mask,
     cidr,
@@ -44,3 +49,11 @@ export function assignIface(
   }
   return { ...config, interfaces: base }
 }
+
+export const assignIface = (
+  config: NetworkNodeConfig,
+  ip: string,
+  mask: string,
+  cidr: string,
+  desc?: string,
+): NetworkNodeConfig => assignIfaceAt(config, 0, ip, mask, cidr, desc)

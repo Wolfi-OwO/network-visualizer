@@ -11,6 +11,7 @@ export interface NetworkInterface {
   duplex?: 'full' | 'half';
   description?: string;
   vlan?: number; // access VLAN of this port (untagged = 1)
+  virtual?: boolean; // virtual card inside the device: shares the primary interface's address
 }
 
 export interface RoutingTableEntry {
