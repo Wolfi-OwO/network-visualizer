@@ -20,6 +20,7 @@ import meRouter from './routes/me.routes.js';
 import networksRouter from './routes/networks.routes.js';
 import { readFile } from 'node:fs/promises';
 import { renderIndex } from './seo/render.js';
+import { APP_ROUTES } from './seo/pages.js';
 import cidrRouter from './routes/cidr.routes.js';
 import packetsRouter from './routes/packets.routes.js';
 import captureRouter from './routes/capture.routes.js';
@@ -133,10 +134,30 @@ app.use('/api/cidr', cidrRouter);
 app.use('/api/packets', packetsRouter);
 app.use('/api/capture', captureRouter);
 
+// RFC 9116. A dot-directory is skipped by express.static, so this one file is served by hand.
+app.get('/.well-known/security.txt', apiLimiter, (_req, res, next) => {
+  res
+    .type('text/plain')
+    .sendFile(
+      path.join(clientDist, '.well-known', 'security.txt'),
+      { dotfiles: 'allow' },
+      (error) => {
+        if (error) next();
+      },
+    );
+});
+
 app.get(/^(?!\/api|\/auth).*/, async (req, res, next) => {
   try {
     const html = renderIndex(await readFile(path.join(clientDist, 'index.html'), 'utf8'), req.path);
-    res.set('Cache-Control', REVALIDATE).type('html').send(html);
+    // The shell is the answer for every URL, but only the routes the app knows are a 200: a made-up address gets
+    // the shell with a 404 status, so crawlers drop it and the client renders its not-found page.
+    const known = APP_ROUTES.has(req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path);
+    res
+      .status(known ? 200 : 404)
+      .set('Cache-Control', REVALIDATE)
+      .type('html')
+      .send(html);
   } catch (error) {
     // No built client (tests, API-only runs) or an unreadable file: the 404 handler answers, as before.
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return next();
