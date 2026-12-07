@@ -61,7 +61,7 @@ export function GettingStarted({ tourSeen, builtOwn }: GettingStartedProps) {
           type="button"
           aria-label="Hide the checklist"
           onClick={close}
-          className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          className="-m-1.5 grid h-8 w-8 place-items-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
         >
           <X size={14} aria-hidden="true" />
         </button>
