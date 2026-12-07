@@ -2,6 +2,7 @@
 import { assert } from './common.ts';
 import { EXAMPLES, buildExample, type ExampleKey } from '../../src/db/example-networks.ts';
 import { validateTopology } from '../../src/services/validation-service.ts';
+import { computePower, needsPower } from '../../client/src/pages/network/power-model.ts';
 
 describe('example networks', () => {
   for (const ex of EXAMPLES) {
@@ -41,6 +42,40 @@ describe('example networks', () => {
   it('the world holds all three networks', () => {
     const ids = buildExample('world')!.nodes.map((n) => n.id);
     for (const id of ['home-gw', 'co-fw', 'cafe-gw', 'isp-core', 'co-dmz']) assert.ok(ids.includes(id), id);
+  });
+
+  describe('the starting neighbourhood', () => {
+    const topo = buildExample('start')!;
+    const power = computePower(topo);
+
+    it('holds the company, three homes, two providers and a power line', () => {
+      const ids = topo.nodes.map((n) => n.id);
+      for (const id of ['co-router', 'co-fw', 'co-lb', 'co-dmz', 'h1-router', 'h2-router', 'h3-router', 'isp-magenta', 'isp-a1', 'pw-plant', 'pw-p1', 'pw-co-xfmr', 'pw-h1-xfmr', 'pw-h2-xfmr', 'pw-h3-xfmr']) {
+        assert.ok(ids.includes(id), id);
+      }
+    });
+
+    it('runs the power grid without an alarm', () => {
+      assert.deepEqual(power.alarms.map((a) => a.text), []);
+    });
+
+    it('gives every device that needs mains power a live feed', () => {
+      const dark = topo.nodes.filter((n) => needsPower(n.type) && power.nodes[n.id]?.state !== 'on').map((n) => `${n.id}:${power.nodes[n.id]?.state}`);
+      assert.deepEqual(dark, []);
+    });
+
+    it('cuts every home beyond a switched-off pylon, and the company falls back on its generator', () => {
+      // The line runs from the substation past pylon 4, 3, 2 and 1, so turning off pylon 3 cuts homes 2 and 1,
+      // while home 3 (tapped at pylon 4) keeps its power. The company loses the line too but runs on its generator.
+      const cut = computePower({
+        ...topo,
+        nodes: topo.nodes.map((n) => (n.id === 'pw-p3' ? { ...n, config: { ...n.config, powered: false } } : n)),
+      });
+      assert.equal(cut.nodes['h3-router']?.state, 'on');
+      for (const id of ['h2-router', 'h1-router']) assert.notEqual(cut.nodes[id]?.state, 'on', id);
+      assert.notEqual(cut.nodes['pw-co-xfmr']?.state, 'on');
+      assert.equal(cut.nodes['co-router']?.state, 'on');
+    });
   });
 
   it('refuses an unknown key', () => {
