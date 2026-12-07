@@ -1,3 +1,7 @@
+## [v2.22.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.22.0) — 2026-12-07
+
+A real 404 page: unknown URLs show a not-found screen and get a 404 status. security.txt and favicon.ico are served as real files.
+
 ## [v2.21.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.21.2) — 2026-12-07
 
 Section captions in the builder, packets and admin pages are now sentence case instead of tracked-out capitals; table headers keep capitals.
