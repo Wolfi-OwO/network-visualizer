@@ -38,7 +38,7 @@ export default function Footer() {
   // The same bar in every app (portfolio-webpage is the reference): one row at lg and up with three zones, 13px
   // type throughout, the full width of the window, so it holds on a 34-inch screen as well as a laptop.
   return (
-    <footer className="relative z-20 shrink-0 border-t border-[var(--glass-border)] bg-[var(--glass-bg)] px-4 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:px-6 lg:px-8">
+    <footer className="relative z-20 shrink-0 border-t border-[var(--glass-border)] bg-[var(--bg-900)] px-4 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:px-6 lg:px-8">
       <div className="grid w-full grid-cols-2 items-center gap-x-4 text-[13px] lg:h-10 lg:grid-cols-[1fr_auto_1fr]">
         <p className="order-last col-span-2 flex flex-wrap items-center justify-center gap-x-2 justify-self-center pb-1.5 pt-0.5 text-center text-[var(--text-muted)] sm:col-span-1 sm:justify-self-start sm:text-left lg:order-none lg:py-0">
           <span className="whitespace-nowrap">

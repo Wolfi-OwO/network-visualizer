@@ -172,7 +172,7 @@ export default function CIDRCalculatorPage() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 backdrop-blur-xl bg-[var(--glass-bg)] border-b border-[var(--glass-border)] shrink-0">
+      <div className="flex items-center gap-3 px-4 py-3 bg-[var(--bg-900)] border-b border-[var(--glass-border)] shrink-0">
         <Calculator size={16} className="text-[var(--accent)]" />
         <span className="text-sm font-semibold text-[var(--text-primary)]">CIDR Calculator</span>
         <span className="hidden sm:inline text-xs text-[var(--text-muted)]">
@@ -183,9 +183,7 @@ export default function CIDRCalculatorPage() {
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {/* Input section */}
         <div className="card p-4 space-y-3">
-          <div className="text-xs font-semibold text-[var(--text-secondary)]">
-            Network Input
-          </div>
+          <div className="text-xs font-semibold text-[var(--text-secondary)]">Network Input</div>
           <div className="flex gap-2">
             <input
               className="input flex-1 font-mono text-sm"
@@ -272,9 +270,7 @@ export default function CIDRCalculatorPage() {
                 <ResultRow label="Prefix Length" value={`/${result.cidrPrefix}`} mono />
 
                 <div className="pt-2 space-y-1.5">
-                  <div className="text-[10px] text-[var(--text-muted)]">
-                    Binary Representation
-                  </div>
+                  <div className="text-[10px] text-[var(--text-muted)]">Binary Representation</div>
                   <div className="space-y-1">
                     <div>
                       <span className="text-[10px] text-[var(--text-muted)] block mb-0.5">
