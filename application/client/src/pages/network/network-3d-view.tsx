@@ -282,8 +282,10 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
       ArrowDown: () => orbit(0, step),
       a: () => pan(step, 0),
       d: () => pan(-step, 0),
-      w: () => pan(0, step),
-      s: () => pan(0, -step),
+      // Forward is away from the camera. pan() adds its second argument along the camera-to-target-opposite axis, so
+      // W needs the negative value; the other way round W walked the scene towards the viewer.
+      w: () => pan(0, -step),
+      s: () => pan(0, step),
       '+': () => zoom(0.85),
       '=': () => zoom(0.85),
       '-': () => zoom(1.18),
