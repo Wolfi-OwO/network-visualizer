@@ -11,6 +11,7 @@ import AdminPage from './pages/admin/admin-page.tsx'
 import LoginPage from './pages/auth/login-page.tsx'
 import LegalPage from './pages/legal/legal-page.tsx'
 import AccountPage from './pages/account/account-page.tsx'
+import NotFoundPage from './pages/error/not-found-page.tsx'
 
 // § 5 ECG requires the legal information to be available on the service itself,
 // so each document gets an in-app route. The HTML is produced from the repo-root
@@ -29,6 +30,8 @@ const legalRoute = (path: string, load: () => Promise<{ title: string; html: str
 export const router = createBrowserRouter([
   {
     element: <RouteSeo />,
+    // Anything that escapes the per-route boundaries below used to fall through to React Router's default screen.
+    errorElement: <ErrorPage />,
     children: [
       {
         path: '/login',
@@ -48,6 +51,7 @@ export const router = createBrowserRouter([
           legalRoute('privacy', () => import('virtual:legal/privacy')),
           legalRoute('impressum', () => import('virtual:legal/impressum')),
           legalRoute('terms', () => import('virtual:legal/terms')),
+          { path: '*', element: <NotFoundPage /> },
         ],
       },
       {

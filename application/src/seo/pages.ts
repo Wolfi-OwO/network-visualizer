@@ -11,6 +11,24 @@ export interface PageMeta {
   intro: string;
 }
 
+/**
+ * Every path src/router.tsx answers. The catch-all below the router sends the same shell for any URL, so this list is
+ * what lets the server tell a real page (200) from a made-up one (404 with the shell, which renders the not-found page).
+ * A new route in router.tsx has to be added here or it will be served with a 404 status.
+ */
+export const APP_ROUTES: ReadonlySet<string> = new Set([
+  '/',
+  '/login',
+  '/packets',
+  '/network',
+  '/cidr',
+  '/account',
+  '/privacy',
+  '/impressum',
+  '/terms',
+  '/admin',
+]);
+
 /** The public routes of src/router.tsx that are content (sign-in, admin and account are not). */
 export const PAGES: Record<string, PageMeta> = {
   '/': {
