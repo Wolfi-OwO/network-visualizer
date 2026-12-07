@@ -1,3 +1,7 @@
+## [v2.18.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.18.0) — 2026-12-07
+
+The dashboard previews the network in 3D with the builder's scene, and its captions are sentence case.
+
 ## [v2.17.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.17.0) — 2026-12-06
 
 Realistic difficulty with an auto-built power grid, a 3D view with clickable devices and flat packet cards, Wi-Fi generations, repeaters and mesh systems, five example networks as the start network, and fixes for dropped-device position, stored Wi-Fi links and edge settings lost before a trace.
