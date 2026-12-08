@@ -68,7 +68,7 @@ x-netviz: &netviz-base
   # docs/MIGRATION_CONTABO.md).
   mem_limit: 256m
   memswap_limit: 256m
-  cpus: 0.3
+  cpus: 1.0
   networks:
     - edge-net
 
