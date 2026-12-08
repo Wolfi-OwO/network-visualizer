@@ -9,6 +9,9 @@ import PacketDetail from './packet-detail.tsx'
 import HexDump from './hex-dump.tsx'
 import StatsPanel from './stats-panel.tsx'
 
+const MAX_PACKETS = 250_000
+const FLUSH_MS = 200
+
 type BottomTab = 'detail' | 'hex' | 'stats'
 
 export default function PacketCapturePage() {
@@ -23,6 +26,8 @@ export default function PacketCapturePage() {
   const esRef = useRef<EventSource | null>(null)
   const statsTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const startedRef = useRef(false)
+  const pendingRef = useRef<Packet[]>([])
+  const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const stopStream = useCallback(() => {
     if (esRef.current) {
@@ -48,11 +53,22 @@ export default function PacketCapturePage() {
     const es = new EventSource('/api/packets/stream')
     esRef.current = es
     es.onmessage = (e: MessageEvent) => {
-      const newPkts: Packet[] = JSON.parse(e.data as string)
-      setPacketList((prev) => {
-        const combined = [...prev, ...newPkts]
-        return combined.slice(-5000)
-      })
+      // Collected here and flushed on a timer: one state update per SSE message re-copied the whole array
+      // and re-filtered it every time, which is what made a long capture lag.
+      pendingRef.current.push(...(JSON.parse(e.data as string) as Packet[]))
+      if (flushTimerRef.current === null) {
+        flushTimerRef.current = setTimeout(() => {
+          flushTimerRef.current = null
+          const batch = pendingRef.current
+          pendingRef.current = []
+          // The old cap of 5000 dropped the oldest packets while they were being read. The ceiling now
+          // only protects the tab from running out of memory in a capture left open for days.
+          setPacketList((prev) => {
+            const combined = prev.concat(batch)
+            return combined.length > MAX_PACKETS ? combined.slice(-MAX_PACKETS) : combined
+          })
+        }, FLUSH_MS)
+      }
     }
     es.onerror = () => {
       es.close()
@@ -74,6 +90,7 @@ export default function PacketCapturePage() {
   }, [stopStream, fetchStats])
 
   const clearCapture = useCallback(async () => {
+    pendingRef.current = []
     await packetsApi.clear()
     setPacketList([])
     setSelected(null)

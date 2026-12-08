@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Packet } from '../../types/index.ts'
 
 const COL_WIDTHS = ['84px', '116px', '140px', '140px', '78px', '68px', 'auto']
@@ -40,15 +40,34 @@ interface PacketListProps {
 // column — on narrow screens the table can't shrink below this, so the
 // shared scroll container below scrolls it horizontally instead of clipping it.
 const TABLE_MIN_WIDTH = 755
+const ROW_HEIGHT = 21
+const OVERSCAN = 20
 
 export default function PacketList({ packets, selectedId, onSelect, autoScroll, onAutoScrollChange }: PacketListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  // Only the rows in view are mounted: thousands of full DOM rows made the tab crawl, and
+  // content-visibility still keeps every node in the tree. Row height is fixed so the window is plain arithmetic.
+  const [view, setView] = useState({ top: 0, height: 600 })
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const measure = () => setView((v) => (v.height === el.clientHeight ? v : { ...v, height: el.clientHeight }))
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => {
     if (autoScroll && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
   }, [packets.length, autoScroll])
+
+  const startIndex = Math.max(0, Math.floor(view.top / ROW_HEIGHT) - OVERSCAN)
+  const endIndex = Math.min(packets.length, Math.ceil((view.top + view.height) / ROW_HEIGHT) + OVERSCAN)
+  const visible = packets.slice(startIndex, endIndex)
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
@@ -60,6 +79,7 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
         // never be scrolled up. Scrolling away from the bottom now pauses it; reaching the bottom resumes it.
         onScroll={(e) => {
           const el = e.currentTarget
+          setView({ top: el.scrollTop, height: el.clientHeight })
           const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 24
           if (atBottom !== autoScroll) onAutoScrollChange?.(atBottom)
         }}
@@ -91,7 +111,9 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
               No packets captured yet
             </div>
           ) : (
-            packets.map((p) => (
+            <>
+              <div style={{ height: startIndex * ROW_HEIGHT }} />
+              {visible.map((p) => (
               <div
                 key={p.id}
                 onClick={() => onSelect(p)}
@@ -100,12 +122,7 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
                   protoClass(p.protocol),
                   selectedId === p.id ? 'row-selected' : '',
                 ].join(' ')}
-                // Live capture can hold up to 5000 rows (see the slice(-5000) cap in
-                // packet-capture-page.tsx); rendering all of them as full DOM subtrees
-                // stalls the tab during a busy capture. content-visibility skips
-                // layout/paint for rows outside the viewport without needing a
-                // virtualization library or restructuring this list.
-                style={{ contentVisibility: 'auto', containIntrinsicSize: '0 21px' }}
+                style={{ height: ROW_HEIGHT }}
               >
                 <Cell width={COL_WIDTHS[0]} mono>
                   {p.id}
@@ -131,7 +148,9 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
                   {p.info}
                 </Cell>
               </div>
-            ))
+            ))}
+              <div style={{ height: (packets.length - endIndex) * ROW_HEIGHT }} />
+            </>
           )}
         </div>
       </div>
