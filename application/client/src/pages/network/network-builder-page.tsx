@@ -2266,7 +2266,7 @@ export default function NetworkBuilderPage() {
         {/* Main area */}
         <div className="flex flex-1 overflow-hidden">
           {/* Palette: static column on `md`+, a toggleable drawer over the canvas below it */}
-          <div className="hidden md:block md:w-44 md:shrink-0">
+          <div className="hidden md:block md:w-52 md:shrink-0">
             <NodePalette
               onDragStart={onDragStart}
               onActivate={onPaletteActivate}
@@ -2295,7 +2295,7 @@ export default function NetworkBuilderPage() {
             )}
             <div
               className={[
-                'md:hidden absolute inset-y-0 left-0 z-40 w-44 max-w-[70vw] transform transition-transform duration-200',
+                'md:hidden absolute inset-y-0 left-0 z-40 w-52 max-w-[70vw] transform transition-transform duration-200',
                 paletteOpen ? 'translate-x-0' : '-translate-x-full',
               ].join(' ')}
             >

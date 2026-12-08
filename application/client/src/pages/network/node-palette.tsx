@@ -21,10 +21,11 @@ export default function NodePalette({ onDragStart, onActivate, showPower }: Node
       <div className="panel-header">Devices</div>
       <div className="flex-1 overflow-y-auto p-2 space-y-3">
         {categories.map(({ category, types }) => (
-          <div key={category} className="space-y-1">
+          <div key={category} className="space-y-1.5">
             <div className="text-[10px] font-semibold text-[var(--text-muted)] px-1 pb-0.5">
               {category}
             </div>
+            <div className="grid grid-cols-2 gap-1.5">
             {types.map((type) => {
               const m = meta(type)
               const Icon = m.Icon
@@ -43,26 +44,25 @@ export default function NodePalette({ onDragStart, onActivate, showPower }: Node
                       onActivate(type)
                     }
                   }}
-                  className="group relative flex items-center gap-2.5 rounded-[4px] border border-transparent py-1.5 pl-3 pr-2 cursor-grab select-none transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-800)] active:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2"
+                  title={m.hint}
+                  className="group relative flex flex-col items-start gap-1.5 rounded-[4px] border border-[var(--glass-border)] px-1.5 pb-2 pt-2.5 cursor-grab select-none transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-800)] active:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2"
                 >
                   {/* the device-type colour is a stripe, the same mark the device carries on the canvas */}
                   <span
-                    className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-[2px]"
+                    className="absolute left-2 right-2 top-0 h-[2px] rounded-b-[2px]"
                     style={{ background: m.color }}
                     aria-hidden="true"
                   />
                   <Icon size={16} color={m.color} strokeWidth={1.75} className="shrink-0" />
-                  <div className="min-w-0">
-                    <div className="font-mono text-[12px] font-medium text-[var(--text-primary)] truncate">
+                  <div className="min-w-0 w-full">
+                    <div className="font-mono text-[10px] font-medium leading-tight text-[var(--text-primary)]">
                       {m.label}
-                    </div>
-                    <div className="text-[10px] leading-snug text-[var(--text-muted)]">
-                      {m.hint}
                     </div>
                   </div>
                 </div>
               )
             })}
+            </div>
           </div>
         ))}
       </div>
