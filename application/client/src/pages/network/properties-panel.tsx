@@ -35,6 +35,9 @@ import {
   radiusOf,
   standardOf,
   type WifiStandard,
+  bandsOf,
+  WIFI_BAND_LABELS,
+  type WifiBands,
 } from './wifi-model.ts'
 
 const isWifiDevice = (t: string) =>
@@ -229,6 +232,21 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                     ))}
                   </select>
                 </Field>
+                {isWifiCell(node.type) && (
+                  <Field label="Radios">
+                    <select
+                      value={bandsOf({ type: node.type, config })}
+                      onChange={(e) => push({ wifiBands: Number(e.target.value) as WifiBands })}
+                      className="w-full rounded-[3px] border border-[var(--border-strong)] bg-[var(--bg-950)] px-1.5 py-1 font-mono text-[11px] text-[var(--text-primary)]"
+                    >
+                      {([1, 2, 3, 4] as WifiBands[]).map((b) => (
+                        <option key={b} value={b}>
+                          {WIFI_BAND_LABELS[b]}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
                 {isWifiCell(node.type) && (
                   <Field label="Wi-Fi range (px)">
                     <TinyInput
