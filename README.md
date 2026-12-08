@@ -49,7 +49,9 @@ Build topologies with drag-and-drop, watch live packets flow hop-by-hop, inspect
 
 - **Drag-and-drop canvas** (powered by React Flow) with 25+ device types across categories: routers, L2/L3 switches, firewalls, IDS/IPS, VPN gateways, load balancers, reverse proxies, API gateways, servers (DNS, DHCP, mail, file, database, VM host), NAS/storage, endpoints (PC, laptop, phone, printer, IoT) and Internet/ISP/cloud.
 - **Clean line-icon set** (no emoji), color-coded per role, with per-device **hardware/capabilities** (NIC, Wi-Fi card, CPU/RAM…).
-- **Connect from any side** of a device; name & configure links (label, bandwidth, latency, up/down).
+- **Connect from any side** of a device; name & configure links (label, bandwidth, latency, up/down) and pick the **cable**: copper CAT 5e to CAT 8, or fibre (LWL) multimode and singlemode, each with a typical default speed.
+- **Wi-Fi radios**: access points, mesh routers and satellites can be solo, dual, tri or quad band. More bands keep more speed under load, and from three bands on one radio is reserved as a dedicated mesh backhaul.
+- **The neighbourhood** is the starting network for every new workspace: a company, three homes, two providers and the power line between them.
 - **Per-device power button** — switch a device on and it **automatically broadcasts DHCP (DORA)** and gets an address. Power something off and traffic correctly stops crossing it.
 - **Live, concurrent traffic simulation** — many labelled packets (DNS, HTTPS, SMTP, SQL, DHCP…) animate in parallel, in real time. DNS lookups precede server requests, just like real life.
 - **Send-a-packet trace**: hop-by-hop path with routing (longest-prefix match), **firewall ACLs** (ingress/egress + implicit deny), **NAT** at the Internet edge, **TTL**, **VLAN isolation** and **subnet segmentation** enforcement, plus clear block reasons.
@@ -60,7 +62,7 @@ Build topologies with drag-and-drop, watch live packets flow hop-by-hop, inspect
 
 ![Packet capture — live SSE stream, protocol filters, hex dump](docs/screenshots/page/packet-capture.png)
 
-- Live packet stream over **Server-Sent Events**, protocol tree, hex dump, statistics.
+- Live packet stream over **Server-Sent Events**, protocol tree, hex dump, statistics. The list is virtualised and batched, so captures of tens of thousands of packets stay smooth; scrolling up pauses auto-scroll and returning to the bottom resumes it.
 - **16+ protocols** generated realistically (HTTP, TLS, DNS, mDNS, DHCP, ARP, ICMP, TCP, UDP, STP, NTP, LLDP, SNMP, OSPF, SSDP, SIP) with **per-protocol on/off toggles**.
 
 ### CIDR Calculator
