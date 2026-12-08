@@ -1,3 +1,7 @@
+## [v2.26.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.26.1) — 2026-12-08
+
+The link-preview image is now served as a real picture. It was an LFS pointer file, so shared links to the site previewed blank.
+
 ## [v2.26.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.26.0) — 2026-12-08
 
 Copper CAT and fibre cable types on links, solo to quad band Wi-Fi devices with dedicated mesh backhaul from three bands.
