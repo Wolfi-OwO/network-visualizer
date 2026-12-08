@@ -1,3 +1,7 @@
+## [v2.26.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.26.0) — 2026-12-08
+
+Copper CAT and fibre cable types on links, solo to quad band Wi-Fi devices with dedicated mesh backhaul from three bands.
+
 ## [v2.25.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.25.0) — 2026-12-08
 
 Copper CAT and fibre cable types on links, solo to quad band Wi-Fi devices with dedicated mesh backhaul from three bands.
