@@ -50,9 +50,11 @@ const BANDS_CAPACITY: Record<WifiBands, number> = { 1: 0.55, 2: 1, 3: 1.25, 4: 1
 /** One and two radios must carry the mesh traffic on a client band, which costs half the speed. */
 const SHARED_BACKHAUL_EFFICIENCY = 0.5
 
-export const bandsOf = (n: { config: { wifiBands?: WifiBands } }): WifiBands => n.config.wifiBands ?? 2
+// Mesh kits ship tri-band with one radio reserved for the backhaul; everything else defaults to dual band.
+export const bandsOf = (n: { type?: string; config: { wifiBands?: WifiBands } }): WifiBands =>
+  n.config.wifiBands ?? (n.type === 'mesh_router' || n.type === 'mesh_satellite' ? 3 : 2)
 /** From the third radio on, one band is reserved for the mesh and clients never compete with it. */
-const hasDedicatedBackhaul = (n: { config: { wifiBands?: WifiBands } }): boolean => bandsOf(n) >= 3
+const hasDedicatedBackhaul = (n: { type?: string; config: { wifiBands?: WifiBands } }): boolean => bandsOf(n) >= 3
 const cellCapacity = (n: WifiNode): number =>
   Math.round(WIFI_STANDARDS[standardOf(n)].mbps * BANDS_CAPACITY[bandsOf(n)])
 

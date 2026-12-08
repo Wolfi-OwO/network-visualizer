@@ -235,7 +235,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                 {isWifiCell(node.type) && (
                   <Field label="Radios">
                     <select
-                      value={bandsOf({ config })}
+                      value={bandsOf({ type: node.type, config })}
                       onChange={(e) => push({ wifiBands: Number(e.target.value) as WifiBands })}
                       className="w-full rounded-[3px] border border-[var(--border-strong)] bg-[var(--bg-950)] px-1.5 py-1 font-mono text-[11px] text-[var(--text-primary)]"
                     >

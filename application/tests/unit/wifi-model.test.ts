@@ -109,3 +109,24 @@ describe('mesh systems', () => {
   });
 });
 
+
+describe('radios', () => {
+  const nb = (id: string, type: string, x: number, bands?: 1 | 2 | 3 | 4) => ({
+    ...n(id, type, x, 0),
+    config: { ...n(id, type, x, 0).config, wifiBands: bands },
+  });
+
+  it('gives a quad band access point more speed than a solo band one', () => {
+    const solo = links([nb('ap', 'wifiap', 0, 1), n('c', 'laptop', 100, 0)])[0]?.mbps ?? 0;
+    const quad = links([nb('ap', 'wifiap', 0, 4), n('c', 'laptop', 100, 0)])[0]?.mbps ?? 0;
+    assert.ok(quad > solo);
+  });
+
+  it('halves a satellite backhaul that has to share a client band, and keeps it with a tri band mesh', () => {
+    const run = (bands?: 1 | 2 | 3 | 4) => {
+      const l = links([nb('r', 'mesh_router', 0, bands), nb('s', 'mesh_satellite', 250, bands), n('lap', 'laptop', 330, 0)]);
+      return l.find((x) => x.clientId === 'lap')?.mbps ?? 0;
+    };
+    assert.ok(run(3) > run(2));
+  });
+});
