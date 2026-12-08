@@ -38,6 +38,24 @@ const BACKHAUL_RANGE_FACTOR = 1.25
 const BACKHAUL_EFFICIENCY = 0.9
 export const MESH_MAX_SATELLITES = 4
 
+export type WifiBands = 1 | 2 | 3 | 4
+export const WIFI_BAND_LABELS: Record<WifiBands, string> = {
+  1: 'Solo band',
+  2: 'Dual band',
+  3: 'Tri band (dedicated backhaul)',
+  4: 'Quad band (dedicated backhaul)',
+}
+/** More radios share the clients between more channels, so a cell keeps more of its speed under load. */
+const BANDS_CAPACITY: Record<WifiBands, number> = { 1: 0.55, 2: 1, 3: 1.25, 4: 1.5 }
+/** One and two radios must carry the mesh traffic on a client band, which costs half the speed. */
+const SHARED_BACKHAUL_EFFICIENCY = 0.5
+
+export const bandsOf = (n: { config: { wifiBands?: WifiBands } }): WifiBands => n.config.wifiBands ?? 2
+/** From the third radio on, one band is reserved for the mesh and clients never compete with it. */
+const hasDedicatedBackhaul = (n: { config: { wifiBands?: WifiBands } }): boolean => bandsOf(n) >= 3
+const cellCapacity = (n: WifiNode): number =>
+  Math.round(WIFI_STANDARDS[standardOf(n)].mbps * BANDS_CAPACITY[bandsOf(n)])
+
 /** Devices that can join a Wi-Fi network (an access point never does; a repeater joins as well as serves). */
 const WIFI_CLIENTS = new Set(['laptop', 'phone', 'printer', 'iot'])
 const DEFAULT_CLIENT_STANDARD: Record<string, WifiStandard> = {
@@ -51,7 +69,13 @@ export interface WifiNode {
   id: string
   type: string
   position: { x: number; y: number }
-  config: { powered?: boolean; gridOff?: boolean; wifiRadius?: number; wifiStandard?: WifiStandard }
+  config: {
+    powered?: boolean
+    gridOff?: boolean
+    wifiRadius?: number
+    wifiStandard?: WifiStandard
+    wifiBands?: 1 | 2 | 3 | 4
+  }
 }
 
 export interface WifiLink {
@@ -139,7 +163,7 @@ export function computeWifiLinks(
   // cells[id]: the speed a client behind this cell can expect at best, and how many hops deep it is.
   const cells = new Map<string, { node: WifiNode; cap: number; hops: number }>()
   for (const ap of nodes.filter((n) => (n.type === 'wifiap' || isMeshRouter(n.type)) && isOn(n))) {
-    cells.set(ap.id, { node: ap, cap: WIFI_STANDARDS[standardOf(ap)].mbps, hops: 0 })
+    cells.set(ap.id, { node: ap, cap: cellCapacity(ap), hops: 0 })
   }
 
   const best = (c: WifiNode, meshOnly = false) => {
@@ -174,7 +198,7 @@ export function computeWifiLinks(
   // A repeater with a cable has nothing to repeat: it works as an access point on that cable, at the full speed
   // of its generation. Without this its cell stayed dead and everything beside it had no network.
   for (const r of nodes.filter((n) => isWifiRepeater(n.type) && isOn(n) && wired.has(n.id))) {
-    cells.set(r.id, { node: r, cap: WIFI_STANDARDS[standardOf(r)].mbps, hops: 0 })
+    cells.set(r.id, { node: r, cap: cellCapacity(r), hops: 0 })
   }
   const pending = nodes.filter((n) => isWifiRepeater(n.type) && isOn(n) && !wired.has(n.id))
   for (let round = 0; round < pending.length + 1; round++) {
@@ -196,7 +220,7 @@ export function computeWifiLinks(
   // satellites join one system; the rest stay unlinked.
   const satellites = nodes.filter((n) => isMeshSatellite(n.type) && isOn(n))
   for (const sat of satellites.filter((n) => wired.has(n.id))) {
-    cells.set(sat.id, { node: sat, cap: WIFI_STANDARDS[standardOf(sat)].mbps, hops: 0 })
+    cells.set(sat.id, { node: sat, cap: cellCapacity(sat), hops: 0 })
   }
   const wireless = satellites.filter((n) => !wired.has(n.id))
   let joined = 0
@@ -208,7 +232,8 @@ export function computeWifiLinks(
       if (!pick) continue
       const l = { ...link(sat, pick), backhaul: true }
       links.push(l)
-      cells.set(sat.id, { node: sat, cap: Math.round(l.mbps * BACKHAUL_EFFICIENCY), hops: l.hops })
+      const efficiency = hasDedicatedBackhaul(pick.cell.node) && hasDedicatedBackhaul(sat) ? BACKHAUL_EFFICIENCY : SHARED_BACKHAUL_EFFICIENCY
+      cells.set(sat.id, { node: sat, cap: Math.round(l.mbps * efficiency), hops: l.hops })
       joined++
       progressed = true
     }

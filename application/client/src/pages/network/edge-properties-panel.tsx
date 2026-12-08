@@ -13,6 +13,17 @@ interface EdgePropertiesPanelProps {
   onClose: () => void
 }
 
+// Typical sustained speed per cable: copper by category (100 m runs), fibre by mode.
+const CABLES: Record<NonNullable<PacketEdgeData['cable']>, { label: string; bandwidth: string }> = {
+  cat5e: { label: 'Copper CAT 5e', bandwidth: '1 Gbps' },
+  cat6: { label: 'Copper CAT 6', bandwidth: '1 Gbps' },
+  cat6a: { label: 'Copper CAT 6a', bandwidth: '10 Gbps' },
+  cat7: { label: 'Copper CAT 7', bandwidth: '10 Gbps' },
+  cat8: { label: 'Copper CAT 8', bandwidth: '25 Gbps' },
+  'fiber-multi': { label: 'Fibre (LWL) multimode', bandwidth: '10 Gbps' },
+  'fiber-single': { label: 'Fibre (LWL) singlemode', bandwidth: '100 Gbps' },
+}
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-2 items-center">
@@ -74,6 +85,27 @@ export default function EdgePropertiesPanel({
               placeholder="e.g. LAN trunk, WAN uplink"
             />
           </Field>
+
+          {d.medium !== 'power' && d.medium !== 'wireless' && (
+            <Field label="Cable">
+              <select
+                className="input text-[11px] h-7 py-0 px-2"
+                value={d.cable ?? ''}
+                onChange={(e) => {
+                  const cable = (e.target.value || undefined) as PacketEdgeData['cable']
+                  // The cable fixes a sensible default speed; it stays editable below.
+                  onChange(edge.id, { cable, ...(cable ? { bandwidth: CABLES[cable].bandwidth } : {}) })
+                }}
+              >
+                <option value="">Not specified</option>
+                {(Object.keys(CABLES) as NonNullable<PacketEdgeData['cable']>[]).map((k) => (
+                  <option key={k} value={k}>
+                    {CABLES[k].label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
 
           <Field label="Bandwidth">
             <input

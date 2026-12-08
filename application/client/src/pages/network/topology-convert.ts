@@ -27,6 +27,7 @@ export function toFlowEdge(e: NetEdge): Edge<PacketEdgeData> {
       linkStatus: e.config?.status,
       medium: e.config?.medium,
       lengthM: e.config?.lengthM,
+      cable: e.config?.cable,
     },
   }
 }
@@ -76,6 +77,7 @@ export function toNetEdge(e: Edge<PacketEdgeData>): NetEdge {
       status: d.linkStatus,
       medium: d.medium,
       lengthM: d.lengthM,
+      cable: d.cable,
     },
   }
 }

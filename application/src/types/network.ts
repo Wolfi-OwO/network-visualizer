@@ -107,6 +107,8 @@ export interface NetworkNodeConfig {
   wifiRadius?: number
   /** Wi-Fi generation of an access point, repeater or wireless client. */
   wifiStandard?: 'wifi4' | 'wifi5' | 'wifi6' | 'wifi6e' | 'wifi7'
+  /** Radios on the device: 1 solo, 2 dual, 3 tri, 4 quad band. */
+  wifiBands?: 1 | 2 | 3 | 4
   power?: PowerConfig;
   powered?: boolean;
   zone?: string; // security zone (Internal/DMZ/External/Management/…)
@@ -205,6 +207,8 @@ export interface NetworkEdge {
     medium?: 'data' | 'power' | 'wireless';
     /** Power line: length in metres, which sets its loss. */
     lengthM?: number;
+    /** Data cable: copper twisted pair or optical fibre; the category or mode sets the default speed. */
+    cable?: 'cat5e' | 'cat6' | 'cat6a' | 'cat7' | 'cat8' | 'fiber-multi' | 'fiber-single';
   };
 }
 

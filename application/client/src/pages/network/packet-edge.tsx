@@ -18,6 +18,7 @@ export interface PacketEdgeData extends Record<string, unknown> {
   linkStatus?: 'up' | 'down'
   /** A power line instead of a data link (realistic difficulty). */
   medium?: 'data' | 'power' | 'wireless'
+  cable?: 'cat5e' | 'cat6' | 'cat6a' | 'cat7' | 'cat8' | 'fiber-multi' | 'fiber-single'
   lengthM?: number
 }
 
