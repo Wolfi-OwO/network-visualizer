@@ -98,7 +98,8 @@ function stripRuntime(config: NetworkNodeConfig): NetworkNodeConfig {
   return rest
 }
 
-const AUTOSAVE_KEY = 'netviz.topology.autosave.v1'
+// Bumped to v2 so autosaves of the previous starting network no longer override the new default one.
+const AUTOSAVE_KEY = 'netviz.topology.autosave.v2'
 // How long "Saved" stays on the button before it goes back to "Save".
 const SAVED_FLASH_MS = 1800
 

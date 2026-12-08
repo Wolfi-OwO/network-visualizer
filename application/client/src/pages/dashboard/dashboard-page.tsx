@@ -211,7 +211,7 @@ function greetingFor(hour: number): string {
   return 'Good evening'
 }
 
-const AUTOSAVE_KEY = 'netviz.topology.autosave.v1'
+const AUTOSAVE_KEY = 'netviz.topology.autosave.v2'
 
 /** Anonymous visitors keep their work in this browser (see the builder's save logic), so the plan shows that. */
 function readLocalNetwork(): NetworkTopology | null {
