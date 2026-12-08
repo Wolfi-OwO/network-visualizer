@@ -66,8 +66,8 @@ x-netviz: &netviz-base
   # confirm `/readyz`, so budget for one slot's worth at rest plus a brief
   # doubling during that window (see the VPS capacity notes in
   # docs/MIGRATION_CONTABO.md).
-  mem_limit: 128m
-  memswap_limit: 128m
+  mem_limit: 256m
+  memswap_limit: 256m
   cpus: 0.3
   networks:
     - edge-net
