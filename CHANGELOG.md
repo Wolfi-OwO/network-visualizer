@@ -1,3 +1,7 @@
+## [v2.24.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.24.0) — 2026-12-08
+
+Builder device list as a two-column tile grid, packet list virtualised and batched so long captures stay smooth and keep every packet, auto-scroll pauses when scrolling up.
+
 ## [v2.23.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.23.0) — 2026-12-07
 
 The not-found page shows an animated plug figure.
