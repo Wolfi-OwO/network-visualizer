@@ -30,6 +30,7 @@ flowchart LR
 
 ## Guides
 
+- **[data-and-storage.md](./data-and-storage.md)** — where the database lives, disk budget, weekly image trim, previews.
 - **[azure-container-apps.md](./azure-container-apps.md)** — the full runbook:
   provision (ACR, database, Container App), no-domain setup (free ACA URL),
   custom domains, and continuous delivery.
