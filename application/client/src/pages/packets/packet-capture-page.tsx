@@ -222,6 +222,7 @@ export default function PacketCapturePage() {
             selectedId={selected?.id ?? null}
             onSelect={setSelected}
             autoScroll={autoScroll && !filter && hiddenProtocols.size === 0}
+            onAutoScrollChange={setAutoScroll}
           />
         </div>
 

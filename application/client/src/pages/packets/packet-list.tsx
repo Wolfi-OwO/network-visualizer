@@ -33,6 +33,7 @@ interface PacketListProps {
   selectedId: number | null
   onSelect: (p: Packet) => void
   autoScroll: boolean
+  onAutoScrollChange?: (on: boolean) => void
 }
 
 // Sum of the fixed columns plus a comfortable floor for the flexible Info
@@ -40,7 +41,7 @@ interface PacketListProps {
 // shared scroll container below scrolls it horizontally instead of clipping it.
 const TABLE_MIN_WIDTH = 755
 
-export default function PacketList({ packets, selectedId, onSelect, autoScroll }: PacketListProps) {
+export default function PacketList({ packets, selectedId, onSelect, autoScroll, onAutoScrollChange }: PacketListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -55,6 +56,13 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll }
       <div
         ref={scrollRef}
         className="flex-1 overflow-auto"
+        // Following the tail used to snap back to the bottom on every new packet, so the list could
+        // never be scrolled up. Scrolling away from the bottom now pauses it; reaching the bottom resumes it.
+        onScroll={(e) => {
+          const el = e.currentTarget
+          const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 24
+          if (atBottom !== autoScroll) onAutoScrollChange?.(atBottom)
+        }}
         tabIndex={0}
         role="region"
         aria-label="Captured packets"
