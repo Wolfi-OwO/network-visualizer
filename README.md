@@ -33,7 +33,7 @@ Build topologies with drag-and-drop, watch live packets flow hop-by-hop, inspect
 
 ![NetViz in action — the overview with its live capture rate, the network builder, the packet capture and the CIDR calculator](docs/demo/netviz-demo.gif)
 
-<div align="center"><sub>A 40-second tour of the live site: the overview with its live capture rate, the network builder with the sample network, the packet capture and the CIDR calculator.<br/>Also available as <a href="docs/demo/netviz-demo.mp4">full-resolution video</a> (60 fps).</sub></div>
+<div align="center"><sub>A 35-second tour of the live site: the overview with its live capture rate, the network builder with the sample network, the packet capture and the CIDR calculator.<br/>Also available as <a href="docs/demo/netviz-demo.mp4">full-resolution video</a> (60 fps).</sub></div>
 
 ## Features
 
