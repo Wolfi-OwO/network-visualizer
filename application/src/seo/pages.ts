@@ -9,6 +9,8 @@ export interface PageMeta {
   description: string;
   heading: string;
   intro: string;
+  /** A legal page: gets a head and a heading, but no product structured data. */
+  legal?: boolean;
 }
 
 /**
@@ -62,6 +64,31 @@ export const PAGES: Record<string, PageMeta> = {
     heading: 'CIDR calculator',
     intro:
       'Enter an IPv4 address with a prefix, such as 192.168.10.0/26, to get the network address, broadcast address, usable host range, subnet mask, wildcard mask and the number of hosts. Split the block into smaller subnets or combine blocks into one supernet.',
+  },
+  '/impressum': {
+    title: 'Impressum | NetViz',
+    description:
+      'Impressum von NetViz, dem Netzwerk-Designer und Paketsimulator im Browser: Offenlegung gemäß § 5 E-Commerce-Gesetz (ECG) und § 25 Mediengesetz (MedienG).',
+    heading: 'Impressum',
+    intro: 'Offenlegung gemäß § 5 E-Commerce-Gesetz (ECG) und § 25 Mediengesetz (MedienG).',
+    legal: true,
+  },
+  '/privacy': {
+    title: 'Datenschutzerklärung (Privacy Policy) | NetViz',
+    description:
+      'Datenschutzerklärung von NetViz: welche personenbezogenen Daten verarbeitet werden, wozu und welche Rechte Sie als betroffene Person haben.',
+    heading: 'Datenschutzerklärung (Privacy Policy)',
+    intro:
+      'Welche personenbezogenen Daten NetViz verarbeitet, wozu und welche Rechte Sie als betroffene Person haben.',
+    legal: true,
+  },
+  '/terms': {
+    title: 'Terms of Use (AGB) | NetViz',
+    description:
+      'The terms of use of NetViz, the browser-based network designer and packet simulator: scope of the service, your obligations and liability.',
+    heading: 'Terms of Use (AGB)',
+    intro: 'The terms of use of NetViz, the browser-based network designer and packet simulator.',
+    legal: true,
   },
 };
 

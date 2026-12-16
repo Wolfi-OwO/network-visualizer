@@ -29,7 +29,7 @@ function snapshot(pathname: string): string {
 
 function jsonLd(pathname: string): string {
   const page = PAGES[pathname];
-  if (!page) return '';
+  if (!page || page.legal) return '';
   const graph: object[] = [
     {
       '@type': 'WebApplication',
