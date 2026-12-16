@@ -1,3 +1,7 @@
+## [v2.26.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.26.2) — 2026-12-16
+
+The privacy, impressum and terms pages now carry their own title, description, canonical and heading in the first HTML response.
+
 ## [v2.26.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.26.1) — 2026-12-08
 
 The link-preview image is now served as a real picture. It was an LFS pointer file, so shared links to the site previewed blank.
