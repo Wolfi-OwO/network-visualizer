@@ -25,6 +25,17 @@ describe('seo: renderIndex', () => {
     assert.equal(faq.mainEntity!.length, CIDR_FAQ.length);
   });
 
+  it('gives the legal pages their own head and heading, without product data', () => {
+    for (const p of ['/impressum', '/privacy', '/terms']) {
+      const html = renderIndex(template, p);
+      assert.ok(html.includes(`<title>${PAGES[p]!.title}</title>`), p);
+      assert.ok(html.includes(`href="https://netviz.woofi-developments.at${p}"`), p);
+      assert.ok(html.includes(`<h1>${PAGES[p]!.heading}</h1>`), p);
+      assert.ok(!html.includes('application/ld+json'), p);
+      assert.ok(PAGES[p]!.title.length <= 65, p);
+    }
+  });
+
   it('treats a trailing slash as the same page', () => {
     assert.equal(renderIndex(template, '/cidr/'), renderIndex(template, '/cidr'));
   });
