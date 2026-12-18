@@ -36,6 +36,14 @@ describe('seo: renderIndex', () => {
     }
   });
 
+  it('states the brand entity on the home page and links every public page', () => {
+    const html = renderIndex(template, '/');
+    const json = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)![1]!;
+    const types = (JSON.parse(json)['@graph'] as { '@type': string }[]).map((g) => g['@type']);
+    for (const t of ['WebApplication', 'WebSite', 'Organization']) assert.ok(types.includes(t), t);
+    for (const route of Object.keys(PAGES)) assert.ok(html.includes(`<a href="${route}">`), route);
+  });
+
   it('treats a trailing slash as the same page', () => {
     assert.equal(renderIndex(template, '/cidr/'), renderIndex(template, '/cidr'));
   });
