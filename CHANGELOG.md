@@ -1,3 +1,7 @@
+## [v2.27.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.0) — 2026-12-18
+
+The home page now states NetViz as a product and publisher in structured data, and the first HTML links every public page so crawlers can follow them.
+
 ## [v2.26.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.26.2) — 2026-12-16
 
 The privacy, impressum and terms pages now carry their own title, description, canonical and heading in the first HTML response.
