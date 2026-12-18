@@ -1,3 +1,7 @@
+## [v2.27.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.1) — 2026-12-18
+
+Added llms.txt describing NetViz for AI assistants.
+
 ## [v2.27.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.0) — 2026-12-18
 
 The home page now states NetViz as a product and publisher in structured data, and the first HTML links every public page so crawlers can follow them.
