@@ -1,7 +1,9 @@
+# Base images come from the public ECR mirror of Docker Hub: CI runners share IPs, and Docker Hub answered 429 to
+# anonymous pulls there, which failed the container scan for reasons unrelated to the code.
 # ═══════════════════════════════════════════════════════════════════════════
 # BUILD STAGE — compiles the TypeScript backend and installs dependencies
 # ═══════════════════════════════════════════════════════════════════════════
-FROM node:22-alpine AS build
+FROM public.ecr.aws/docker/library/node:22-alpine AS build
 WORKDIR /app
 
 # Copy package.json + package-lock.json first so npm ci gets cached
@@ -20,7 +22,7 @@ RUN npm run build
 # ═══════════════════════════════════════════════════════════════════════════
 # RUNTIME STAGE — slim image containing only the compiled output + prod deps
 # ═══════════════════════════════════════════════════════════════════════════
-FROM node:22-alpine AS runtime
+FROM public.ecr.aws/docker/library/node:22-alpine AS runtime
 # The base image's own npm carries unpatched dependencies and nothing runs npm after the install below, so it is removed; OS packages are upgraded for the same reason.
 RUN apk upgrade --no-cache
 WORKDIR /app
