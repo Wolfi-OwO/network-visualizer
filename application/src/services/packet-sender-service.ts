@@ -537,6 +537,42 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
     }
     // ── Router / Layer-3 switch ───────────────────────────────────────────────
     else if (node.type === 'router' || node.type === 'l3switch') {
+      // The builder lets a router carry ACL rules, but only firewall nodes used to evaluate them, so a deny rule on a
+      // router never blocked anything. A router follows the same first-match order; unlike a firewall it has no implicit
+      // deny, because a router with one "block A to B" rule must keep forwarding everything else.
+      if (!isDestination && node.config.firewallRules?.length) {
+        const direction = fwDirection(srcIp, dstIp);
+        const aclMatch = checkFirewallRules(
+          node.config.firewallRules,
+          srcIp,
+          dstIp,
+          req.protocol,
+          req.dstPort,
+          direction,
+        );
+        if (aclMatch && aclMatch.action !== 'allow') {
+          const action: HopAction = aclMatch.action === 'drop' ? 'firewall_drop' : 'firewall_deny';
+          const reason = `ACL rule #${aclMatch.rule.priority} "${aclMatch.rule.description}" — ${aclMatch.action.toUpperCase()}`;
+          hops.push({
+            step: i,
+            nodeId: node.id,
+            nodeName,
+            nodeType: node.type,
+            action,
+            detail: `${reason} [${direction}] ${req.protocol.toUpperCase()} ${srcIp} -> ${dstIp}${req.dstPort ? `:${req.dstPort}` : ''}`,
+            firewallRule: aclMatch.rule,
+            ingressInterface: node.config.interfaces?.[0]?.name,
+            latencyMs: hopLatency,
+            edgeId,
+          });
+          blocked = true;
+          blockedAt = nodeName;
+          blockedBy = aclMatch.rule.description;
+          dropType = aclMatch.action === 'drop' ? 'drop' : 'deny';
+          break;
+        }
+      }
+
       const hasTable = (node.config.routingTable?.length ?? 0) > 0;
       const route = pickRoute(node.config.routingTable, dstIp); // longest-prefix match
 
