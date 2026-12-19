@@ -17,6 +17,8 @@ function snapshot(pathname: string): string {
   const page = PAGES[pathname];
   if (!page) return '';
   let html = `<h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>`;
+  if (page.points?.length)
+    html += `<ul>${page.points.map((point) => `<li>${escape(point)}</li>`).join('')}</ul>`;
   if (pathname === '/cidr') {
     for (const section of CIDR_GUIDE)
       html += `<h2>${escape(section.heading)}</h2>${section.paragraphs.map((p) => `<p>${escape(p)}</p>`).join('')}`;
@@ -34,7 +36,7 @@ function snapshot(pathname: string): string {
       .map(([route, meta]) => `<a href="${route}">${escape(meta.heading)}</a>`)
       .join('') +
     '</nav>';
-  return `<div data-prerender style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${html}</div>`;
+  return `<main data-prerender style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${html}</main>`;
 }
 
 function jsonLd(pathname: string): string {
@@ -72,6 +74,7 @@ function jsonLd(pathname: string): string {
         '@id': `${ORIGIN}/#publisher`,
         name: 'Woofi Developments',
         url: 'https://woofi-developments.at/',
+        logo: `${ORIGIN}/apple-touch-icon.png`,
         sameAs: [REPO_URL],
       },
     );
