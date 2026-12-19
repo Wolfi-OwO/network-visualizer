@@ -1,3 +1,7 @@
+## [v2.27.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.3) — 2026-12-19
+
+The first HTML of each public page has one main landmark and one h1; the noscript fallback is a section.
+
 ## [v2.27.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.2) — 2026-12-19
 
 Routers now enforce their ACL rules in the packet simulation (#141). The first HTML of each public page carries a feature list, a main landmark and the Organization logo, and an apple touch icon is served.
