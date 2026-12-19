@@ -5,3 +5,4 @@
 # The link-preview image is served as a plain file: the Docker build checks out without LFS, so an LFS pointer
 # here shipped a 130-byte text file as og-image.png and every shared link previewed blank.
 application/client/public/og-image.png -filter -diff -merge binary
+application/client/public/apple-touch-icon.png -filter -diff -merge binary
