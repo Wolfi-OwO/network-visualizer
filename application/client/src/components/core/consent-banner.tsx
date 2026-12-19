@@ -35,7 +35,7 @@ export default function ConsentBanner() {
             rel="noreferrer"
             className="underline hover:text-[var(--text-primary)]"
           >
-            Learn more
+            Read the privacy notice
           </a>
         </p>
         <div className="flex shrink-0 gap-2">
