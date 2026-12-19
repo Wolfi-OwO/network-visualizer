@@ -1,3 +1,7 @@
+## [v2.27.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.2) — 2026-12-19
+
+Routers now enforce their ACL rules in the packet simulation (#141). The first HTML of each public page carries a feature list, a main landmark and the Organization logo, and an apple touch icon is served.
+
 ## [v2.27.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.1) — 2026-12-18
 
 Added llms.txt describing NetViz for AI assistants.
