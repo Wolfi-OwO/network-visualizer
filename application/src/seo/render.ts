@@ -1,5 +1,7 @@
 import { CIDR_FAQ, CIDR_GUIDE, ORIGIN, PAGES, PREFIX_TABLE } from './pages.js';
 
+const REPO_URL = 'https://github.com/Wolfi-OwO/network-visualizer';
+
 const escape = (text: string): string =>
   text.replace(
     /[&<>"]/g,
@@ -15,6 +17,8 @@ function snapshot(pathname: string): string {
   const page = PAGES[pathname];
   if (!page) return '';
   let html = `<h1>${escape(page.heading)}</h1><p>${escape(page.intro)}</p>`;
+  if (page.points?.length)
+    html += `<ul>${page.points.map((point) => `<li>${escape(point)}</li>`).join('')}</ul>`;
   if (pathname === '/cidr') {
     for (const section of CIDR_GUIDE)
       html += `<h2>${escape(section.heading)}</h2>${section.paragraphs.map((p) => `<p>${escape(p)}</p>`).join('')}`;
@@ -24,7 +28,15 @@ function snapshot(pathname: string): string {
     html += '</tbody></table><h2>Frequently asked questions</h2>';
     for (const f of CIDR_FAQ) html += `<h3>${escape(f.question)}</h3><p>${escape(f.answer)}</p>`;
   }
-  return `<div data-prerender style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${html}</div>`;
+  // Plain links to every public page: the SPA's own navigation is script-rendered, so without these a crawler that
+  // reads only the first HTML has nothing to follow from the home page.
+  html +=
+    '<nav aria-label="NetViz tools">' +
+    Object.entries(PAGES)
+      .map(([route, meta]) => `<a href="${route}">${escape(meta.heading)}</a>`)
+      .join('') +
+    '</nav>';
+  return `<main data-prerender style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${html}</main>`;
 }
 
 function jsonLd(pathname: string): string {
@@ -39,8 +51,33 @@ function jsonLd(pathname: string): string {
       applicationCategory: 'DeveloperApplication',
       operatingSystem: 'Any (runs in the browser)',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+      isAccessibleForFree: true,
+      publisher: { '@id': `${ORIGIN}/#publisher` },
+      sameAs: [REPO_URL],
     },
   ];
+  // The brand entity, stated once on the home page: it is what lets a search for the bare name "netviz" tell this
+  // product apart from the dozen unrelated projects with the same name.
+  if (pathname === '/')
+    graph.push(
+      {
+        '@type': 'WebSite',
+        '@id': `${ORIGIN}/#website`,
+        name: 'NetViz',
+        alternateName: ['NetViz network designer', 'NetViz by Woofi Developments'],
+        url: `${ORIGIN}/`,
+        inLanguage: 'en',
+        publisher: { '@id': `${ORIGIN}/#publisher` },
+      },
+      {
+        '@type': 'Organization',
+        '@id': `${ORIGIN}/#publisher`,
+        name: 'Woofi Developments',
+        url: 'https://woofi-developments.at/',
+        logo: `${ORIGIN}/apple-touch-icon.png`,
+        sameAs: [REPO_URL],
+      },
+    );
   if (pathname === '/cidr')
     graph.push({
       '@type': 'FAQPage',

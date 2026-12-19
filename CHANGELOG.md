@@ -1,3 +1,19 @@
+## [v2.27.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.3) — 2026-12-19
+
+The first HTML of each public page has one main landmark and one h1; the noscript fallback is a section.
+
+## [v2.27.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.2) — 2026-12-19
+
+Routers now enforce their ACL rules in the packet simulation (#141). The first HTML of each public page carries a feature list, a main landmark and the Organization logo, and an apple touch icon is served.
+
+## [v2.27.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.1) — 2026-12-18
+
+Added llms.txt describing NetViz for AI assistants.
+
+## [v2.27.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.0) — 2026-12-18
+
+The home page now states NetViz as a product and publisher in structured data, and the first HTML links every public page so crawlers can follow them.
+
 ## [v2.26.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.26.2) — 2026-12-16
 
 The privacy, impressum and terms pages now carry their own title, description, canonical and heading in the first HTML response.

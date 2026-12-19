@@ -9,6 +9,8 @@ export interface PageMeta {
   description: string;
   heading: string;
   intro: string;
+  /** Short factual points rendered as a list in the prerendered snapshot, for crawlers that read only the first HTML. */
+  points?: string[];
   /** A legal page: gets a head and a heading, but no product structured data. */
   legal?: boolean;
 }
@@ -40,6 +42,13 @@ export const PAGES: Record<string, PageMeta> = {
     heading: 'NetViz, a network designer in your browser',
     intro:
       'Draw routers, switches and hosts on a canvas, send simulated packets across the topology, watch live packet capture and work out subnets with the built-in CIDR calculator.',
+    points: [
+      'Network topology builder: drag routers, switches, firewalls, access points and servers onto a canvas and connect them.',
+      'Live traffic simulation: many labelled packets (DNS, HTTPS, SMTP, SQL, DHCP) animate in parallel, and a DNS lookup precedes the server request, as in a real network.',
+      'Packet capture: follow every packet hop by hop and filter the capture by protocol.',
+      'CIDR calculator: network and broadcast address, usable host range, subnet and wildcard mask, subnet splitting and supernets.',
+      'Free and open source under the MIT licence. It runs in the browser with nothing to install; sign in with Google or Microsoft to save your networks.',
+    ],
   },
   '/network': {
     title: 'Network Topology Builder: Draw and Simulate Networks | NetViz',
@@ -48,6 +57,11 @@ export const PAGES: Record<string, PageMeta> = {
     heading: 'Network topology builder',
     intro:
       'Build a topology by dragging devices onto the canvas and connecting them. Give each interface an address, then send packets to see how they travel.',
+    points: [
+      'Devices: routers, switches, firewalls, access points and servers, drawn as 3D models on a canvas.',
+      'Links and interfaces: connect devices, give every interface an IP address and a mask.',
+      'Save, export and reload a network, and keep versions of it while you work.',
+    ],
   },
   '/packets': {
     title: 'Packet Capture and Simulator in the Browser | NetViz',
@@ -56,6 +70,11 @@ export const PAGES: Record<string, PageMeta> = {
     heading: 'Packet capture and simulator',
     intro:
       'Craft a packet, send it from one device to another and follow it through every hop in the live capture view.',
+    points: [
+      'Pick a protocol (DNS, HTTPS, SMTP, SQL, DHCP and more), a source and a destination, then send.',
+      'Watch the packet cross each device in the live capture view and read its headers at every hop.',
+      'Use it to see how routing, switching and firewall rules behave before you touch a real lab.',
+    ],
   },
   '/cidr': {
     title: 'CIDR Calculator: Subnet Mask, Hosts, Range and Wildcard | NetViz',
@@ -66,7 +85,7 @@ export const PAGES: Record<string, PageMeta> = {
       'Enter an IPv4 address with a prefix, such as 192.168.10.0/26, to get the network address, broadcast address, usable host range, subnet mask, wildcard mask and the number of hosts. Split the block into smaller subnets or combine blocks into one supernet.',
   },
   '/impressum': {
-    title: 'Impressum | NetViz',
+    title: 'Impressum and legal notice | NetViz',
     description:
       'Impressum von NetViz, dem Netzwerk-Designer und Paketsimulator im Browser: Offenlegung gemäß § 5 E-Commerce-Gesetz (ECG) und § 25 Mediengesetz (MedienG).',
     heading: 'Impressum',
