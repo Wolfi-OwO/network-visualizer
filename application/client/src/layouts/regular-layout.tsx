@@ -36,7 +36,7 @@ export default function RegularLayout() {
           />
         )}
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <main className="flex-1 min-w-0 overflow-hidden flex flex-col">
+        <main id="main" className="flex-1 min-w-0 overflow-hidden flex flex-col">
           <Outlet />
         </main>
       </div>
