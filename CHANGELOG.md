@@ -1,3 +1,11 @@
+## [v2.28.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.28.1) — 2026-12-20
+
+## What's Changed
+* NetViz images move to the private GitHub registry by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/163
+
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.28.0...v2.28.1
+
 ## [v2.28.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.28.0) — 2026-12-20
 
 ## What's Changed
