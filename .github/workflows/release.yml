@@ -184,7 +184,7 @@ jobs:
       # when the job is skipped by its `if`, so the caller must grant it — unused here.
       pull-requests: write
 
-  # Stage 2 — build the client + Docker image and push it to ACR as vX.Y.Z.
+  # Stage 2 — build the client + Docker image and push it to GHCR as vX.Y.Z.
   package:
     name: Package
     needs: [sync-version, test]
@@ -195,6 +195,7 @@ jobs:
     secrets: inherit
     permissions:
       contents: read
+      packages: write
 
   # Stage 3 — the go-live gate. The `production` environment's "Required reviewers"
   # rule makes this job wait for a maintainer's approval. deploy.yml then SSHes

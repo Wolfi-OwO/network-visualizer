@@ -79,6 +79,9 @@ jobs:
       tag: ${{ needs.prep.outputs.tag }}
       push_latest: false
     secrets: inherit
+    permissions:
+      contents: read
+      packages: write
 
   # ── Tell the VPS to (re)create this PR's preview container ─────────────────
   preview:

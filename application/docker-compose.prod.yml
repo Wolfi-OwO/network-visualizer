@@ -47,7 +47,7 @@
 #     two slots instead of one.
 
 x-netviz: &netviz-base
-  image: ${ACR_SERVER:-globalcr01.azurecr.io}/network-visualizer:${IMAGE_TAG:-v2.5.2}
+  image: ${REGISTRY:-ghcr.io/wolfi-owo}/network-visualizer:${IMAGE_TAG:-v2.5.2}
   restart: unless-stopped
   env_file:
     - .env

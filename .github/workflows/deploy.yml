@@ -24,7 +24,7 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: "Image tag to deploy (must already be pushed to ACR by package.yml)"
+        description: "Image tag to deploy (must already be pushed to GHCR by package.yml)"
         required: true
         type: string
       environment:
@@ -35,7 +35,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Image tag to deploy (must already be pushed to ACR by package.yml) — dispatch with an older tag to roll back"
+        description: "Image tag to deploy (must already be pushed to GHCR by package.yml) — dispatch with an older tag to roll back"
         required: true
         type: string
       environment:
