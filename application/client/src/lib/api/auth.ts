@@ -15,9 +15,9 @@ export interface ProvidersInfo {
 }
 
 export const auth = {
-  // `silent`: a 401 here just means "not signed in" — handled by AuthProvider,
+  // `silent`: `null` (or an old 401) just means "not signed in" — handled by AuthProvider,
   // so it must not pop the global error overlay.
-  me: () => authApi.get<AuthUser>('/me', { silent: true }),
+  me: () => authApi.get<AuthUser | null>('/me', { silent: true }),
   providers: () => authApi.get<ProvidersInfo>('/providers', { silent: true }),
   devLogin: (email: string, name?: string) => authApi.post<AuthUser>('/dev-login', { email, name }),
   logout: () => authApi.post('/logout'),

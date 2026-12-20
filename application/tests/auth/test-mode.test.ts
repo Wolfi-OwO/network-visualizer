@@ -47,7 +47,7 @@ describe('test mode', () => {
     assert.throws(() => validateConfig(), /TEST_MODE=true is not allowed in production/);
   });
 
-  it('does nothing while it is off: no session is still a 401', async () => {
-    assert.equal((await request(app).get('/auth/me')).status, 401);
+  it('does nothing while it is off: no session is still nobody', async () => {
+    assert.equal((await request(app).get('/auth/me')).body, null);
   });
 });
