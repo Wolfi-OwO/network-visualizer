@@ -12,7 +12,7 @@ export default function AdminLayout() {
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
       <TopNav items={ADMIN_NAV} />
-      <main id="main" className="flex-1 min-h-0 overflow-auto">
+      <main id="main" tabIndex={-1} className="flex-1 min-h-0 overflow-auto">
         <Outlet />
       </main>
       <Footer />
