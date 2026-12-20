@@ -192,4 +192,4 @@ https://github.com/settings/tokens with the `repo` and `workflow` scopes.
 | [`scripts/set-version.mjs`](../scripts/set-version.mjs)                 | Writes the version into every file          |
 | [`scripts/check-version-sync.mjs`](../scripts/check-version-sync.mjs)   | The CI guard against drift                  |
 | [`version.txt`](../version.txt)                                         | The source of truth                         |
-| [`organizational/deploy/README.md`](../organizational/deploy/README.md) | What the deploy step actually does to Azure |
+| [`organizational/deploy/README.md`](../organizational/deploy/README.md) | What the deploy step does on the VPS |
