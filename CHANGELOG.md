@@ -1,3 +1,12 @@
+## [v2.28.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.28.2) — 2026-12-20
+
+## What's Changed
+* Set the OCI image labels on every image build by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/165
+* Lighthouse: no 401 for anonymous visitors, source maps by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/166
+
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.28.1...v2.28.2
+
 ## [v2.28.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.28.1) — 2026-12-20
 
 ## What's Changed
