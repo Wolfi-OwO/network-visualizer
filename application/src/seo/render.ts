@@ -73,7 +73,7 @@ function jsonLd(pathname: string): string {
         '@type': 'Organization',
         '@id': `${ORIGIN}/#publisher`,
         name: 'Woofi Developments',
-        url: 'https://woofi-developments.at/',
+        url: 'https://www.woofi-developments.at/',
         logo: `${ORIGIN}/apple-touch-icon.png`,
         sameAs: [REPO_URL],
       },
