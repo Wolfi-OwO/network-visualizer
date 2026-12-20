@@ -294,7 +294,7 @@
   border-color: var(--accent) !important;
 }
 .react-flow__edge-label {
-  font-size: 10px;
+  font-size: 12px;
   fill: var(--text-secondary);
 }
 
@@ -383,7 +383,7 @@
 /* Hex dump */
 .hex-line {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   white-space: pre;
 }
@@ -488,19 +488,19 @@
 .tree-key {
   color: var(--accent);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .tree-val {
   color: var(--text-primary);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 12px;
   margin-left: 4px;
 }
 .tree-comment {
   color: var(--text-muted);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 12px;
   margin-left: 4px;
 }
 

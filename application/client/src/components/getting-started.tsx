@@ -54,7 +54,7 @@ export function GettingStarted({ tourSeen, builtOwn }: GettingStartedProps) {
         <h2 id="gs-title" className="flex-1 text-sm font-semibold text-[var(--text-primary)]">
           Getting started
         </h2>
-        <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+        <span className="text-xs text-[var(--text-muted)] tabular-nums">
           {finished} of {steps.length}
         </span>
         <button

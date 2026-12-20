@@ -185,7 +185,7 @@ function Readout({
 }) {
   return (
     <div>
-      <dt className="font-mono text-[10px] text-[var(--text-muted)]">
+      <dt className="font-mono text-xs text-[var(--text-muted)]">
         {label}
       </dt>
       <dd className="mt-0.5 font-mono text-lg tabular-nums leading-none text-[var(--text-primary)]">
@@ -345,7 +345,7 @@ export default function DashboardPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8">
         <header className="flex flex-col gap-3 border-b border-[var(--border)] pb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
             <span>{today}</span>
             <span className="flex items-center gap-1.5">
               <span
@@ -382,7 +382,7 @@ export default function DashboardPage() {
           </p>
           {!user && (
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--text-muted)]">
-              <span className="rounded-[3px] border border-[var(--border-strong)] px-1.5 py-0.5 font-mono text-[10px]">
+              <span className="rounded-[3px] border border-[var(--border-strong)] px-1.5 py-0.5 font-mono text-xs">
                 anonymous
               </span>
               Networks you build stay in this browser.
@@ -399,7 +399,7 @@ export default function DashboardPage() {
           <section className="flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-900)] lg:col-span-7">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
               <div className="min-w-0">
-                <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                <p className="font-mono text-xs text-[var(--text-muted)]">
                   {!user && local ? 'Pick up where you left off' : 'Sample network'}
                 </p>
                 <h2 className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
@@ -408,7 +408,7 @@ export default function DashboardPage() {
               </div>
               <Link
                 to="/network"
-                className="flex min-h-8 shrink-0 items-center gap-1 rounded-[4px] border border-[var(--border-strong)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                className="flex min-h-8 shrink-0 items-center gap-1 rounded-[4px] border border-[var(--border-strong)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
                 Open builder <ArrowUpRight size={12} />
               </Link>
@@ -458,7 +458,7 @@ export default function DashboardPage() {
             <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-900)] p-4">
               <div className="flex items-end justify-between gap-3">
                 <div>
-                  <h2 className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+                  <h2 className="flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)]">
                     On the wire
                     <span
                       className="h-[6px] w-[6px] rounded-[1px]"
@@ -471,10 +471,10 @@ export default function DashboardPage() {
                   </h2>
                   <p className="mt-1 font-mono text-2xl leading-none tabular-nums text-[var(--text-primary)]">
                     {live ? rate.toFixed(1) : '–'}
-                    <span className="ml-1 text-[11px] text-[var(--text-muted)]">pkt/s</span>
+                    <span className="ml-1 text-xs text-[var(--text-muted)]">pkt/s</span>
                   </p>
                 </div>
-                <p className="text-right font-mono text-[11px] text-[var(--text-muted)]">
+                <p className="text-right font-mono text-xs text-[var(--text-muted)]">
                   {stats ? `${stats.total.toLocaleString()} captured` : ''}
                 </p>
               </div>
@@ -501,7 +501,7 @@ export default function DashboardPage() {
                     {protocols.map(([proto, count]) => (
                       <li
                         key={proto}
-                        className="flex items-center justify-between font-mono text-[11px]"
+                        className="flex items-center justify-between font-mono text-xs"
                       >
                         <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
                           <span
@@ -521,7 +521,7 @@ export default function DashboardPage() {
             </section>
 
             <nav aria-label="Tools" className="grid gap-2">
-              <p className="font-mono text-[10px] text-[var(--text-muted)]">
+              <p className="font-mono text-xs text-[var(--text-muted)]">
                 Start something
               </p>
               {TOOLS.map(({ to, name, hint, Icon }) => (
@@ -535,7 +535,7 @@ export default function DashboardPage() {
                     <span className="block text-[13px] font-medium text-[var(--text-primary)]">
                       {name}
                     </span>
-                    <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                    <span className="block truncate text-xs text-[var(--text-muted)]">
                       {hint}
                     </span>
                   </span>

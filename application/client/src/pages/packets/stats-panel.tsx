@@ -45,7 +45,7 @@ export default function StatsPanel({ stats }: StatsPanelProps) {
           { label: 'Throughput', value: `${formatBytes(stats.bytesPerSecond)}/s` },
         ].map(({ label, value }) => (
           <div key={label} className="card p-2">
-            <div className="text-[10px] text-[var(--text-muted)] mb-0.5">
+            <div className="text-xs text-[var(--text-muted)] mb-0.5">
               {label}
             </div>
             <div className="text-sm font-mono font-semibold text-[var(--text-primary)]">
@@ -58,7 +58,7 @@ export default function StatsPanel({ stats }: StatsPanelProps) {
       {/* Protocol chart */}
       {chartData.length > 0 && (
         <div>
-          <div className="text-[10px] text-[var(--text-muted)] mb-2">
+          <div className="text-xs text-[var(--text-muted)] mb-2">
             Protocol Distribution
           </div>
           <div className="h-36">
@@ -101,11 +101,11 @@ export default function StatsPanel({ stats }: StatsPanelProps) {
                     className="w-2 h-2 rounded-sm shrink-0"
                     style={{ background: PROTO_COLORS[name] ?? '#3a413b' }}
                   />
-                  <span className="text-[11px] font-mono text-[var(--text-secondary)] flex-1">
+                  <span className="text-xs font-mono text-[var(--text-secondary)] flex-1">
                     {name}
                   </span>
-                  <span className="text-[11px] font-mono text-[var(--text-primary)]">{value}</span>
-                  <span className="text-[10px] text-[var(--text-muted)] w-10 text-right">
+                  <span className="text-xs font-mono text-[var(--text-primary)]">{value}</span>
+                  <span className="text-xs text-[var(--text-muted)] w-10 text-right">
                     {stats.total > 0 ? ((value / stats.total) * 100).toFixed(1) : '0.0'}%
                   </span>
                 </div>

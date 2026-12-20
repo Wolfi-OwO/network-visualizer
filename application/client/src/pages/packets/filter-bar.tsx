@@ -103,7 +103,7 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
       </div>
 
       {isActive && (
-        <div className="text-[10px] text-[var(--accent)] font-mono whitespace-nowrap">
+        <div className="text-xs text-[var(--accent)] font-mono whitespace-nowrap">
           Filter active
         </div>
       )}

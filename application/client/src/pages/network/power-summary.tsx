@@ -18,7 +18,7 @@ export default function PowerSummary({
   const hasSource = nodes.some((n) => ['power_grid', 'generator', 'solar'].includes(n.type))
   const errors = report.alarms.filter((a) => a.severity === 'error').length
   return (
-    <div className="absolute bottom-3 left-3 z-30 w-72 max-w-[calc(100%-1.5rem)] rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-900)] font-mono text-[11px] text-[var(--text-secondary)] shadow-lg">
+    <div className="absolute bottom-3 left-3 z-30 w-72 max-w-[calc(100%-1.5rem)] rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-900)] font-mono text-xs text-[var(--text-secondary)] shadow-lg">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

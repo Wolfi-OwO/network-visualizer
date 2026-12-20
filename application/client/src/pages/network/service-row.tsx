@@ -35,10 +35,10 @@ export function ServiceRow({
           title={svc.enabled ? 'Stop service (close port)' : 'Start service (open port)'}
           className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${svc.enabled ? 'bg-[var(--green)] border-[var(--green)]' : 'bg-transparent border-[var(--bg-600)]'}`}
         />
-        <span className="text-[11px] font-semibold text-[var(--text-primary)] flex-1 truncate">
+        <span className="text-xs font-semibold text-[var(--text-primary)] flex-1 truncate">
           {svc.name || 'service'}
         </span>
-        <span className="badge text-[10px] bg-[var(--bg-700)] text-[var(--text-secondary)] font-mono">
+        <span className="badge text-xs bg-[var(--bg-700)] text-[var(--text-secondary)] font-mono">
           {svc.protocol}/{svc.port}
         </span>
         <button
@@ -71,7 +71,7 @@ export function ServiceRow({
             </Field>
             <Field label="Protocol">
               <select
-                className="select text-[10px] h-6 py-0 px-2 w-full"
+                className="select text-xs h-6 py-0 px-2 w-full"
                 value={svc.protocol}
                 onChange={(e) => upd('protocol', e.target.value)}
               >

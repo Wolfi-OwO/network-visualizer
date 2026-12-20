@@ -226,7 +226,7 @@ export default function GuidedBuild({
             Build <b>TechCorp HQ</b> exactly the way real enterprise sites are layered, from the
             Internet edge inward:
           </p>
-          <p className="font-mono text-[10px] text-[var(--text-secondary)] leading-relaxed">
+          <p className="font-mono text-xs text-[var(--text-secondary)] leading-relaxed">
             {'Internet <-> Edge router <-> Firewall <-> Core switch <-> Access switch <-> Desks'}
           </p>
           <ul className="list-disc list-inside space-y-0.5 text-[var(--text-secondary)]">
@@ -259,11 +259,11 @@ export default function GuidedBuild({
               onClearCanvas()
               setPhase('tasks')
             }}
-            className="btn-primary flex-1 justify-center text-[11px]"
+            className="btn-primary flex-1 justify-center text-xs"
           >
             <Eraser size={12} /> Clear &amp; start building
           </button>
-          <button onClick={() => setPhase('tasks')} className="btn-ghost text-[11px]">
+          <button onClick={() => setPhase('tasks')} className="btn-ghost text-xs">
             Use current canvas
           </button>
         </div>
@@ -284,7 +284,7 @@ export default function GuidedBuild({
         <span className="text-[12px] font-semibold text-[var(--text-primary)] flex-1">
           {allDone ? 'Network complete!' : 'Build your network'}
         </span>
-        <span className="text-[10px] font-mono text-[var(--text-muted)]">
+        <span className="text-xs font-mono text-[var(--text-muted)]">
           {doneCount}/{tasks.length}
         </span>
         <button
@@ -334,7 +334,7 @@ export default function GuidedBuild({
                   )}
                   <span
                     className={[
-                      'text-[11px] font-medium',
+                      'text-xs font-medium',
                       t.done
                         ? 'text-[var(--text-muted)] line-through'
                         : isCurrent
@@ -346,7 +346,7 @@ export default function GuidedBuild({
                   </span>
                 </div>
                 {isCurrent && (
-                  <p className="text-[10px] text-[var(--text-muted)] leading-relaxed mt-1 ml-6">
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed mt-1 ml-6">
                     {t.hint}
                   </p>
                 )}
@@ -356,10 +356,10 @@ export default function GuidedBuild({
 
           {allDone && (
             <div className="mt-2 p-2.5 rounded-md bg-[rgba(94,194,127,0.1)] border border-[var(--green)]/40">
-              <div className="text-[11px] font-semibold text-[var(--green)] flex items-center gap-1.5">
+              <div className="text-xs font-semibold text-[var(--green)] flex items-center gap-1.5">
                 <PartyPopper size={13} /> TechCorp is online!
               </div>
-              <p className="text-[10px] text-[var(--text-secondary)] mt-1 leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
                 You've built a site the way it's really wired: desks on an <b>access switch</b>,
                 servers on the <b>core</b>, a <b>perimeter firewall</b> guarding the LAN behind the{' '}
                 <b>edge router</b>, and a <b>DMZ</b> web server on its own firewall leg. Use{' '}
@@ -370,7 +370,7 @@ export default function GuidedBuild({
               </p>
               <button
                 onClick={onClose}
-                className="btn-success w-full justify-center text-[11px] mt-2"
+                className="btn-success w-full justify-center text-xs mt-2"
               >
                 Finish
               </button>

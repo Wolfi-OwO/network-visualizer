@@ -16,7 +16,7 @@ export default function HexDump({ packet }: HexDumpProps) {
   return (
     <div className="h-full overflow-auto p-2">
       <div className="mb-2 px-1">
-        <span className="text-[10px] text-[var(--text-muted)] font-mono">
+        <span className="text-xs text-[var(--text-muted)] font-mono">
           {packet.capturedLength} bytes captured
         </span>
       </div>

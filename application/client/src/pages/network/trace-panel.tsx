@@ -88,7 +88,7 @@ function HopRow({ hop, active, done }: { hop: TraceHop; active: boolean; done: b
     >
       {/* Step badge */}
       <div
-        className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5"
+        className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5"
         style={{ background: cfg.bg, color: cfg.color }}
       >
         {hop.step}
@@ -98,31 +98,31 @@ function HopRow({ hop, active, done }: { hop: TraceHop; active: boolean; done: b
         {/* Header */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <NodeIcon size={13} color={nm.color} strokeWidth={1.9} />
-          <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+          <span className="text-xs font-semibold text-[var(--text-primary)]">
             {hop.nodeName}
           </span>
           <ArrowRight size={9} className="text-[var(--text-muted)]" />
           <span
-            className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded"
+            className="inline-flex items-center gap-1 text-xs font-mono font-bold px-1.5 py-0.5 rounded"
             style={{ background: cfg.bg, color: cfg.color }}
           >
             <ActionIcon size={10} strokeWidth={2.4} /> {cfg.label}
           </span>
           {hop.latencyMs > 0 && (
-            <span className="text-[10px] font-mono text-[var(--text-muted)] flex items-center gap-0.5 ml-auto">
+            <span className="text-xs font-mono text-[var(--text-muted)] flex items-center gap-0.5 ml-auto">
               <Clock size={8} /> {hop.latencyMs.toFixed(2)}ms
             </span>
           )}
         </div>
 
         {/* Detail */}
-        <p className="text-[10px] text-[var(--text-muted)] mt-0.5 font-mono leading-relaxed">
+        <p className="text-xs text-[var(--text-muted)] mt-0.5 font-mono leading-relaxed">
           {hop.detail}
         </p>
 
         {/* Firewall rule */}
         {hop.firewallRule && (
-          <div className="mt-1 px-2 py-1 rounded text-[10px] font-mono bg-[var(--bg-700)] text-[var(--text-muted)]">
+          <div className="mt-1 px-2 py-1 rounded text-xs font-mono bg-[var(--bg-700)] text-[var(--text-muted)]">
             Rule #{hop.firewallRule.priority}: {hop.firewallRule.description}
           </div>
         )}
@@ -152,7 +152,7 @@ export default function TracePanel({ result, activeStep, onClose }: TracePanelPr
           <span className="text-xs font-semibold text-[var(--text-primary)]">
             {result.success ? 'Delivered' : result.blocked ? 'Blocked' : 'Failed'}
           </span>
-          <span className="text-[10px] text-[var(--text-muted)] font-mono">
+          <span className="text-xs text-[var(--text-muted)] font-mono">
             {result.hops.length} hops · {result.totalLatencyMs.toFixed(2)}ms
           </span>
         </div>
@@ -177,13 +177,13 @@ export default function TracePanel({ result, activeStep, onClose }: TracePanelPr
             ['TTL', String(result.packet.ttl)],
           ].map(([k, v]) => (
             <div key={k} className="flex items-center gap-1">
-              <span className="text-[10px] text-[var(--text-muted)] uppercase">{k}:</span>
-              <span className="text-[10px] font-mono text-[var(--text-primary)]">{v}</span>
+              <span className="text-xs text-[var(--text-muted)] uppercase">{k}:</span>
+              <span className="text-xs font-mono text-[var(--text-primary)]">{v}</span>
             </div>
           ))}
         </div>
         {result.blocked && result.blockedAt && (
-          <div className="mt-1 text-[10px] text-[var(--red)] font-mono">
+          <div className="mt-1 text-xs text-[var(--red)] font-mono">
             Blocked at: {result.blockedAt} — {result.blockedBy}
           </div>
         )}

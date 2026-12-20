@@ -31,14 +31,14 @@ export function FirewallRuleRow({
         ) : (
           <ChevronRight size={10} className="text-[var(--text-muted)]" />
         )}
-        <span className="text-[10px] text-[var(--text-muted)] font-mono w-4">#{rule.priority}</span>
-        <span className={`text-[10px] font-bold ${actionColor} w-10`}>
+        <span className="text-xs text-[var(--text-muted)] font-mono w-4">#{rule.priority}</span>
+        <span className={`text-xs font-bold ${actionColor} w-10`}>
           {rule.action.toUpperCase()}
         </span>
-        <span className="badge text-[10px] bg-[var(--bg-700)] text-[var(--text-secondary)]">
+        <span className="badge text-xs bg-[var(--bg-700)] text-[var(--text-secondary)]">
           {rule.protocol.toUpperCase()}
         </span>
-        <span className="text-[10px] text-[var(--text-muted)] flex-1 truncate">
+        <span className="text-xs text-[var(--text-muted)] flex-1 truncate">
           {rule.description}
         </span>
         <button
@@ -78,7 +78,7 @@ export function FirewallRuleRow({
             </Field>
             <Field label="Action">
               <select
-                className="select text-[10px] h-6 py-0 px-2 w-full"
+                className="select text-xs h-6 py-0 px-2 w-full"
                 value={rule.action}
                 onChange={(e) => upd('action', e.target.value)}
               >
@@ -90,7 +90,7 @@ export function FirewallRuleRow({
             </Field>
             <Field label="Protocol">
               <select
-                className="select text-[10px] h-6 py-0 px-2 w-full"
+                className="select text-xs h-6 py-0 px-2 w-full"
                 value={rule.protocol}
                 onChange={(e) => upd('protocol', e.target.value)}
               >
@@ -122,7 +122,7 @@ export function FirewallRuleRow({
             </Field>
             <Field label="Direction">
               <select
-                className="select text-[10px] h-6 py-0 px-2 w-full"
+                className="select text-xs h-6 py-0 px-2 w-full"
                 value={rule.direction}
                 onChange={(e) => upd('direction', e.target.value)}
               >

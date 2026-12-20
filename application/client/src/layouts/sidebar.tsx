@@ -42,14 +42,14 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
         </div>
         <div>
           <div className="text-sm font-bold text-[var(--text-primary)] leading-none">NetViz</div>
-          <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Network Visualizer</div>
+          <div className="text-xs text-[var(--text-muted)] mt-0.5">Network Visualizer</div>
         </div>
       </div>
 
       {/* Nav */}
       <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
         <div className="px-2 py-1.5 mb-1">
-          <span className="text-[10px] font-semibold text-[var(--text-muted)]">
+          <span className="text-xs font-semibold text-[var(--text-muted)]">
             Tools
           </span>
         </div>
@@ -92,10 +92,10 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
               title="Your data and account"
               className="min-w-0 flex-1 hover:opacity-80"
             >
-              <div className="text-[10px] font-medium text-[var(--text-primary)] truncate">
+              <div className="text-xs font-medium text-[var(--text-primary)] truncate">
                 {user.name}
               </div>
-              <div className="text-[10px] text-[var(--text-muted)] truncate">{user.role}</div>
+              <div className="text-xs text-[var(--text-muted)] truncate">{user.role}</div>
             </NavLink>
             <button
               onClick={() => signOut()}
@@ -114,8 +114,8 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
             className="flex min-h-9 items-center gap-2 w-full px-2 py-1.5 rounded-md bg-[var(--bg-800)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-700)] transition-colors"
           >
             <LogIn size={13} className="text-[var(--accent)]" />
-            <span className="text-[10px] font-medium">Sign in</span>
-            <span className="text-[10px] text-[var(--text-muted)] ml-auto">local workspace</span>
+            <span className="text-xs font-medium">Sign in</span>
+            <span className="text-xs text-[var(--text-muted)] ml-auto">local workspace</span>
           </button>
         )}
       </div>

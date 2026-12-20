@@ -147,7 +147,7 @@ export function BuilderToolbar({
                   : 'Realistic: devices need power from a grid, generator or solar through transformers, breakers and UPS'
               }
               className={[
-                'rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition-colors',
+                'rounded-[3px] px-2 py-0.5 text-xs font-medium transition-colors',
                 difficulty === d
                   ? 'bg-[var(--accent)] text-[var(--bg-950)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
@@ -172,7 +172,7 @@ export function BuilderToolbar({
                 v === '2d' ? 'Flat diagram: edit here' : 'Isometric 3D view of the same network'
               }
               className={[
-                'rounded-[3px] px-2 py-0.5 text-[11px] font-medium transition-colors',
+                'rounded-[3px] px-2 py-0.5 text-xs font-medium transition-colors',
                 viewMode === v
                   ? 'bg-[var(--accent)] text-[var(--bg-950)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
@@ -220,19 +220,19 @@ export function BuilderToolbar({
                   border: '1px solid var(--border)',
                 }}
               >
-                <div className="text-[11px] font-semibold text-[var(--text-secondary)] mb-2">
+                <div className="text-xs font-semibold text-[var(--text-secondary)] mb-2">
                   Live traffic
                 </div>
 
                 <div className="flex items-center gap-1.5 mb-3">
-                  <span className="text-[10px] text-[var(--text-muted)] shrink-0">Volume</span>
+                  <span className="text-xs text-[var(--text-muted)] shrink-0">Volume</span>
                   <div className="flex rounded overflow-hidden border border-white/10 flex-1">
                     {(['low', 'medium', 'high'] as const).map((v) => (
                       <button
                         key={v}
                         onClick={() => setTrafficVolume(v)}
                         className={[
-                          'flex-1 px-2 py-1 text-[10px] font-medium capitalize transition-colors border-r border-white/10 last:border-r-0',
+                          'flex-1 px-2 py-1 text-xs font-medium capitalize transition-colors border-r border-white/10 last:border-r-0',
                           trafficVolume === v
                             ? 'bg-[var(--accent)] text-[var(--bg-950)]'
                             : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/10',
@@ -248,7 +248,7 @@ export function BuilderToolbar({
                   {AMBIENT_PROTOCOLS.map(({ key, label }) => (
                     <label
                       key={key}
-                      className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] cursor-pointer select-none"
+                      className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] cursor-pointer select-none"
                     >
                       <input
                         type="checkbox"

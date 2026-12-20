@@ -73,7 +73,7 @@ export default function ExamplesDialog({
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
                 {ex.description}
               </p>
-              <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
                 <span className="font-mono text-[var(--accent)]">Try</span> {ex.tryThis}
               </p>
               <button

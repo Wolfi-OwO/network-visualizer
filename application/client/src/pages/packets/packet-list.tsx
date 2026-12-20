@@ -93,7 +93,7 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
             {HEADERS.map((h, i) => (
               <div
                 key={h}
-                className="px-2 py-1.5 text-[10px] font-semibold text-[var(--text-muted)] shrink-0 border-r border-[var(--border)] last:border-r-0"
+                className="px-2 py-1.5 text-xs font-semibold text-[var(--text-muted)] shrink-0 border-r border-[var(--border)] last:border-r-0"
                 style={{
                   width: COL_WIDTHS[i],
                   minWidth: COL_WIDTHS[i],
@@ -137,7 +137,7 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
                   {p.ip?.dstIp ?? p.ethernet?.dstMac ?? '—'}
                 </Cell>
                 <Cell width={COL_WIDTHS[4]}>
-                  <span className={['badge text-[10px]', protoBadgeColor(p.protocol)].join(' ')}>
+                  <span className={['badge text-xs', protoBadgeColor(p.protocol)].join(' ')}>
                     {p.protocol}
                   </span>
                 </Cell>
@@ -170,7 +170,7 @@ function Cell({ width, children, mono, flex, truncate }: CellProps) {
   return (
     <div
       className={[
-        'px-2 py-0.5 text-[11px] border-r border-[var(--border)]/20 last:border-r-0 shrink-0',
+        'px-2 py-0.5 text-xs border-r border-[var(--border)]/20 last:border-r-0 shrink-0',
         mono ? 'font-mono' : '',
         truncate ? 'overflow-hidden text-ellipsis whitespace-nowrap' : 'whitespace-nowrap',
         'text-[var(--text-primary)]',

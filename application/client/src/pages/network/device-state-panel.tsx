@@ -23,11 +23,11 @@ function Section({
 }) {
   return (
     <div className="mb-3">
-      <div className="text-[10px] text-[var(--text-muted)] mb-1">
+      <div className="text-xs text-[var(--text-muted)] mb-1">
         {title}
       </div>
-      <div className="text-[10px] font-mono text-[var(--green)] mb-1">$ {cmd}</div>
-      <div className="font-mono text-[11px] text-[var(--text-secondary)] overflow-x-auto">
+      <div className="text-xs font-mono text-[var(--green)] mb-1">$ {cmd}</div>
+      <div className="font-mono text-xs text-[var(--text-secondary)] overflow-x-auto">
         {children}
       </div>
     </div>
@@ -318,17 +318,17 @@ export default function DeviceStatePanel({
         {config && (
           <div className="mb-1">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] text-[var(--text-muted)]">
+              <span className="text-xs text-[var(--text-muted)]">
                 Running config
               </span>
               <button
                 onClick={() => downloadText(`${report?.hostname ?? 'device'}.cfg`, config)}
-                className="text-[10px] flex items-center gap-1 text-[var(--accent)] hover:underline"
+                className="text-xs flex items-center gap-1 text-[var(--accent)] hover:underline"
               >
                 <Download size={10} /> download
               </button>
             </div>
-            <pre className="font-mono text-[10px] leading-snug text-[var(--text-secondary)] bg-[var(--bg-950)] rounded p-2 overflow-x-auto whitespace-pre">
+            <pre className="font-mono text-xs leading-snug text-[var(--text-secondary)] bg-[var(--bg-950)] rounded p-2 overflow-x-auto whitespace-pre">
               {config}
             </pre>
           </div>

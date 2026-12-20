@@ -252,7 +252,7 @@ export default function PacketCapturePage() {
                 key={t.id}
                 onClick={() => setBottomTab(t.id)}
                 className={[
-                  'flex items-center gap-1.5 px-3 py-2 text-[11px] font-medium border-b-2 transition-colors',
+                  'flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors',
                   bottomTab === t.id
                     ? 'border-[var(--accent)] text-[var(--accent)]'
                     : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]',

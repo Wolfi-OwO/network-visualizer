@@ -28,7 +28,7 @@ export function InterfaceRow({
         ) : (
           <ChevronRight size={10} className="text-[var(--text-muted)]" />
         )}
-        <span className="text-[11px] font-mono font-semibold text-[var(--text-primary)] flex-1">
+        <span className="text-xs font-mono font-semibold text-[var(--text-primary)] flex-1">
           {iface.name || 'eth?'}
         </span>
         <button
@@ -36,7 +36,7 @@ export function InterfaceRow({
             e.stopPropagation()
             onUpdate({ ...iface, status: iface.status === 'up' ? 'down' : 'up' })
           }}
-          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${iface.status === 'up' ? 'bg-[rgba(94,194,127,0.2)] text-[var(--green)]' : 'bg-[rgba(239,107,95,0.2)] text-[var(--red)]'}`}
+          className={`text-xs font-bold px-1.5 py-0.5 rounded ${iface.status === 'up' ? 'bg-[rgba(94,194,127,0.2)] text-[var(--green)]' : 'bg-[rgba(239,107,95,0.2)] text-[var(--red)]'}`}
         >
           {iface.status.toUpperCase()}
         </button>
@@ -136,7 +136,7 @@ export function RouteRow({
     <tr className="border-b border-[var(--border)]/30 hover:bg-[var(--bg-700)] group">
       <td className="px-1 py-1">
         <input
-          className="input text-[10px] h-5 py-0 px-1 font-mono w-full"
+          className="input text-xs h-5 py-0 px-1 font-mono w-full"
           value={route.destination}
           onChange={(e) => upd('destination', e.target.value)}
           placeholder="0.0.0.0"
@@ -144,7 +144,7 @@ export function RouteRow({
       </td>
       <td className="px-1 py-1">
         <input
-          className="input text-[10px] h-5 py-0 px-1 font-mono w-full"
+          className="input text-xs h-5 py-0 px-1 font-mono w-full"
           value={route.mask}
           onChange={(e) => upd('mask', e.target.value)}
           placeholder="0.0.0.0"
@@ -152,7 +152,7 @@ export function RouteRow({
       </td>
       <td className="px-1 py-1">
         <input
-          className="input text-[10px] h-5 py-0 px-1 font-mono w-full"
+          className="input text-xs h-5 py-0 px-1 font-mono w-full"
           value={route.gateway}
           onChange={(e) => upd('gateway', e.target.value)}
           placeholder="10.0.0.1"
@@ -160,7 +160,7 @@ export function RouteRow({
       </td>
       <td className="px-1 py-1">
         <input
-          className="input text-[10px] h-5 py-0 px-1 font-mono w-full"
+          className="input text-xs h-5 py-0 px-1 font-mono w-full"
           value={route.interface}
           onChange={(e) => upd('interface', e.target.value)}
           placeholder="eth0"
@@ -168,7 +168,7 @@ export function RouteRow({
       </td>
       <td className="px-1 py-1">
         <input
-          className="input text-[10px] h-5 py-0 px-1 font-mono w-12"
+          className="input text-xs h-5 py-0 px-1 font-mono w-12"
           type="number"
           value={route.metric}
           onChange={(e) => upd('metric', parseInt(e.target.value) || 0)}
@@ -176,7 +176,7 @@ export function RouteRow({
       </td>
       <td className="px-1 py-1">
         <select
-          className="select text-[10px] h-5 py-0 px-1"
+          className="select text-xs h-5 py-0 px-1"
           value={route.type}
           onChange={(e) => upd('type', e.target.value)}
         >
