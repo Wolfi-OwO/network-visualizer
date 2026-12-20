@@ -1,3 +1,11 @@
+## [v2.27.5](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.5) — 2026-12-20
+
+## What's Changed
+* Made the main landmark focusable for the skip link by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/159
+
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.27.4...v2.27.5
+
 ## [v2.27.4](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.4) — 2026-12-20
 
 ## What's Changed
