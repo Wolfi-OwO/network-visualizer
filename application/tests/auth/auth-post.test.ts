@@ -16,7 +16,7 @@ describe('auth: POST (sessions, RBAC, isolation, audit)', () => {
     assert.equal(audit.status, 200);
     assert.ok(Array.isArray(audit.body.items));
     assert.equal((await agent.post('/auth/logout')).status, 200);
-    assert.equal((await agent.get('/auth/me')).status, 401);
+    assert.equal((await agent.get('/auth/me')).body, null);
   });
 
   it("each account's topologies are stored independently", async () => {

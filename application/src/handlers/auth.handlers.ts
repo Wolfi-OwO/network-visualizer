@@ -11,7 +11,7 @@ import {
   microsoftProfile,
   type PublicUser,
 } from '../services/auth-service.js';
-import { BadRequestError, NotFoundError, UnauthorizedError } from '../lib/errors.js';
+import { BadRequestError, NotFoundError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import {
   withLinks,
@@ -49,9 +49,13 @@ export function providers(_req: Request, res: Response): void {
   );
 }
 
-// GET /auth/me — current user (or 401).
+// GET /auth/me — current user, or `null` when nobody is signed in. The page asks on every load, also for anonymous
+// visitors; a 401 would show as a red console error on every first visit.
 export async function me(req: Request, res: Response): Promise<void> {
-  if (!req.user) throw new UnauthorizedError('Not signed in');
+  if (!req.user) {
+    res.json(null);
+    return;
+  }
   const user = await getUserById(req.user.id);
   if (!user) throw new NotFoundError('User not found');
   res.json(withLinks(user as object, authMeLinks()));

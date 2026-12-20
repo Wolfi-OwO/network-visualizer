@@ -25,6 +25,8 @@ export default defineConfig({
     // Content-Security-Policy (font-src 'self') refuses data: fonts, so those weights never loaded and the
     // console showed one blocked-font error per file on every page. Emitting them as files keeps the policy strict.
     assetsInlineLimit: 0,
+    // Lighthouse flags a large script without a source map.
+    sourcemap: true,
   },
   server: {
     port: 5173,

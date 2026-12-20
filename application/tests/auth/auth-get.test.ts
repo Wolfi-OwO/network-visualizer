@@ -10,8 +10,10 @@ describe('auth: GET', () => {
     assert.ok(res.body._links.self);
   });
 
-  it('GET /auth/me without a session -> 401', async () => {
-    assert.equal((await request(app).get('/auth/me')).status, 401);
+  it('GET /auth/me without a session -> 200 null', async () => {
+    const res = await request(app).get('/auth/me');
+    assert.equal(res.status, 200);
+    assert.equal(res.body, null);
   });
 
   it('GET /auth/me with a session carries _links', async () => {
