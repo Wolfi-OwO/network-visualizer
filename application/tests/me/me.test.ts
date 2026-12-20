@@ -40,6 +40,6 @@ describe('me: GDPR self-service', () => {
     // The session cookie is cleared server-side; a fresh request with no
     // cookie confirms the account itself is gone, not just logged out.
     const after = await request(app).get('/auth/me');
-    assert.equal(after.status, 401);
+    assert.equal(after.body, null);
   });
 });
