@@ -173,7 +173,7 @@ network-visualizer/
 │  ├─ adr/                      # architecture decision records (why things are the way they are)
 │  └─ use-cases/                # use-case diagrams & requirements (UML)
 ├─ organizational/              # roles, admin guide, access control, account lifecycle
-│  └─ deploy/                   # production deployment runbook — still describes the old Azure Container Apps setup; the app itself now deploys over SSH to a Contabo VPS (see .github/workflows/deploy.yml)
+│  └─ deploy/                   # production deployment runbook (VPS, GHCR, blue/green)
 ├─ todo/                        # the backlog: roadmap, features, tech debt, docs gaps
 ├─ scripts/                     # repo tooling (check-version-sync.mjs)
 ├─ .github/workflows/           # lint.yml · ci.yml (build + test) · package.yml · deploy.yml · pr-preview.yml · pr-preview-teardown.yml · release.yml
@@ -261,7 +261,7 @@ The full process — including what happens if a release half-fails, and how to 
 | [docs/use-cases/](docs/use-cases/README.md)                        | Use-case diagrams & descriptions (actors, flows, UML) + requirements                                                                                                                         |
 | [application/README.md](application/README.md)                     | Backend package: layout, scripts, configuration                                                                                                                                              |
 | [application/client/README.md](application/client/README.md)       | Frontend package: layout, scripts, dev proxy                                                                                                                                                 |
-| [organizational/deploy/README.md](organizational/deploy/README.md) | Production deployment runbook (currently describes the retired Azure Container Apps setup — real deploy mechanism is `.github/workflows/deploy.yml` + `application/docker-compose.prod.yml`) |
+| [organizational/deploy/README.md](organizational/deploy/README.md) | Production deployment runbook: GHCR image, SSH forced command, blue/green roll-out |
 | [organizational/README.md](organizational/README.md)               | Identity, roles & permissions, admin guide, account lifecycle                                                                                                                                |
 | [todo/](todo/README.md)                                            | The backlog — roadmap, planned features, known tech debt                                                                                                                                     |
 | [SECURITY.md](SECURITY.md)                                         | Security model and how to report a vulnerability                                                                                                                                             |
