@@ -122,14 +122,14 @@ export default function VersionsPanel({
             key={v.id}
             className="flex items-center gap-2 px-3 py-2 border-b border-[var(--border)]/50"
           >
-            <div className="flex items-center justify-center w-7 h-7 rounded-md bg-[var(--bg-800)] text-[11px] font-mono text-[var(--accent)] shrink-0">
+            <div className="flex items-center justify-center w-7 h-7 rounded-md bg-[var(--bg-800)] text-xs font-mono text-[var(--accent)] shrink-0">
               v{v.version}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] text-[var(--text-primary)] truncate">
+              <div className="text-xs text-[var(--text-primary)] truncate">
                 {v.label || v.name}
               </div>
-              <div className="text-[10px] text-[var(--text-muted)] font-mono">
+              <div className="text-xs text-[var(--text-muted)] font-mono">
                 {v.nodeCount} nodes · {v.edgeCount} links · {ago(v.createdAt)}
               </div>
             </div>
@@ -137,7 +137,7 @@ export default function VersionsPanel({
               onClick={() => restore(v.id)}
               disabled={busy}
               title="Restore this snapshot"
-              className="flex items-center gap-1 text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] shrink-0"
+              className="flex items-center gap-1 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)] shrink-0"
             >
               <RotateCcw size={11} /> Restore
             </button>

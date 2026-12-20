@@ -16,7 +16,7 @@ export function DnsRecordRow({
     <tr className="border-b border-[var(--border)]/30 hover:bg-[var(--bg-700)] group">
       <td className="px-1 py-1">
         <input
-          className="input text-[10px] h-5 py-0 px-1 font-mono w-full"
+          className="input text-xs h-5 py-0 px-1 font-mono w-full"
           value={record.hostname}
           onChange={(e) => upd('hostname', e.target.value)}
           placeholder="www.site.com"
@@ -24,7 +24,7 @@ export function DnsRecordRow({
       </td>
       <td className="px-1 py-1">
         <select
-          className="select text-[10px] h-5 py-0 px-1"
+          className="select text-xs h-5 py-0 px-1"
           value={record.type}
           onChange={(e) => upd('type', e.target.value as DnsRecordType)}
         >
@@ -37,7 +37,7 @@ export function DnsRecordRow({
       </td>
       <td className="px-1 py-1">
         <input
-          className="input text-[10px] h-5 py-0 px-1 font-mono w-full"
+          className="input text-xs h-5 py-0 px-1 font-mono w-full"
           value={record.value}
           onChange={(e) => upd('value', e.target.value)}
           placeholder="10.0.0.5"
@@ -45,7 +45,7 @@ export function DnsRecordRow({
       </td>
       <td className="px-1 py-1">
         <input
-          className="input text-[10px] h-5 py-0 px-1 font-mono w-14"
+          className="input text-xs h-5 py-0 px-1 font-mono w-14"
           type="number"
           value={record.ttl}
           onChange={(e) => upd('ttl', parseInt(e.target.value) || 0)}

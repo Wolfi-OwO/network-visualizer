@@ -39,7 +39,7 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>Almost every real enterprise site follows the same chain, from the outside in:</p>
-        <p className="mt-2 font-mono text-[11px] text-[var(--text-secondary)] leading-relaxed">
+        <p className="mt-2 font-mono text-xs text-[var(--text-secondary)] leading-relaxed">
           {'Internet <-> Edge router <-> Firewall <-> Core switch <-> Access switch <-> Devices'}
         </p>
         <ul className="mt-2 space-y-1 list-disc list-inside text-[var(--text-secondary)]">
@@ -147,7 +147,7 @@ const STEPS: Step[] = [
           Power a client on and — if it's wired to a network with a <b>DHCP server</b> — it
           automatically broadcasts a real <b>DORA</b> exchange:
         </p>
-        <p className="mt-1 font-mono text-[11px] text-[var(--text-secondary)]">
+        <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
           {'Discover -> Offer -> Request -> ACK'}
         </p>
         <p className="mt-2">
@@ -506,7 +506,7 @@ export default function Tutorial({
                 finish()
                 onStartBuild()
               }}
-              className="btn-success w-full justify-center text-[11px]"
+              className="btn-success w-full justify-center text-xs"
             >
               <GraduationCap size={12} /> Build it yourself — guided exercise
             </button>
@@ -547,7 +547,7 @@ export default function Tutorial({
             id="tour-step"
             value={i}
             onChange={(e) => setI(Number(e.target.value))}
-            className="h-7 w-28 shrink-0 truncate rounded border border-[var(--border)] bg-[var(--bg-800)] px-1 font-mono text-[10px] text-[var(--text-muted)]"
+            className="h-7 w-28 shrink-0 truncate rounded border border-[var(--border)] bg-[var(--bg-800)] px-1 font-mono text-xs text-[var(--text-muted)]"
           >
             {STEPS.map((step, idx) => (
               <option key={idx} value={idx}>
@@ -559,19 +559,19 @@ export default function Tutorial({
           {!isFirst && (
             <button
               onClick={() => setI((v) => v - 1)}
-              className="btn-ghost shrink-0 text-[11px] h-7 px-2.5"
+              className="btn-ghost shrink-0 text-xs h-7 px-2.5"
             >
               <ChevronLeft size={12} /> Back
             </button>
           )}
           {isLast ? (
-            <button onClick={finish} className="btn-primary shrink-0 text-[11px] h-7 px-3">
+            <button onClick={finish} className="btn-primary shrink-0 text-xs h-7 px-3">
               Got it
             </button>
           ) : (
             <button
               onClick={() => setI((v) => v + 1)}
-              className="btn-primary shrink-0 text-[11px] h-7 px-3"
+              className="btn-primary shrink-0 text-xs h-7 px-3"
             >
               Next <ChevronRight size={12} />
             </button>

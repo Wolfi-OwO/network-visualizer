@@ -31,7 +31,7 @@ function CopyBtn({ value }: { value: string }) {
         setCopied(true)
         setTimeout(() => setCopied(false), 1500)
       }}
-      className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-700)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:scale-105 transition-[color,background-color,border-color,box-shadow,transform,opacity] ml-1 font-mono"
+      className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded bg-[var(--bg-700)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:scale-105 transition-[color,background-color,border-color,box-shadow,transform,opacity] ml-1 font-mono"
       title={copied ? 'Copied' : 'Copy'}
     >
       {copied ? (
@@ -50,7 +50,7 @@ function CopyBtn({ value }: { value: string }) {
 function BinaryDisplay({ binary, prefix }: { binary: string; prefix: number }) {
   const parts = binary.split('.')
   return (
-    <div className="font-mono text-[11px] flex gap-1">
+    <div className="font-mono text-xs flex gap-1">
       {parts.map((octet, i) => (
         <span key={i}>
           {i > 0 && <span className="text-[var(--text-muted)]">.</span>}
@@ -87,8 +87,8 @@ function ResultRow({
 }) {
   return (
     <div className="flex items-center gap-2 py-1.5 border-b border-[var(--border)]/50 last:border-0">
-      <span className="text-[11px] text-[var(--text-muted)] w-40 shrink-0">{label}</span>
-      <span className={`text-[11px] text-[var(--text-primary)] flex-1 ${mono ? 'font-mono' : ''}`}>
+      <span className="text-xs text-[var(--text-muted)] w-40 shrink-0">{label}</span>
+      <span className={`text-xs text-[var(--text-primary)] flex-1 ${mono ? 'font-mono' : ''}`}>
         {String(value)}
         {copyable && <CopyBtn value={String(value)} />}
       </span>
@@ -201,7 +201,7 @@ export default function CIDRCalculatorPage() {
 
           {/* Presets */}
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] text-[var(--text-muted)]">Presets:</span>
+            <span className="text-xs text-[var(--text-muted)]">Presets:</span>
             {PRESETS.map((p) => (
               <button
                 key={p}
@@ -209,7 +209,7 @@ export default function CIDRCalculatorPage() {
                   dispatch({ type: 'set', key: 'input', value: p })
                   calculate(p)
                 }}
-                className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white/5 text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-white/10 hover:border-white/20 transition-[color,background-color,border-color,box-shadow,transform,opacity] border border-white/10 active:scale-[0.97]"
+                className="text-xs font-mono px-2 py-0.5 rounded-md bg-white/5 text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-white/10 hover:border-white/20 transition-[color,background-color,border-color,box-shadow,transform,opacity] border border-white/10 active:scale-[0.97]"
               >
                 {p}
               </button>
@@ -270,22 +270,22 @@ export default function CIDRCalculatorPage() {
                 <ResultRow label="Prefix Length" value={`/${result.cidrPrefix}`} mono />
 
                 <div className="pt-2 space-y-1.5">
-                  <div className="text-[10px] text-[var(--text-muted)]">Binary Representation</div>
+                  <div className="text-xs text-[var(--text-muted)]">Binary Representation</div>
                   <div className="space-y-1">
                     <div>
-                      <span className="text-[10px] text-[var(--text-muted)] block mb-0.5">
+                      <span className="text-xs text-[var(--text-muted)] block mb-0.5">
                         IP Address
                       </span>
                       <BinaryDisplay binary={result.binaryIpAddress} prefix={result.cidrPrefix} />
                     </div>
                     <div>
-                      <span className="text-[10px] text-[var(--text-muted)] block mb-0.5">
+                      <span className="text-xs text-[var(--text-muted)] block mb-0.5">
                         Subnet Mask
                       </span>
                       <BinaryDisplay binary={result.binarySubnetMask} prefix={result.cidrPrefix} />
                     </div>
                     <div>
-                      <span className="text-[10px] text-[var(--text-muted)] block mb-0.5">
+                      <span className="text-xs text-[var(--text-muted)] block mb-0.5">
                         Network Address
                       </span>
                       <BinaryDisplay
@@ -293,7 +293,7 @@ export default function CIDRCalculatorPage() {
                         prefix={result.cidrPrefix}
                       />
                     </div>
-                    <div className="text-[10px] text-[var(--text-muted)] mt-1 flex gap-3">
+                    <div className="text-xs text-[var(--text-muted)] mt-1 flex gap-3">
                       <span className="inline-flex items-center gap-1">
                         <span className="inline-block w-2 h-2 rounded-sm bg-[var(--accent)]" />{' '}
                         Network bits
@@ -319,10 +319,10 @@ export default function CIDRCalculatorPage() {
                   style={{ width: `${(result.cidrPrefix / 32) * 100}%` }}
                 />
                 <div className="absolute inset-0 flex items-center justify-between px-3">
-                  <span className="text-[10px] font-mono text-[var(--text-primary)]">
+                  <span className="text-xs font-mono text-[var(--text-primary)]">
                     {result.networkAddress}
                   </span>
-                  <span className="text-[10px] font-mono text-[var(--text-primary)]">
+                  <span className="text-xs font-mono text-[var(--text-primary)]">
                     {result.broadcastAddress}
                   </span>
                 </div>
@@ -330,13 +330,13 @@ export default function CIDRCalculatorPage() {
               <div className="flex items-center gap-4 mt-2">
                 <div className="flex items-center gap-1.5">
                   <div className="w-3 h-3 rounded bg-[var(--accent)] opacity-30" />
-                  <span className="text-[10px] text-[var(--text-muted)]">
+                  <span className="text-xs text-[var(--text-muted)]">
                     Network portion (/{result.cidrPrefix})
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <div className="w-3 h-3 rounded bg-[var(--bg-600)]" />
-                  <span className="text-[10px] text-[var(--text-muted)]">
+                  <span className="text-xs text-[var(--text-muted)]">
                     Host portion ({32 - result.cidrPrefix} bits ={' '}
                     {result.usableHosts.toLocaleString()} hosts)
                   </span>
@@ -394,7 +394,7 @@ export default function CIDRCalculatorPage() {
 
               {showSubnets && subnets.length > 0 && (
                 <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-[11px]">
+                  <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-[var(--border)]">
                         {[
@@ -408,7 +408,7 @@ export default function CIDRCalculatorPage() {
                         ].map((h) => (
                           <th
                             key={h}
-                            className="px-2 py-1.5 text-left text-[var(--text-muted)] font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap"
+                            className="px-2 py-1.5 text-left text-[var(--text-muted)] font-semibold uppercase text-xs tracking-wider whitespace-nowrap"
                           >
                             {h}
                           </th>
@@ -505,13 +505,13 @@ export default function CIDRCalculatorPage() {
 
           {supernetResult && (
             <div className="mt-3 p-3 bg-[var(--bg-800)] rounded border border-[var(--border)]">
-              <div className="text-[10px] text-[var(--text-muted)] mb-1">
+              <div className="text-xs text-[var(--text-muted)] mb-1">
                 Smallest common supernet:
               </div>
               <div className="font-mono text-sm text-[var(--accent)]">
                 {supernetResult.networkAddress}/{supernetResult.cidrPrefix}
               </div>
-              <div className="text-[11px] text-[var(--text-muted)] mt-1">
+              <div className="text-xs text-[var(--text-muted)] mt-1">
                 Mask: {supernetResult.subnetMask} — {supernetResult.usableHosts.toLocaleString()}{' '}
                 usable hosts
               </div>

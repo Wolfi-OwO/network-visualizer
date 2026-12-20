@@ -138,14 +138,14 @@ export default function PacketSender({
         {/* Label */}
         <div className="flex items-center gap-1.5 shrink-0">
           <Zap size={12} className="text-[var(--yellow)]" />
-          <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+          <span className="text-xs font-semibold text-[var(--text-secondary)]">
             Send Packet
           </span>
         </div>
 
         {/* Source */}
         <div className="flex items-center gap-1 min-w-0">
-          <span className="text-[10px] text-[var(--text-muted)] shrink-0">From</span>
+          <span className="text-xs text-[var(--text-muted)] shrink-0">From</span>
           <SelectMenu
             className="text-xs w-40"
             value={srcId}
@@ -162,7 +162,7 @@ export default function PacketSender({
 
         {/* Destination */}
         <div className="flex items-center gap-1 min-w-0">
-          <span className="text-[10px] text-[var(--text-muted)] shrink-0">To</span>
+          <span className="text-xs text-[var(--text-muted)] shrink-0">To</span>
           <SelectMenu
             className="text-xs w-40"
             value={dstId}
@@ -218,7 +218,7 @@ export default function PacketSender({
                   <button
                     key={p.label}
                     onClick={() => applyPreset(p.port, p.proto)}
-                    className="block w-full text-left px-2 py-1 rounded-md text-[11px] font-mono text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)] transition-colors"
+                    className="block w-full text-left px-2 py-1 rounded-md text-xs font-mono text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)] transition-colors"
                   >
                     {p.label}
                   </button>
@@ -230,7 +230,7 @@ export default function PacketSender({
 
         {/* TTL */}
         <div className="flex items-center gap-1">
-          <span className="text-[10px] text-[var(--text-muted)] shrink-0">TTL</span>
+          <span className="text-xs text-[var(--text-muted)] shrink-0">TTL</span>
           <input
             className="input h-7 w-12 font-mono text-xs"
             value={ttl}
@@ -265,7 +265,7 @@ export default function PacketSender({
               key={p.ms}
               onClick={() => onSpeedChange(p.ms)}
               className={[
-                'px-2 py-0.5 text-[10px] font-medium transition-colors border-r border-[var(--border)] last:border-r-0',
+                'px-2 py-0.5 text-xs font-medium transition-colors border-r border-[var(--border)] last:border-r-0',
                 animSpeed === p.ms
                   ? 'bg-[var(--accent)] text-[var(--bg-950)]'
                   : 'bg-[var(--bg-800)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-700)]',
@@ -280,7 +280,7 @@ export default function PacketSender({
         {isAnimating && (
           <button
             onClick={onPauseToggle}
-            className={['btn h-6 px-2 text-[10px]', isPaused ? 'btn-primary' : 'btn-ghost'].join(
+            className={['btn h-6 px-2 text-xs', isPaused ? 'btn-primary' : 'btn-ghost'].join(
               ' ',
             )}
             title={isPaused ? 'Resume animation' : 'Pause animation'}
@@ -292,7 +292,7 @@ export default function PacketSender({
       </div>
 
       {/* Error */}
-      {error && <span className="text-[11px] text-[var(--red)] font-mono">{error}</span>}
+      {error && <span className="text-xs text-[var(--red)] font-mono">{error}</span>}
     </div>
   )
 }

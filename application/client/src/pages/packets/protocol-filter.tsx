@@ -42,20 +42,20 @@ export default function ProtocolFilter({
   return (
     <div className="relative shrink-0">
       <div className="flex items-center gap-1.5 px-4 py-1.5 bg-[var(--bg-900)] border-b border-[var(--glass-border)] overflow-x-auto">
-        <span className="text-[10px] font-semibold text-[var(--text-muted)] shrink-0 mr-1">
+        <span className="text-xs font-semibold text-[var(--text-muted)] shrink-0 mr-1">
           Protocols
         </span>
 
         <button
           onClick={onAll}
-          className="text-[10px] px-1.5 py-0.5 rounded text-[var(--text-secondary)] hover:bg-[var(--bg-700)] shrink-0 flex items-center gap-1"
+          className="text-xs px-1.5 py-0.5 rounded text-[var(--text-secondary)] hover:bg-[var(--bg-700)] shrink-0 flex items-center gap-1"
           title="Show all"
         >
           <Eye size={10} /> All
         </button>
         <button
           onClick={onNone}
-          className="text-[10px] px-1.5 py-0.5 rounded text-[var(--text-secondary)] hover:bg-[var(--bg-700)] shrink-0 flex items-center gap-1"
+          className="text-xs px-1.5 py-0.5 rounded text-[var(--text-secondary)] hover:bg-[var(--bg-700)] shrink-0 flex items-center gap-1"
           title="Hide all"
         >
           <EyeOff size={10} /> None
@@ -71,7 +71,7 @@ export default function ProtocolFilter({
               key={id}
               onClick={() => onToggle(id)}
               title={`${on ? 'Hide' : 'Show'} ${id}`}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-medium font-mono whitespace-nowrap shrink-0 transition-colors border hover:border-[var(--text-muted)]"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-xs font-medium font-mono whitespace-nowrap shrink-0 transition-colors border hover:border-[var(--text-muted)]"
               style={{
                 background: on ? 'var(--bg-800)' : 'transparent',
                 borderColor: on ? 'var(--border-strong)' : 'var(--border)',

@@ -369,7 +369,7 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
       </div>
       {help && (
         <div
-          className="absolute right-14 top-3 z-10 w-72 max-w-[calc(100%-5rem)] rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-900)] p-3 text-[11px] leading-relaxed text-[var(--text-secondary)] shadow-lg"
+          className="absolute right-14 top-3 z-10 w-72 max-w-[calc(100%-5rem)] rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-900)] p-3 text-xs leading-relaxed text-[var(--text-secondary)] shadow-lg"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <div className="mb-1.5 flex items-center justify-between font-semibold text-[var(--text-primary)]">

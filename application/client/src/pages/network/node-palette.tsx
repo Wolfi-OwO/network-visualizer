@@ -22,7 +22,7 @@ export default function NodePalette({ onDragStart, onActivate, showPower }: Node
       <div className="flex-1 overflow-y-auto p-2 space-y-3">
         {categories.map(({ category, types }) => (
           <div key={category} className="space-y-1.5">
-            <div className="text-[10px] font-semibold text-[var(--text-muted)] px-1 pb-0.5">
+            <div className="text-xs font-semibold text-[var(--text-muted)] px-1 pb-0.5">
               {category}
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -55,7 +55,7 @@ export default function NodePalette({ onDragStart, onActivate, showPower }: Node
                   />
                   <Icon size={16} color={m.color} strokeWidth={1.75} className="shrink-0" />
                   <div className="min-w-0 w-full">
-                    <div className="font-mono text-[10px] font-medium leading-tight text-[var(--text-primary)]">
+                    <div className="font-mono text-xs font-medium leading-tight text-[var(--text-primary)]">
                       {m.label}
                     </div>
                   </div>
@@ -67,7 +67,7 @@ export default function NodePalette({ onDragStart, onActivate, showPower }: Node
         ))}
       </div>
       <div className="p-2 border-t border-[var(--glass-border)]">
-        <p className="text-[10px] text-[var(--text-muted)] text-center leading-relaxed">
+        <p className="text-xs text-[var(--text-muted)] text-center leading-relaxed">
           Drag devices onto the canvas, or focus one and press Enter. Connect handles to wire them.
           Use the <Power size={10} className="inline -mt-0.5" /> button to power a device on.
         </p>

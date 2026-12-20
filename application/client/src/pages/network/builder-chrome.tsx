@@ -49,7 +49,7 @@ export function StatusPill({ status }: { status: StatusMessage }) {
   return (
     <span
       title={status.text}
-      className={`flex min-w-0 items-center gap-1.5 text-[11px] font-mono ${className}`}
+      className={`flex min-w-0 items-center gap-1.5 text-xs font-mono ${className}`}
     >
       <Icon size={12} className="shrink-0" />
       <span className="truncate">{status.text}</span>

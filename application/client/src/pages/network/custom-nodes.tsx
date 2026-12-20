@@ -44,7 +44,7 @@ function PowerReadout({ power, powerNode }: { power: NodePower; powerNode: boole
   const ratio = limit ? Math.min(1, power.loadW / limit) : 0
   const color = POWER_STATE_COLOR[power.state]
   return (
-    <div className="mt-1.5 border-t border-[var(--border)] pt-1.5 font-mono text-[10px] leading-tight">
+    <div className="mt-1.5 border-t border-[var(--border)] pt-1.5 font-mono text-xs leading-tight">
       <div className="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
         <span>{powerNode ? 'load' : 'draw'}</span>
         <span>
@@ -213,7 +213,7 @@ function NetworkNodeComponent({ data, id, selected }: NodeProps) {
         </button>
       </div>
 
-      <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[10px] leading-tight">
+      <div className="mt-1 flex items-center justify-between gap-2 font-mono text-xs leading-tight">
         {isPowerNode && nodePower ? (
           <span style={{ color: POWER_STATE_COLOR[nodePower.state] }}>
             {POWER_STATE_LABEL[nodePower.state]}
@@ -240,7 +240,7 @@ function NetworkNodeComponent({ data, id, selected }: NodeProps) {
           aria-hidden="true"
         />
       </div>
-      <div className="mt-0.5 truncate text-[10px] leading-tight text-[var(--text-muted)]">
+      <div className="mt-0.5 truncate text-xs leading-tight text-[var(--text-muted)]">
         {d.config.model ?? m.label}
         {WIFI_TYPES.has(type) &&
           ` · ${WIFI_STANDARDS[standardOf({ type, config: d.config })].label.split(' (')[0]}`}

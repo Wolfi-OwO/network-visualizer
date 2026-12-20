@@ -27,7 +27,7 @@ const CABLES: Record<NonNullable<PacketEdgeData['cable']>, { label: string; band
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-2 items-center">
-      <span className="text-[10px] text-[var(--text-muted)] w-20 shrink-0">{label}</span>
+      <span className="text-xs text-[var(--text-muted)] w-20 shrink-0">{label}</span>
       <div className="flex-1">{children}</div>
     </div>
   )
@@ -56,7 +56,7 @@ export default function EdgePropertiesPanel({
             <div className="text-xs font-semibold text-[var(--text-primary)]">
               {d.edgeLabel || 'Connection'}
             </div>
-            <div className="flex items-center gap-1 text-[10px] text-[var(--text-muted)] font-mono">
+            <div className="flex items-center gap-1 text-xs text-[var(--text-muted)] font-mono">
               {sourceName} <ArrowLeftRight size={10} className="shrink-0" /> {targetName}
             </div>
           </div>
@@ -72,14 +72,14 @@ export default function EdgePropertiesPanel({
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         <div className="space-y-2">
-          <div className="text-[10px] font-semibold text-[var(--text-muted)]">
+          <div className="text-xs font-semibold text-[var(--text-muted)]">
             Link
           </div>
 
           <Field label="Name / Label">
             <input
               autoFocus
-              className="input text-[11px] h-7 py-0 px-2"
+              className="input text-xs h-7 py-0 px-2"
               value={d.edgeLabel ?? ''}
               onChange={(e) => onChange(edge.id, { edgeLabel: e.target.value })}
               placeholder="e.g. LAN trunk, WAN uplink"
@@ -89,7 +89,7 @@ export default function EdgePropertiesPanel({
           {d.medium !== 'power' && d.medium !== 'wireless' && (
             <Field label="Cable">
               <select
-                className="input text-[11px] h-7 py-0 px-2"
+                className="input text-xs h-7 py-0 px-2"
                 value={d.cable ?? ''}
                 onChange={(e) => {
                   const cable = (e.target.value || undefined) as PacketEdgeData['cable']
@@ -109,7 +109,7 @@ export default function EdgePropertiesPanel({
 
           <Field label="Bandwidth">
             <input
-              className="input text-[11px] h-7 py-0 px-2 font-mono"
+              className="input text-xs h-7 py-0 px-2 font-mono"
               value={d.bandwidth ?? ''}
               onChange={(e) => onChange(edge.id, { bandwidth: e.target.value })}
               placeholder="1 Gbps"
@@ -118,7 +118,7 @@ export default function EdgePropertiesPanel({
 
           <Field label="Latency (ms)">
             <input
-              className="input text-[11px] h-7 py-0 px-2 font-mono"
+              className="input text-xs h-7 py-0 px-2 font-mono"
               type="number"
               min={0}
               step={0.1}
@@ -139,7 +139,7 @@ export default function EdgePropertiesPanel({
                   key={s}
                   onClick={() => onChange(edge.id, { linkStatus: s })}
                   className={[
-                    'px-3 py-1 text-[10px] font-medium transition-colors capitalize',
+                    'px-3 py-1 text-xs font-medium transition-colors capitalize',
                     status === s
                       ? s === 'up'
                         ? 'bg-[var(--green)] text-white'
@@ -157,16 +157,16 @@ export default function EdgePropertiesPanel({
         {/* Connect two private networks — site-to-site WAN link */}
         {canConfigureWan && (
           <div className="border-t border-[var(--border)] pt-3 space-y-2">
-            <div className="text-[10px] font-semibold text-[var(--text-muted)]">
+            <div className="text-xs font-semibold text-[var(--text-muted)]">
               Two-router WAN link
             </div>
             <button
               onClick={() => onConfigureWanLink?.(edge.id)}
-              className="btn-primary w-full justify-center text-[11px]"
+              className="btn-primary w-full justify-center text-xs"
             >
               <Network size={12} /> Configure as WAN link
             </button>
-            <p className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+            <p className="text-xs text-[var(--text-muted)] leading-relaxed">
               Both ends are routers. This assigns a <b>/30</b> point-to-point subnet to the link and
               installs the
               <b> static routes</b> on each router so the two private LANs can reach each other.
@@ -174,7 +174,7 @@ export default function EdgePropertiesPanel({
           </div>
         )}
 
-        <p className="text-[10px] text-[var(--text-muted)] leading-relaxed border-t border-[var(--border)] pt-3">
+        <p className="text-xs text-[var(--text-muted)] leading-relaxed border-t border-[var(--border)] pt-3">
           The label is shown on the line in the diagram. Latency is added to each packet hop that
           crosses this link when you run a trace.
         </p>
@@ -184,7 +184,7 @@ export default function EdgePropertiesPanel({
       <div className="p-2 border-t border-[var(--border)] shrink-0">
         <button
           onClick={() => onDelete(edge.id)}
-          className="btn-danger w-full justify-center text-[11px]"
+          className="btn-danger w-full justify-center text-xs"
         >
           <Trash2 size={11} /> Delete Connection
         </button>

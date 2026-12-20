@@ -157,7 +157,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             <div className="text-xs font-semibold text-[var(--text-primary)]">
               {config.hostname ?? node.label}
             </div>
-            <div className="text-[10px] text-[var(--text-muted)]">{m.label}</div>
+            <div className="text-xs text-[var(--text-muted)]">{m.label}</div>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -168,7 +168,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
               )
             }
             title={powered ? 'Power off' : 'Power on (auto-requests DHCP)'}
-            className="flex items-center gap-1 px-1.5 py-1 rounded text-[10px] font-medium transition-colors"
+            className="flex items-center gap-1 px-1.5 py-1 rounded text-xs font-medium transition-colors"
             style={{
               background: powered ? 'rgba(94,194,127,0.15)' : 'var(--bg-800)',
               color: powered ? 'var(--green)' : 'var(--text-muted)',
@@ -193,7 +193,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             key={t.id}
             onClick={() => setTab(t.id)}
             className={[
-              'flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-medium whitespace-nowrap border-b-2 transition-colors',
+              'flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap border-b-2 transition-colors',
               tab === t.id
                 ? 'border-[var(--accent)] text-[var(--accent)]'
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]',
@@ -223,7 +223,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                   <select
                     value={standardOf({ type: node.type, config })}
                     onChange={(e) => push({ wifiStandard: e.target.value as WifiStandard })}
-                    className="w-full rounded-[3px] border border-[var(--border-strong)] bg-[var(--bg-950)] px-1.5 py-1 font-mono text-[11px] text-[var(--text-primary)]"
+                    className="w-full rounded-[3px] border border-[var(--border-strong)] bg-[var(--bg-950)] px-1.5 py-1 font-mono text-xs text-[var(--text-primary)]"
                   >
                     {(Object.keys(WIFI_STANDARDS) as WifiStandard[]).map((k) => (
                       <option key={k} value={k}>
@@ -237,7 +237,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                     <select
                       value={bandsOf({ type: node.type, config })}
                       onChange={(e) => push({ wifiBands: Number(e.target.value) as WifiBands })}
-                      className="w-full rounded-[3px] border border-[var(--border-strong)] bg-[var(--bg-950)] px-1.5 py-1 font-mono text-[11px] text-[var(--text-primary)]"
+                      className="w-full rounded-[3px] border border-[var(--border-strong)] bg-[var(--bg-950)] px-1.5 py-1 font-mono text-xs text-[var(--text-primary)]"
                     >
                       {([1, 2, 3, 4] as WifiBands[]).map((b) => (
                         <option key={b} value={b}>
@@ -298,7 +298,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             </Field>
             <Field label="Security Zone">
               <select
-                className="select text-[11px] h-6 py-0 px-2 w-full"
+                className="select text-xs h-6 py-0 px-2 w-full"
                 value={config.zone ?? ''}
                 onChange={(e) => push({ zone: e.target.value || undefined })}
               >
@@ -313,20 +313,20 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
 
             {/* Hardware / capabilities */}
             <div className="pt-2 mt-1 border-t border-[var(--border)]">
-              <div className="text-[10px] font-semibold text-[var(--text-muted)] mb-1.5 flex items-center gap-1">
+              <div className="text-xs font-semibold text-[var(--text-muted)] mb-1.5 flex items-center gap-1">
                 <Cpu size={10} /> Hardware &amp; capabilities
               </div>
               <div className="flex flex-wrap gap-1">
                 {hardwareFor(node.type).map((h) => (
                   <span
                     key={h}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-800)] border border-[var(--border)] text-[var(--text-secondary)]"
+                    className="text-xs px-1.5 py-0.5 rounded bg-[var(--bg-800)] border border-[var(--border)] text-[var(--text-secondary)]"
                   >
                     {h}
                   </span>
                 ))}
               </div>
-              <div className="flex items-center gap-2 mt-2 text-[10px] text-[var(--text-muted)]">
+              <div className="flex items-center gap-2 mt-2 text-xs text-[var(--text-muted)]">
                 <span className="flex items-center gap-1">
                   {isWireless(node.type) ? (
                     <>
@@ -371,7 +371,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                   ],
                 })
               }
-              className="btn-ghost w-full justify-center text-[10px]"
+              className="btn-ghost w-full justify-center text-xs"
             >
               <Plus size={10} /> Add Interface
             </button>
@@ -385,7 +385,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                     ],
                   })
                 }
-                className="btn-ghost w-full justify-center text-[10px]"
+                className="btn-ghost w-full justify-center text-xs"
                 title="A virtual card inside the device asks DHCP too and gets the address the device already has"
               >
                 <Plus size={10} /> Add virtual card
@@ -398,7 +398,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
         {tab === 'routing' && (
           <div>
             <div className="overflow-x-auto">
-              <table className="w-full text-[10px]">
+              <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border)]">
                     {['Dest', 'Mask', 'Gateway', 'Iface', 'M', 'Type', ''].map((h) => (
@@ -429,7 +429,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             <div className="p-2">
               <button
                 onClick={() => push({ routingTable: [...routes, newRoute(routes.length + 1)] })}
-                className="btn-ghost w-full justify-center text-[10px]"
+                className="btn-ghost w-full justify-center text-xs"
               >
                 <Plus size={10} /> Add Route
               </button>
@@ -453,7 +453,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             ))}
             <button
               onClick={() => push({ firewallRules: [...rules, newRule(rules.length + 1)] })}
-              className="btn-ghost w-full justify-center text-[10px]"
+              className="btn-ghost w-full justify-center text-xs"
             >
               <Plus size={10} /> Add Rule
             </button>
@@ -465,7 +465,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
           <div className="p-3 space-y-3">
             {/* Quick-add common services */}
             <div>
-              <div className="text-[10px] font-semibold text-[var(--text-muted)] mb-1.5">
+              <div className="text-xs font-semibold text-[var(--text-muted)] mb-1.5">
                 Quick add
               </div>
               <div className="flex flex-wrap gap-1">
@@ -489,7 +489,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                           ],
                         })
                       }
-                      className="text-[10px] font-mono px-1.5 py-0.5 rounded border transition-colors disabled:opacity-40"
+                      className="text-xs font-mono px-1.5 py-0.5 rounded border transition-colors disabled:opacity-40"
                       style={{
                         background: 'var(--bg-800)',
                         borderColor: 'var(--border)',
@@ -506,7 +506,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
 
             {/* Open ports / running services — fully editable */}
             <div className="space-y-1.5">
-              <div className="text-[10px] font-semibold text-[var(--text-muted)]">
+              <div className="text-xs font-semibold text-[var(--text-muted)]">
                 Open ports / services
               </div>
               {services.map((s, i) => (
@@ -521,12 +521,12 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
               ))}
               <button
                 onClick={() => push({ services: [...services, newService()] })}
-                className="btn-ghost w-full justify-center text-[10px]"
+                className="btn-ghost w-full justify-center text-xs"
               >
                 <Plus size={10} /> Add custom service / open port
               </button>
               {services.length === 0 && (
-                <p className="text-[10px] text-[var(--text-muted)] text-center py-1">
+                <p className="text-xs text-[var(--text-muted)] text-center py-1">
                   No open ports. Add a service to make this host respond to traffic on that port.
                 </p>
               )}
@@ -535,7 +535,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             {/* Mini web page editor (when HTTP/HTTPS is on) */}
             {httpOn && (
               <div className="space-y-1.5 border-t border-[var(--border)] pt-2">
-                <div className="text-[10px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
+                <div className="text-xs font-semibold text-[var(--text-muted)] flex items-center gap-1">
                   <Globe size={10} /> Hosted web page
                 </div>
                 <Field label="Title">
@@ -547,14 +547,14 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                   />
                 </Field>
                 <textarea
-                  className="input text-[11px] w-full h-24 font-mono resize-none"
+                  className="input text-xs w-full h-24 font-mono resize-none"
                   value={webPage?.body ?? ''}
                   onChange={(e) =>
                     push({ webPage: { title: webPage?.title ?? '', body: e.target.value } })
                   }
                   placeholder={'<h1>Welcome</h1>\n<p>This page is served by this device.</p>'}
                 />
-                <p className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                   When another device sends an HTTP request to this host, the trace shows the page
                   title in the response.
                 </p>
@@ -569,7 +569,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             {['router', 'l3switch', 'firewall'].includes(node.type) && (
               <div className="rounded-md border border-[var(--border)] p-2 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
                     DHCP relay (ip helper-address)
                   </span>
                   <button
@@ -585,7 +585,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                     />
                   </button>
                 </div>
-                <p className="text-[10px] text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--text-muted)]">
                   DHCP requests are broadcasts and stop at this device. With the relay on, it passes
                   them on to a DHCP server in another subnet.
                 </p>
@@ -593,12 +593,12 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             )}
             {!dhcp ? (
               <div className="text-center py-6 space-y-3">
-                <p className="text-[11px] text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--text-muted)]">
                   No DHCP scope configured on this device.
                 </p>
                 <button
                   onClick={() => push({ dhcp: defaultDhcp() })}
-                  className="btn-primary text-[10px] mx-auto"
+                  className="btn-primary text-xs mx-auto"
                 >
                   <Plus size={10} /> Enable DHCP Server
                 </button>
@@ -606,11 +606,11 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             ) : (
               <>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
                     DHCP Scope
                   </span>
                   <label className="flex items-center gap-1.5 cursor-pointer">
-                    <span className="text-[10px] text-[var(--text-muted)]">
+                    <span className="text-xs text-[var(--text-muted)]">
                       {dhcp.enabled ? 'Enabled' : 'Disabled'}
                     </span>
                     <button
@@ -667,7 +667,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                 </Field>
                 <button
                   onClick={() => push({ dhcp: undefined })}
-                  className="btn-ghost w-full justify-center text-[10px] text-[var(--red)] mt-2"
+                  className="btn-ghost w-full justify-center text-xs text-[var(--red)] mt-2"
                 >
                   <Trash2 size={10} /> Remove DHCP Scope
                 </button>
@@ -681,12 +681,12 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
           <div className="p-2 space-y-2">
             {!dns ? (
               <div className="text-center py-6 space-y-3">
-                <p className="text-[11px] text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--text-muted)]">
                   No DNS zone configured on this device.
                 </p>
                 <button
                   onClick={() => push({ dns: defaultDns() })}
-                  className="btn-primary text-[10px] mx-auto"
+                  className="btn-primary text-xs mx-auto"
                 >
                   <Plus size={10} /> Enable DNS Server
                 </button>
@@ -694,11 +694,11 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             ) : (
               <>
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
                     DNS Zone
                   </span>
                   <label className="flex items-center gap-1.5 cursor-pointer">
-                    <span className="text-[10px] text-[var(--text-muted)]">
+                    <span className="text-xs text-[var(--text-muted)]">
                       {dns.enabled ? 'Enabled' : 'Disabled'}
                     </span>
                     <button
@@ -721,7 +721,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                   </Field>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-[10px]">
+                  <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-[var(--border)]">
                         {['Hostname', 'Type', 'Value', 'TTL', ''].map((h) => (
@@ -761,13 +761,13 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                   onClick={() =>
                     push({ dns: { ...dns, records: [...dns.records, newDnsRecord()] } })
                   }
-                  className="btn-ghost w-full justify-center text-[10px]"
+                  className="btn-ghost w-full justify-center text-xs"
                 >
                   <Plus size={10} /> Add Record
                 </button>
                 <button
                   onClick={() => push({ dns: undefined })}
-                  className="btn-ghost w-full justify-center text-[10px] text-[var(--red)]"
+                  className="btn-ghost w-full justify-center text-xs text-[var(--red)]"
                 >
                   <Trash2 size={10} /> Remove DNS Zone
                 </button>
@@ -782,7 +782,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             {(config.vlans ?? []).map((vlan) => (
               <div key={vlan.id} className="card p-2">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="badge bg-[rgba(230,162,60,0.18)] text-[var(--accent)] text-[10px] font-mono">
+                  <span className="badge bg-[rgba(230,162,60,0.18)] text-[var(--accent)] text-xs font-mono">
                     VLAN {vlan.id}
                   </span>
                   <span className="text-xs font-medium text-[var(--text-primary)]">
@@ -794,7 +794,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                     {vlan.ports.map((p) => (
                       <span
                         key={p}
-                        className="text-[10px] font-mono text-[var(--text-muted)] bg-[var(--bg-700)] px-1 py-0.5 rounded"
+                        className="text-xs font-mono text-[var(--text-muted)] bg-[var(--bg-700)] px-1 py-0.5 rounded"
                       >
                         {p}
                       </span>
@@ -804,7 +804,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
               </div>
             ))}
             {!config.vlans?.length && (
-              <p className="text-[10px] text-[var(--text-muted)] text-center py-4">
+              <p className="text-xs text-[var(--text-muted)] text-center py-4">
                 No VLANs configured
               </p>
             )}

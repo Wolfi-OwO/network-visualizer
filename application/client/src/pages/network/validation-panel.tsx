@@ -62,7 +62,7 @@ export default function ValidationPanel({
       </div>
 
       {report && (
-        <div className="flex items-center gap-3 px-3 py-1.5 text-[11px] border-b border-[var(--border)]">
+        <div className="flex items-center gap-3 px-3 py-1.5 text-xs border-b border-[var(--border)]">
           <span
             className={`inline-flex items-center gap-1 ${report.ok ? 'text-[var(--green)]' : 'text-red-400'}`}
           >
@@ -102,10 +102,10 @@ export default function ValidationPanel({
             >
               <Icon size={13} className={`mt-0.5 shrink-0 ${COLOR[f.severity]}`} />
               <span className="flex-1 min-w-0">
-                <span className="block text-[11px] text-[var(--text-primary)] leading-snug">
+                <span className="block text-xs text-[var(--text-primary)] leading-snug">
                   {f.message}
                 </span>
-                <span className="text-[10px] text-[var(--text-muted)] font-mono">
+                <span className="text-xs text-[var(--text-muted)] font-mono">
                   {f.category}
                   {f.nodeLabel ? ` · ${f.nodeLabel}` : ''}
                 </span>
