@@ -1,3 +1,13 @@
+## [v2.27.4](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.4) — 2026-12-20
+
+## What's Changed
+* Added the shared VPS deploy lock to the deploy script by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/144
+* Give every main element the id the skip link points at by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/156
+* Consent banner link says what it opens by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/157
+
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.27.3...v2.27.4
+
 ## [v2.27.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.27.3) — 2026-12-19
 
 The first HTML of each public page has one main landmark and one h1; the noscript fallback is a section.
