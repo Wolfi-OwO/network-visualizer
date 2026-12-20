@@ -1,3 +1,11 @@
+## [v2.28.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.28.3) — 2026-12-20
+
+## What's Changed
+* No text under 12px by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/168
+
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.28.2...v2.28.3
+
 ## [v2.28.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.28.2) — 2026-12-20
 
 ## What's Changed
