@@ -1,5 +1,7 @@
 # 0004. PR previews are zero-traffic revisions of the production app
 
+> **Superseded 2026-12-21.** PR previews were removed. A change now goes pull request -> main -> `testing` -> persistent `staging` -> release -> `production`; see the README.
+
 - **Status:** Accepted
 - **Date:** 2026-07-11 (recorded retroactively; the decision predates this ADR)
 

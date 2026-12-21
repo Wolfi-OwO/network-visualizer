@@ -176,3 +176,41 @@ jobs:
             } else {
               await github.rest.issues.createComment({ owner, repo, issue_number, body });
             }
+
+  # The `testing` environment: the exact image that would be released, booted against a real Mongo and smoke-tested over HTTP.
+  # A green run here is what lets the staging workflow deploy this commit.
+  testing:
+    name: Testing environment
+    needs: [server, client]
+    runs-on: ubuntu-latest
+    environment: testing
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Build the image
+        run: docker build -f application/Dockerfile -t netviz:ci application
+      - name: Start Mongo and the app
+        run: |
+          docker network create testing
+          docker run -d --name db --network testing --tmpfs /data/db public.ecr.aws/docker/library/mongo:7
+          for i in $(seq 1 30); do docker exec db mongosh --quiet --eval "db.adminCommand('ping').ok" && break; sleep 2; done
+          docker run -d --name app --network testing -p 8080:8080 \
+            -e NODE_ENV=production -e HOST=0.0.0.0 -e PORT=8080 \
+            -e MONGODB_CONNECTION_STRING=mongodb://db:27017/netviz_ci \
+            -e JWT_SECRET=ci-only-secret-ci-only-secret-ci-only-secret netviz:ci
+      - name: Wait for readiness
+        run: |
+          for i in $(seq 1 40); do
+            curl -fsS http://localhost:8080/readyz && exit 0
+            sleep 2
+          done
+          docker logs app
+          exit 1
+      - name: Smoke test the running app
+        run: |
+          curl -fsS http://localhost:8080/api/live
+          curl -fsS -o /dev/null -w "app shell %{http_code}\n" http://localhost:8080/
+      - name: App log on failure
+        if: failure()
+        run: docker logs app

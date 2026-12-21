@@ -1,0 +1,55 @@
+name: Staging from main
+# GitLab-flow lineup: pull request -> merge to main -> CI (every check plus the `testing` environment) -> this workflow deploys
+# that exact commit to the persistent staging stack -> a release publishes it to production (release.yml, owner gate).
+# Runs only when CI finished green for a push to main, so staging never gets a commit that failed its tests.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha: { description: "Commit on main to deploy (default: the branch head)", required: false }
+
+permissions: { contents: read }
+
+concurrency:
+  group: staging-main
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: Decide
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.d.outputs.sha }}
+      tag: ${{ steps.d.outputs.tag }}
+    steps:
+      - id: d
+        env:
+          SHA: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=main-${SHA::7}" >> "$GITHUB_OUTPUT"
+
+  package:
+    name: Package
+    needs: decide
+    uses: ./.github/workflows/package.yml
+    with:
+      tag: ${{ needs.decide.outputs.tag }}
+      ref: ${{ needs.decide.outputs.sha }}
+      push_latest: false
+    secrets: inherit
+    permissions: { contents: read, packages: write }
+
+  staging:
+    name: Staging
+    needs: [decide, package]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      tag: ${{ needs.decide.outputs.tag }}
+      environment: staging
+    secrets: inherit
+    permissions: { contents: read }

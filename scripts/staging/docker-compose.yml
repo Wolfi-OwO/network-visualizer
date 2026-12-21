@@ -1,0 +1,29 @@
+# Lives at /opt/netviz-staging/docker-compose.yml. The persistent staging stack: it stays up between deployments and is served at
+# https://staging.netviz.woofi-developments.at behind basic auth. Own container, own Mongo, never the production database or
+# secrets. NetViz runs without sign-in unless REQUIRE_AUTH is set, so staging needs no OAuth client.
+services:
+  app:
+    image: ghcr.io/wolfi-owo/network-visualizer:${STAGING_TAG:?set by deploy.sh}
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8080"
+      MONGODB_CONNECTION_STRING: mongodb://mongo:27017/netviz_staging
+      JWT_SECRET: ${JWT_SECRET:?set in .env}
+      CORS_ORIGINS: https://staging.netviz.woofi-developments.at
+    depends_on: { mongo: { condition: service_healthy } }
+    networks:
+      default: {}
+      edge-net: { aliases: [netviz-staging] }
+  mongo:
+    image: public.ecr.aws/docker/library/mongo:7
+    restart: unless-stopped
+    mem_limit: 384m
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes: ["staging-mongo:/data/db"]
+    healthcheck: { test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"], interval: 5s, retries: 12 }
+volumes: { staging-mongo: {} }
+networks:
+  edge-net: { external: true }
