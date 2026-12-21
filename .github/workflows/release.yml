@@ -202,10 +202,9 @@ jobs:
   # into the VPS and restarts the netviz container on the new tag, polling its
   # health before reporting success.
   #
-  # Releases are the ONLY thing that touches the production container; pull
-  # requests get their own throwaway container on the VPS preview infrastructure
-  # (see pr-preview.yml), never the production one. To roll back, dispatch
-  # deploy.yml by hand with an older tag.
+  # Releases are the ONLY thing that touches the production container. Every
+  # merge to main already went CI (incl. the `testing` environment) -> staging
+  # (staging-main.yml). To roll back, dispatch deploy.yml by hand with an older tag.
   deploy-production:
     name: Deploy · production
     needs: [sync-version, package]

@@ -89,7 +89,7 @@ The non-obvious decisions and what they cost, recorded as ADRs in [docs/adr/](do
 - [0001](docs/adr/0001-single-image-single-origin.md) — the backend serves the built SPA from the same image and origin, so there is exactly one thing to deploy and no CORS to configure between them.
 - [0002](docs/adr/0002-jwt-cookie-sessions.md) — sessions are signed JWTs in an `httpOnly` cookie with no server-side session store to keep in sync.
 - [0003](docs/adr/0003-server-sent-events-for-live-packets.md) — the live packet feed streams over Server-Sent Events, not WebSockets, because it is one-directional and SSE is plain HTTP.
-- [0004](docs/adr/0004-previews-as-zero-traffic-revisions.md) — every PR gets its own real, running preview instead of a diff you have to imagine running.
+- [0004](docs/adr/0004-previews-as-zero-traffic-revisions.md) — PR previews, since replaced by the persistent staging environment (superseded).
 - [0006](docs/adr/0006-releases-are-cut-by-publishing-a-github-release.md) — publishing a GitHub Release is the only thing that ships production; it supersedes [0005](docs/adr/0005-automated-releases-with-release-please.md)'s bot-driven version bumps.
 
 ## Tech stack
@@ -176,7 +176,7 @@ network-visualizer/
 │  └─ deploy/                   # production deployment runbook (VPS, GHCR, blue/green)
 ├─ todo/                        # the backlog: roadmap, features, tech debt, docs gaps
 ├─ scripts/                     # repo tooling (check-version-sync.mjs)
-├─ .github/workflows/           # lint.yml · ci.yml (build + test) · package.yml · deploy.yml · pr-preview.yml · pr-preview-teardown.yml · release.yml
+├─ .github/workflows/           # lint.yml · ci.yml (build + test) · package.yml · deploy.yml · staging-main.yml · release.yml
 ├─ version.txt                  # the current version — mirror of the latest release tag
 ├─ CONTRIBUTING.md · SECURITY.md · SUPPORT.md · CODE_OF_CONDUCT.md · CHANGELOG.md · LICENSE
 └─ README.md
@@ -204,22 +204,20 @@ The pipeline is split into atomic workflows, each runnable on its own:
 | ---------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`lint.yml`](.github/workflows/lint.yml)                               | push / PR                             | ESLint for server and client                                                                                                                                                                                                                                                                                                  |
 | [`ci.yml`](.github/workflows/ci.yml)                                   | push / PR / release                   | Type-check + build + backend tests (in-memory MongoDB); posts a coverage-report comment on PRs, uploads the `client-dist` artifact, and uploads coverage to Codecov. Reusable — the release pipeline runs it as its test stage                                                                                                |
-| [`pr-preview.yml`](.github/workflows/pr-preview.yml)                   | PR to `main` (opened/updated)         | Builds the PR image and SSHes into the Contabo VPS to create (or replace) a standalone preview container on its own throwaway MongoDB, behind shared basic auth — then comments the URL. Opt-in (repo variable `PREVIEW_ENABLED=true`); skipped for fork and dependabot PRs                                                   |
-| [`pr-preview-teardown.yml`](.github/workflows/pr-preview-teardown.yml) | PR to `main` closed                   | Destroys that PR's preview container over SSH. Runs on `pull_request_target` (not `pull_request`) specifically so a merge-conflicted PR still gets torn down; a VPS-side reaper timer catches anything this still misses                                                                                                      |
-| [`package.yml`](.github/workflows/package.yml)                         | release / PR preview / manual         | Builds the client + Docker image, pushes it to ACR                                                                                                                                                                                                                                                                            |
+| [`package.yml`](.github/workflows/package.yml)                         | release / staging / manual           | Builds the client + Docker image, pushes it to ACR                                                                                                                                                                                                                                                                            |
 | [`deploy.yml`](.github/workflows/deploy.yml)                           | release (via `release.yml`) or manual | SSHes into the VPS with the new image tag; the box pulls it into whichever of the two blue-green slots (`netviz-blue` / `netviz-green`, defined in [application/docker-compose.prod.yml](application/docker-compose.prod.yml)) is idle, waits for it to report healthy, then swaps Caddy's upstream — also your rollback tool |
 | [`release.yml`](.github/workflows/release.yml)                         | **publishing a GitHub Release**       | **The whole release.** Sets every version file to the tag, lands that on `main` as a commit authored by you, re-points the tag at it — then runs **test -> package -> deploy production (gated)**. Pushes to `main` ship nothing; a bare tag does nothing. See [docs/releasing.md](docs/releasing.md)                         |
 
 ### Pull-request lifecycle
 
-`main` is protected: a change reaches it only through a reviewed PR that passes checks. A preview is an isolated container on the same VPS, on its own throwaway database — so a PR gets a real, public, reviewable URL without touching production data or the production container.
+`main` is protected: a change reaches it only through a reviewed PR that passes checks. After the merge it goes through two more environments before production.
 
 ```text
-open PR -> test + coverage comment -> isolated preview (public URL comment) -> review -> merge -> preview torn down
+open PR -> checks + coverage comment -> review -> merge -> CI with the `testing` environment -> `staging` (automatic) -> release -> `production` (owner gate)
 ```
 
 - **Tests / coverage** — `ci.yml` and `lint.yml` run on every PR; the required checks must be green before merge. `ci.yml` also posts the coverage report as a sticky comment.
-- **Preview** — once opted in, `pr-preview.yml` builds the PR's image and asks the VPS's preview infrastructure to create (or replace) a container for `(netviz, PR number)`, at its own basic-auth-protected URL, on its own MongoDB database — isolated data, nothing extra to provision. `pr-preview-teardown.yml` removes it when the PR closes or merges.
+- **Testing and staging** — after the merge, `ci.yml` builds the image and boots it against a real Mongo (`testing`); when that is green, `staging-main.yml` deploys the same commit to `staging.netviz.woofi-developments.at` (noindex, own database, never the production one).
 - **Review + merge** — the branch rule requires **1 approving review** and resolved conversations; direct pushes to `main` are blocked. Admins can still merge their own PRs (so a solo maintainer isn't locked out).
 
 ### Release -> production
