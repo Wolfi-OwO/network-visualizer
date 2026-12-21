@@ -188,8 +188,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+      # The Dockerfile copies the frontend the `client` job built, so the testing image is the one a release would ship.
+      - name: Download the built client
+        uses: actions/download-artifact@v8
+        with:
+          name: client-dist
+          path: application/client/dist
       - name: Build the image
-        run: docker build -f application/Dockerfile -t netviz:ci application
+        run: docker build -t netviz:ci ./application
       - name: Start Mongo and the app
         run: |
           docker network create testing
