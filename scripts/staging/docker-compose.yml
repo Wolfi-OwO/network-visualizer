@@ -1,5 +1,5 @@
 # Lives at /opt/netviz-staging/docker-compose.yml. The persistent staging stack: it stays up between deployments and is served at
-# https://staging.netviz.woofi-developments.at behind basic auth. Own container, own Mongo, never the production database or
+# https://staging.netviz.woofi-developments.at. Own container, own Mongo, never the production database or
 # secrets. NetViz runs without sign-in unless REQUIRE_AUTH is set, so staging needs no OAuth client.
 services:
   app:

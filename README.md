@@ -217,7 +217,7 @@ open PR -> checks + coverage comment -> review -> merge -> CI with the `testing`
 ```
 
 - **Tests / coverage** — `ci.yml` and `lint.yml` run on every PR; the required checks must be green before merge. `ci.yml` also posts the coverage report as a sticky comment.
-- **Testing and staging** — after the merge, `ci.yml` builds the image and boots it against a real Mongo (`testing`); when that is green, `staging-main.yml` deploys the same commit to `staging.netviz.woofi-developments.at` (basic auth, own database).
+- **Testing and staging** — after the merge, `ci.yml` builds the image and boots it against a real Mongo (`testing`); when that is green, `staging-main.yml` deploys the same commit to `staging.netviz.woofi-developments.at` (noindex, own database, never the production one).
 - **Review + merge** — the branch rule requires **1 approving review** and resolved conversations; direct pushes to `main` are blocked. Admins can still merge their own PRs (so a solo maintainer isn't locked out).
 
 ### Release -> production
