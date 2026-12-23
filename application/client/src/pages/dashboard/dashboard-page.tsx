@@ -185,9 +185,7 @@ function Readout({
 }) {
   return (
     <div>
-      <dt className="font-mono text-xs text-[var(--text-muted)]">
-        {label}
-      </dt>
+      <dt className="font-mono text-xs text-[var(--text-muted)]">{label}</dt>
       <dd className="mt-0.5 font-mono text-lg tabular-nums leading-none text-[var(--text-primary)]">
         {loading ? <Skeleton className="h-[18px] w-10" /> : value}
       </dd>
@@ -346,7 +344,7 @@ export default function DashboardPage() {
       <div className="mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8">
         <header className="flex flex-col gap-3 border-b border-[var(--border)] pb-6">
           <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
-            <span>{today}</span>
+            <span>{user ? today : `${greetingFor(now.getHours())} · ${today}`}</span>
             <span className="flex items-center gap-1.5">
               <span
                 className="h-[7px] w-[7px] rounded-[2px]"
@@ -367,15 +365,22 @@ export default function DashboardPage() {
             </span>
           </div>
           <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:text-[34px]">
-            {greetingFor(now.getHours())}
-            {firstName ? (
+            {user ? (
               <>
-                , <span className="text-[var(--accent)]">{firstName}</span>
+                {greetingFor(now.getHours())}
+                {firstName ? (
+                  <>
+                    , <span className="text-[var(--accent)]">{firstName}</span>
+                  </>
+                ) : (
+                  ''
+                )}
+                .
               </>
             ) : (
-              ''
+              // Search engines read this H1 for the root URL; a time-of-day greeting says nothing about the product.
+              'NetViz, an online network planner and visualizer'
             )}
-            .
           </h1>
           <p className="max-w-[60ch] text-[14px] leading-relaxed text-[var(--text-secondary)]">
             {line}
@@ -521,9 +526,7 @@ export default function DashboardPage() {
             </section>
 
             <nav aria-label="Tools" className="grid gap-2">
-              <p className="font-mono text-xs text-[var(--text-muted)]">
-                Start something
-              </p>
+              <p className="font-mono text-xs text-[var(--text-muted)]">Start something</p>
               {TOOLS.map(({ to, name, hint, Icon }) => (
                 <Link
                   key={to}
@@ -535,9 +538,7 @@ export default function DashboardPage() {
                     <span className="block text-[13px] font-medium text-[var(--text-primary)]">
                       {name}
                     </span>
-                    <span className="block truncate text-xs text-[var(--text-muted)]">
-                      {hint}
-                    </span>
+                    <span className="block truncate text-xs text-[var(--text-muted)]">{hint}</span>
                   </span>
                   <ArrowUpRight
                     size={14}

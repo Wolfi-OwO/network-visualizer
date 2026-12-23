@@ -36,16 +36,16 @@ export const APP_ROUTES: ReadonlySet<string> = new Set([
 /** The public routes of src/router.tsx that are content (sign-in, admin and account are not). */
 export const PAGES: Record<string, PageMeta> = {
   '/': {
-    title: 'NetViz: Network Designer, Packet Simulator and CIDR Calculator',
+    title: 'NetViz: Online Network Planner and Packet Simulator',
     description:
-      'Design and simulate enterprise networks in your browser: drag-and-drop topology builder, live packet capture and a free CIDR subnet calculator. No install.',
-    heading: 'NetViz, a network designer in your browser',
+      'Plan a network online: draw routers, switches and firewalls, send simulated packets hop by hop and work out subnets. Free network visualizer, no install.',
+    heading: 'NetViz, an online network planner and visualizer',
     intro:
-      'Draw routers, switches and hosts on a canvas, send simulated packets across the topology, watch live packet capture and work out subnets with the built-in CIDR calculator.',
+      'Draw routers, switches and hosts on a canvas, send simulated packets across the topology, follow simulated packet capture and work out subnets with the built-in CIDR calculator.',
     points: [
       'Network topology builder: drag routers, switches, firewalls, access points and servers onto a canvas and connect them.',
       'Live traffic simulation: many labelled packets (DNS, HTTPS, SMTP, SQL, DHCP) animate in parallel, and a DNS lookup precedes the server request, as in a real network.',
-      'Packet capture: follow every packet hop by hop and filter the capture by protocol.',
+      'Simulated packet capture: follow every packet hop by hop and filter the capture by protocol.',
       'CIDR calculator: network and broadcast address, usable host range, subnet and wildcard mask, subnet splitting and supernets.',
       'Free and open source under the MIT licence. It runs in the browser with nothing to install; sign in with Google or Microsoft to save your networks.',
     ],
