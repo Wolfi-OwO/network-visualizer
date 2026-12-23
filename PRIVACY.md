@@ -98,9 +98,9 @@ Diese Datenschutzerklärung erklärt, wie NetViz („die Anwendung") personenbez
 
 ### 6.2 Cloud-Infrastruktur
 
-- **Hosting-Provider:** Microsoft Azure (Azure Container Apps, über Azure Container Registry deployed)
-- **Datenbank:** MongoDB (Cloud-gehostet, Connection String als Azure Container Apps Secret verwaltet)
-- **Backups:** Contact operator for details <!-- TODO: Customize before production deployment: konkretes Backup-Verfahren und -Intervall für die MongoDB-Instanz dokumentieren -->
+- **Hosting-Provider:** Contabo GmbH (virtueller Server, Docker-Container hinter Caddy; Container-Images liegen in der Azure Container Registry)
+- **Datenbank:** MongoDB Atlas (Cloud-gehostet, Zugangsdaten als Server-Geheimnis auf dem Host, nicht im Code)
+- **Backups:** Der Betreiber richtet kein eigenes Backup-Verfahren ein; eine Datensicherung erfolgt nur im Rahmen des jeweiligen Tarifs von MongoDB Atlas. Gelöschte Konten werden deshalb mit der Löschung in der Datenbank entfernt.
 - Standard Contractual Clauses (SCCs) in place für EU-Transfers
 
 ### 6.3 Optional: Analytics & Monitoring
