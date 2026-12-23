@@ -1,3 +1,7 @@
+## [v2.28.4](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.28.4) — 2026-12-23
+
+Search titles and descriptions reworded around online network planning, the signed-out heading describes the product, malformed or oversized request bodies now answer 400 or 413 instead of 500.
+
 ## [v2.28.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.28.3) — 2026-12-20
 
 ## What's Changed
