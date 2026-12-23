@@ -27,6 +27,19 @@ export function errorHandler(
     return;
   }
 
+  // body-parser rejects an oversized or malformed body with an http-errors object. Pen test 2026-12-23:
+  // a broken JSON string answered 500 and logged an error for a client's mistake.
+  const parserStatus = (err as { status?: unknown } | null)?.status;
+  if (typeof parserStatus === 'number' && parserStatus >= 400 && parserStatus < 500) {
+    const tooLarge = parserStatus === 413;
+    res.status(tooLarge ? 413 : 400).json({
+      error: tooLarge ? 'PayloadTooLargeError' : 'BadRequestError',
+      message: tooLarge ? 'The request body is too large.' : 'The request body could not be read.',
+      statusCode: tooLarge ? 413 : 400,
+    });
+    return;
+  }
+
   // Anything unexpected -> 500
   logger.error('Unhandled error', err);
   const message = err instanceof Error ? err.message : 'Internal server error';
