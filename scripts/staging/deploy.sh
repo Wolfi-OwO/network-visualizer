@@ -9,6 +9,15 @@ cd /opt/netviz-staging
 exec 7>/run/lock/vps-deploy.lock
 flock -w 1200 7 || { echo "another deploy held the VPS lock for 20 minutes" >&2; exit 1; }
 CMD="${SSH_ORIGINAL_COMMAND:-${*:-}}"
+
+# `stop` frees the RAM once production runs the release; `start` brings the same build back. Data volumes stay.
+case "$CMD" in
+    stop|start)
+        ids=$(docker ps -a -q --filter "label=com.docker.compose.project=netviz-staging")
+        [ -n "$ids" ] && docker "$CMD" $ids >/dev/null
+        echo "STAGING ${CMD^^} OK"
+        exit 0 ;;
+esac
 TAG="${CMD#deploy }"
 [[ "$TAG" =~ ^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ || "$TAG" =~ ^main-[0-9a-f]{7}$ ]] \
     || { echo "refusing: '${CMD}' is not a release tag or main-<sha>" >&2; exit 64; }
