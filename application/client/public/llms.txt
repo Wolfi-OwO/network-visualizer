@@ -1,6 +1,6 @@
 # NetViz
 
-> NetViz is a free network simulator that runs in the browser: a drag-and-drop topology builder, live packet capture and a CIDR subnet calculator. Made by Woofi Developments, a one-person software studio in Villach, Austria.
+> NetViz is a free network simulator that runs in the browser: a drag-and-drop topology builder, simulated packet capture and a CIDR subnet calculator. Made by Woofi Developments, a one-person software studio in Villach, Austria.
 
 ## Tools
 - [Network designer](https://netviz.woofi-developments.at/network): build a topology of routers, switches and hosts and simulate traffic
