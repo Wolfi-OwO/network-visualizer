@@ -4,7 +4,11 @@ export default {
   theme: {
     extend: {
       // Past this width a centred column leaves most of a 4K or ultrawide screen empty.
-      screens: { '3xl': '1800px' },
+      screens: {
+        '3xl': '1800px',
+        // Room for two columns: a laptop, or a phone held sideways.
+        wide: { raw: '(min-width: 1024px), (min-width: 640px) and (max-height: 500px)' },
+      },
       colors: {
         surface: {
           950: '#0f1110',
