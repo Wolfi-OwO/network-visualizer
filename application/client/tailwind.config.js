@@ -26,12 +26,14 @@ export default {
     // Tailwind 3 has no pointer variant; touch targets grow only where the pointer is a finger.
     ({ addVariant }) => {
       addVariant('pointer-coarse', '@media (pointer: coarse)')
-      // Phones get the sign-in form alone, and short ones a tighter one, so it all fits one screen.
-      addVariant('phone', '@media (max-width: 759px)')
-      addVariant('short-phone', '@media (max-width: 759px) and (max-height: 760px)')
+      // Phones get the sign-in form alone. Anything short gets a tighter one, so it fits one screen.
+      addVariant('phone', '@media (max-width: 599px)')
+      addVariant('tight', '@media (max-width: 599px) and (max-height: 760px), (max-height: 560px)')
+      // A phone on its side has no height to stack in: the form goes side by side.
+      addVariant('flat', '@media (min-width: 600px) and (max-height: 440px)')
       // Room for two columns: a laptop, or a phone held sideways. A variant, not a screen: a raw screen
       // silently switches off every max-* variant in the app.
-      addVariant('wide', '@media (min-width: 1024px), (min-width: 760px) and (max-height: 500px)')
+      addVariant('wide', '@media (min-width: 1024px), (min-width: 760px) and (max-height: 560px)')
     },
   ],
 }
