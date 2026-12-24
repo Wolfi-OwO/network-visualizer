@@ -34,13 +34,13 @@ export default function Footer() {
     .filter(Boolean)
     .join(' · ')
   const link =
-    'inline-flex min-h-8 items-center gap-2 whitespace-nowrap rounded-lg transition-colors duration-200 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] lg:min-h-0'
+    'inline-flex min-h-8 items-center gap-2 whitespace-nowrap rounded-lg pointer-coarse:min-h-10 transition-colors duration-200 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] lg:min-h-0'
   // The same bar in every app (portfolio-webpage is the reference): one row at lg and up with three zones, 13px
   // type throughout, the full width of the window, so it holds on a 34-inch screen as well as a laptop.
   return (
     <footer className="relative z-20 shrink-0 border-t border-[var(--glass-border)] bg-[var(--bg-900)] px-4 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:px-6 lg:px-8">
       <div className="grid w-full grid-cols-2 items-center gap-x-4 text-[13px] lg:h-10 lg:grid-cols-[1fr_auto_1fr]">
-        <p className="order-last col-span-2 flex flex-wrap items-center justify-center gap-x-2 justify-self-center pb-1.5 pt-0.5 text-center text-[var(--text-muted)] sm:col-span-1 sm:justify-self-start sm:text-left lg:order-none lg:py-0">
+        <p className="order-last col-span-2 hidden sm:flex flex-wrap items-center justify-center gap-x-2 justify-self-center pb-1.5 pt-0.5 text-center text-[var(--text-muted)] sm:col-span-1 sm:justify-self-start sm:text-left lg:order-none lg:py-0">
           <span className="whitespace-nowrap">
             <span className="font-mono">© {year}</span> {appConfig.company}
           </span>
@@ -79,7 +79,7 @@ export default function Footer() {
             service itself, and the documents are converted from the same markdown at build time (tooling/markdown.js). */}
         <ul
           aria-label="Legal and contact"
-          className="order-first col-span-2 flex flex-wrap items-center justify-center gap-x-5 justify-self-stretch font-medium text-[var(--text-muted)] lg:order-none lg:col-span-1 lg:gap-4 lg:justify-self-end"
+          className="order-first col-span-2 flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-5 justify-self-stretch font-medium text-[var(--text-muted)] lg:order-none lg:col-span-1 lg:gap-4 lg:justify-self-end"
         >
           <li>
             <a
@@ -99,7 +99,7 @@ export default function Footer() {
           </li>
           <li>
             <Link to="/privacy" className={link}>
-              Privacy Policy
+              Privacy<span className="max-sm:sr-only">&nbsp;Policy</span>
             </Link>
           </li>
           <li>
@@ -109,7 +109,7 @@ export default function Footer() {
           </li>
           <li>
             <Link to="/terms" className={link}>
-              Terms of Use
+              Terms<span className="max-sm:sr-only">&nbsp;of Use</span>
             </Link>
           </li>
         </ul>

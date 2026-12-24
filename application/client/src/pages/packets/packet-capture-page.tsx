@@ -1,5 +1,6 @@
+import { useMedia } from '../../hooks/use-media.ts'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { Play, Square, Trash2, Download, BarChart2, AlignLeft, Code } from 'lucide-react'
+import { Play, Square, Trash2, Download, BarChart2, AlignLeft, Code, X } from 'lucide-react'
 import type { Packet, PacketStats } from '../../types/index.ts'
 import { packets as packetsApi, capture as captureApi } from '../../lib/api/index.ts'
 import FilterBar from './filter-bar.tsx'
@@ -162,6 +163,10 @@ export default function PacketCapturePage() {
     })
   }, [packetList, filter, hiddenProtocols])
 
+  const phone = useMedia('(max-width: 767px)')
+  // On a phone the lower panel takes no room until there is something to show in it.
+  const panelOpen = !phone || selected !== null || bottomTab !== 'detail'
+
   const bottomTabs: { id: BottomTab; label: string; icon: React.ReactNode }[] = [
     { id: 'detail', label: 'Packet Details', icon: <AlignLeft size={11} /> },
     { id: 'hex', label: 'Hex Dump', icon: <Code size={11} /> },
@@ -176,7 +181,7 @@ export default function PacketCapturePage() {
           <div
             className={[
               'w-2 h-2 rounded-full',
-              capturing ? 'bg-[var(--red)] animate-pulse' : 'bg-[var(--bg-600)]',
+              capturing ? 'bg-[var(--red)]' : 'bg-[var(--bg-600)]',
             ].join(' ')}
           />
           <span className="text-xs font-semibold text-[var(--text-primary)]">Packet Capture</span>
@@ -244,7 +249,7 @@ export default function PacketCapturePage() {
         </div>
 
         {/* Bottom panel */}
-        <div className="flex flex-col overflow-hidden h-[45%] md:h-[38%]" style={{ minHeight: 0 }}>
+        <div className={`flex flex-col overflow-hidden md:h-[38%] ${panelOpen ? 'h-[62%] max-md:border-t max-md:border-[var(--border-strong)]' : 'h-auto'}`} style={{ minHeight: 0 }}>
           {/* Bottom tabs */}
           <div className="flex items-center border-b border-[var(--border)] bg-[var(--bg-950)] shrink-0">
             {bottomTabs.map((t) => (
@@ -252,7 +257,7 @@ export default function PacketCapturePage() {
                 key={t.id}
                 onClick={() => setBottomTab(t.id)}
                 className={[
-                  'flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors',
+                  'flex items-center gap-1.5 px-3 py-2 pointer-coarse:min-h-11 text-xs font-medium border-b-2 transition-colors',
                   bottomTab === t.id
                     ? 'border-[var(--accent)] text-[var(--accent)]'
                     : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]',
@@ -262,16 +267,29 @@ export default function PacketCapturePage() {
                 {t.label}
               </button>
             ))}
+            {phone && panelOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelected(null)
+                  setBottomTab('detail')
+                }}
+                aria-label="Close panel"
+                className="ml-auto flex h-11 w-11 items-center justify-center text-[var(--text-muted)]"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
 
           {/* Bottom content - split: detail + hex */}
-          <div className="flex-1 overflow-hidden">
+          <div className={`flex-1 overflow-hidden ${panelOpen ? '' : 'hidden'}`}>
             {bottomTab === 'detail' && (
               <div className="flex flex-col md:flex-row h-full">
                 <div className="flex-1 overflow-hidden border-b md:border-b-0 md:border-r border-[var(--border)]">
                   <PacketDetail packet={selected} />
                 </div>
-                <div className="w-full h-48 shrink-0 md:h-auto md:w-96 overflow-hidden">
+                <div className="hidden md:block md:w-96 shrink-0 overflow-hidden">
                   <HexDump packet={selected} />
                 </div>
               </div>

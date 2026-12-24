@@ -120,7 +120,7 @@ export default function VersionsPanel({
         {items.map((v) => (
           <div
             key={v.id}
-            className="flex items-center gap-2 px-3 py-2 border-b border-[var(--border)]/50"
+            className="flex items-center gap-2 px-3 py-2 border-b border-[color-mix(in_srgb,var(--border)_50%,transparent)]"
           >
             <div className="flex items-center justify-center w-7 h-7 rounded-md bg-[var(--bg-800)] text-xs font-mono text-[var(--accent)] shrink-0">
               v{v.version}

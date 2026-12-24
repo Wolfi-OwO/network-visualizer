@@ -335,7 +335,8 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
         className="h-full w-full"
       />
       <div
-        className="absolute right-3 top-3 z-10 flex flex-col gap-1.5"
+        // A row on phones: the column of five was taller than the dashboard preview and spilled over its figures.
+        className="absolute right-3 top-3 z-10 flex flex-col gap-1.5 max-sm:flex-row"
         onPointerDown={(e) => e.stopPropagation()}
       >
         {[
@@ -357,7 +358,7 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
             aria-label={b.label}
             aria-pressed={'active' in b ? b.active : undefined}
             onClick={b.run}
-            className={`flex h-8 w-8 items-center justify-center rounded-[4px] border bg-[var(--bg-900)] transition-colors hover:text-[var(--text-primary)] ${
+            className={`pressable flex h-8 w-8 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-[4px] border bg-[var(--bg-900)] transition-colors hover:text-[var(--text-primary)] ${
               'active' in b && b.active
                 ? 'border-[var(--accent)] text-[var(--accent)]'
                 : 'border-[var(--border-strong)] text-[var(--text-secondary)]'
@@ -369,7 +370,7 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
       </div>
       {help && (
         <div
-          className="absolute right-14 top-3 z-10 w-72 max-w-[calc(100%-5rem)] rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-900)] p-3 text-xs leading-relaxed text-[var(--text-secondary)] shadow-lg"
+          className="pop-in absolute right-14 top-3 z-10 w-72 max-w-[calc(100%-5rem)] max-h-[calc(100%-1.5rem)] overflow-y-auto max-sm:right-3 max-sm:top-14 max-sm:max-h-[calc(100%-4.5rem)] max-sm:max-w-[calc(100%-1.5rem)] rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-900)] p-3 text-xs leading-relaxed text-[var(--text-secondary)] shadow-lg"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <div className="mb-1.5 flex items-center justify-between font-semibold text-[var(--text-primary)]">

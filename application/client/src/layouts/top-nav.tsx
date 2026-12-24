@@ -29,7 +29,7 @@ export default function TopNav({ items }: { items: TopNavItem[] }) {
                 'px-3 py-1.5 rounded-md text-xs font-medium transition-colors duration-150',
                 isActive
                   ? 'bg-[var(--bg-800)] text-[var(--text-primary)] shadow-[inset_0_-2px_0_var(--accent)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-800)]/60 hover:text-[var(--text-primary)]',
+                  : 'text-[var(--text-secondary)] hover:bg-[color-mix(in_srgb,var(--bg-800)_60%,transparent)] hover:text-[var(--text-primary)]',
               ].join(' ')
             }
           >

@@ -50,6 +50,8 @@
 
     /* Motion — a single easing for the few transitions we keep. Restrained. */
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
     /* Elevation — quiet single-layer shadows. Depth, not drama. No glow. */
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -228,6 +230,105 @@
 }
 .animate-rise {
   animation: rise 0.4s var(--ease-out-expo) both;
+}
+
+/* Motion. Only things opened now and then move; the sidebar links, live packet rows and keyboard actions
+   stay instant. Transform and opacity only; the reduced-motion rule above collapses all of it. */
+.drawer {
+  transition:
+    transform 0.3s var(--ease-drawer),
+    visibility 0.3s;
+}
+.drawer-scrim {
+  transition: opacity 0.3s var(--ease-drawer);
+}
+.pressable {
+  transition:
+    transform 0.16s var(--ease-out),
+    background-color 0.15s ease,
+    opacity 0.15s ease;
+}
+.pressable:active {
+  transform: scale(0.97);
+}
+/* Menus and popovers grow out of the control that opened them. */
+.pop-in {
+  animation: pop-in 0.18s var(--ease-out) both;
+  transform-origin: var(--pop-origin, top left);
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.dialog-in {
+  animation: pop-in 0.24s var(--ease-out) both;
+  --pop-origin: center;
+}
+.fade-in {
+  animation: fade-in 0.2s ease both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.sheet-in {
+  animation: sheet-in 0.32s var(--ease-drawer) both;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+.side-in {
+  animation: side-in 0.26s var(--ease-drawer) both;
+}
+@keyframes side-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.panel-in {
+  animation: side-in 0.26s var(--ease-drawer) both;
+}
+@media (max-width: 767px) {
+  .panel-in {
+    animation: sheet-in 0.32s var(--ease-drawer) both;
+  }
+}
+.consent-in {
+  animation: sheet-in 0.4s var(--ease-drawer) 0.3s both;
+}
+/* One entrance for a page someone lands on occasionally: its blocks arrive in reading order. */
+.stagger > * {
+  animation: rise 0.45s var(--ease-out-expo) both;
+}
+.stagger > :nth-child(2) {
+  animation-delay: 50ms;
+}
+.stagger > :nth-child(3) {
+  animation-delay: 110ms;
+}
+.stagger > :nth-child(4) {
+  animation-delay: 160ms;
+}
+.stagger > :nth-child(n + 5) {
+  animation-delay: 200ms;
+}
+/* Fingers need 44px; a mouse does not, so desktop density is unchanged. */
+@media (pointer: coarse) {
+  .btn,
+  .select,
+  .input {
+    min-height: 44px;
+  }
+  .input,
+  .select {
+    font-size: 16px; /* below 16px iOS zooms the page on focus and leaves it zoomed */
+  }
 }
 
 /* ReactFlow overrides */

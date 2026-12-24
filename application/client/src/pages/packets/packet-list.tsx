@@ -1,3 +1,4 @@
+import { useMedia } from '../../hooks/use-media.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { Packet } from '../../types/index.ts'
 
@@ -41,10 +42,14 @@ interface PacketListProps {
 // shared scroll container below scrolls it horizontally instead of clipping it.
 const TABLE_MIN_WIDTH = 755
 const ROW_HEIGHT = 21
+// Phones get two lines per packet: seven columns cannot fit, and scrolling sideways hid protocol and info.
+const PHONE_ROW_HEIGHT = 46
 const OVERSCAN = 20
 
 export default function PacketList({ packets, selectedId, onSelect, autoScroll, onAutoScrollChange }: PacketListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const phone = useMedia('(max-width: 767px)')
+  const rowHeight = phone ? PHONE_ROW_HEIGHT : ROW_HEIGHT
   // Only the rows in view are mounted: thousands of full DOM rows made the tab crawl, and
   // content-visibility still keeps every node in the tree. Row height is fixed so the window is plain arithmetic.
   const [view, setView] = useState({ top: 0, height: 600 })
@@ -65,8 +70,8 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
     }
   }, [packets.length, autoScroll])
 
-  const startIndex = Math.max(0, Math.floor(view.top / ROW_HEIGHT) - OVERSCAN)
-  const endIndex = Math.min(packets.length, Math.ceil((view.top + view.height) / ROW_HEIGHT) + OVERSCAN)
+  const startIndex = Math.max(0, Math.floor(view.top / rowHeight) - OVERSCAN)
+  const endIndex = Math.min(packets.length, Math.ceil((view.top + view.height) / rowHeight) + OVERSCAN)
   const visible = packets.slice(startIndex, endIndex)
 
   return (
@@ -87,9 +92,9 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
         role="region"
         aria-label="Captured packets"
       >
-        <div style={{ minWidth: TABLE_MIN_WIDTH }}>
+        <div style={{ minWidth: phone ? undefined : TABLE_MIN_WIDTH }}>
           {/* Header (sticky within the scroll container) */}
-          <div className="flex items-center bg-[var(--bg-950)] border-b border-[var(--border)] sticky top-0 z-10">
+          <div className="hidden md:flex items-center bg-[var(--bg-950)] border-b border-[var(--border)] sticky top-0 z-10">
             {HEADERS.map((h, i) => (
               <div
                 key={h}
@@ -112,13 +117,36 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
             </div>
           ) : (
             <>
-              <div style={{ height: startIndex * ROW_HEIGHT }} />
-              {visible.map((p) => (
+              <div style={{ height: startIndex * rowHeight }} />
+              {visible.map((p) =>
+                phone ? (
+                  <button
+                    type="button"
+                    key={p.id}
+                    onClick={() => onSelect(p)}
+                    aria-pressed={selectedId === p.id}
+                    className={[
+                      'block w-full overflow-hidden px-3 text-left font-mono text-xs border-b border-[var(--border)] active:bg-[var(--bg-800)]',
+                      protoClass(p.protocol),
+                      selectedId === p.id ? 'row-selected' : '',
+                    ].join(' ')}
+                    style={{ height: PHONE_ROW_HEIGHT }}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className={['badge shrink-0', protoBadgeColor(p.protocol)].join(' ')}>{p.protocol}</span>
+                      <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">
+                        {p.ip?.srcIp ?? p.ethernet?.srcMac ?? '—'} → {p.ip?.dstIp ?? p.ethernet?.dstMac ?? '—'}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-[var(--text-muted)]">{p.length} B</span>
+                    </span>
+                    <span className="block truncate text-[var(--text-secondary)]">{p.info}</span>
+                  </button>
+                ) : (
               <div
                 key={p.id}
                 onClick={() => onSelect(p)}
                 className={[
-                  'flex items-center cursor-pointer transition-colors border-b border-[var(--border)]/30',
+                  'flex items-center cursor-pointer transition-colors border-b border-[color-mix(in_srgb,var(--border)_30%,transparent)]',
                   protoClass(p.protocol),
                   selectedId === p.id ? 'row-selected' : '',
                 ].join(' ')}
@@ -148,8 +176,9 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
                   {p.info}
                 </Cell>
               </div>
-            ))}
-              <div style={{ height: (packets.length - endIndex) * ROW_HEIGHT }} />
+                ),
+              )}
+              <div style={{ height: (packets.length - endIndex) * rowHeight }} />
             </>
           )}
         </div>
@@ -170,7 +199,7 @@ function Cell({ width, children, mono, flex, truncate }: CellProps) {
   return (
     <div
       className={[
-        'px-2 py-0.5 text-xs border-r border-[var(--border)]/20 last:border-r-0 shrink-0',
+        'px-2 py-0.5 text-xs border-r border-[color-mix(in_srgb,var(--border)_20%,transparent)] last:border-r-0 shrink-0',
         mono ? 'font-mono' : '',
         truncate ? 'overflow-hidden text-ellipsis whitespace-nowrap' : 'whitespace-nowrap',
         'text-[var(--text-primary)]',

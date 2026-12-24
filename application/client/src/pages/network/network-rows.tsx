@@ -133,7 +133,7 @@ export function RouteRow({
     dynamic: 'text-[var(--purple)]',
   }
   return (
-    <tr className="border-b border-[var(--border)]/30 hover:bg-[var(--bg-700)] group">
+    <tr className="border-b border-[color-mix(in_srgb,var(--border)_30%,transparent)] hover:bg-[var(--bg-700)] group">
       <td className="px-1 py-1">
         <input
           className="input text-xs h-5 py-0 px-1 font-mono w-full"

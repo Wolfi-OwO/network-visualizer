@@ -82,7 +82,7 @@ function HopRow({ hop, active, done }: { hop: TraceHop; active: boolean; done: b
       className={[
         'flex gap-2 p-2 rounded-md border transition-[background-color,border-color,opacity] duration-300',
         active ? 'border-[var(--accent)] bg-[rgba(230,162,60,0.08)]' : '',
-        !active && done ? 'border-[var(--border)]/50 opacity-90' : '',
+        !active && done ? 'border-[color-mix(in_srgb,var(--border)_50%,transparent)] opacity-90' : '',
         !active && !done ? 'border-transparent opacity-40' : '',
       ].join(' ')}
     >

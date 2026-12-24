@@ -2359,7 +2359,9 @@ export default function NetworkBuilderPage() {
                 flowRef.current = instance
               }}
               fitView
-              fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+              // A whole network fitted into a phone is a scatter of unreadable dots; open at a zoom where names can be
+              // read instead. The fit button in the corner still shows everything.
+              fitViewOptions={{ padding: 0.15, maxZoom: 1, minZoom: window.innerWidth < 768 ? 0.55 : undefined }}
               minZoom={0.1}
               maxZoom={3}
             >

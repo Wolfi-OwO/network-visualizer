@@ -60,7 +60,9 @@ function BinaryDisplay({ binary, prefix }: { binary: string; prefix: number }) {
             return (
               <span
                 key={j}
-                className={isNetwork ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}
+                // The bits light up left to right, so the eye sees where the prefix ends.
+              className={isNetwork ? 'fade-in text-[var(--accent)]' : 'fade-in text-[var(--text-muted)]'}
+              style={{ animationDelay: `${bitIndex * 14}ms` }}
               >
                 {bit}
               </span>
@@ -86,7 +88,7 @@ function ResultRow({
   extra?: React.ReactNode
 }) {
   return (
-    <div className="flex items-center gap-2 py-1.5 border-b border-[var(--border)]/50 last:border-0">
+    <div className="flex items-center gap-2 py-1.5 border-b border-[color-mix(in_srgb,var(--border)_50%,transparent)] last:border-0">
       <span className="text-xs text-[var(--text-muted)] w-40 shrink-0">{label}</span>
       <span className={`text-xs text-[var(--text-primary)] flex-1 ${mono ? 'font-mono' : ''}`}>
         {String(value)}
@@ -226,7 +228,7 @@ export default function CIDRCalculatorPage() {
         {result && (
           <>
             {/* Main results */}
-            <div className="animate-rise grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div key={`${result.networkAddress}/${result.cidrPrefix}`} className="animate-rise grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Left column */}
               <div className="card p-4 space-y-0.5">
                 <div className="panel-header -mx-4 -mt-4 mb-3">Network Details</div>
@@ -419,7 +421,7 @@ export default function CIDRCalculatorPage() {
                       {subnets.map((s, i) => (
                         <tr
                           key={i}
-                          className="border-b border-[var(--border)]/30 hover:bg-[var(--bg-700)] transition-colors"
+                          className="border-b border-[color-mix(in_srgb,var(--border)_30%,transparent)] hover:bg-[var(--bg-700)] transition-colors"
                         >
                           <td className="px-2 py-1 font-mono text-[var(--text-muted)]">{i + 1}</td>
                           <td className="px-2 py-1 font-mono text-[var(--accent)]">
@@ -480,7 +482,7 @@ export default function CIDRCalculatorPage() {
                         value: (inp) => inp.filter((_, j) => j !== i),
                       })
                     }
-                    className="btn-ghost text-[var(--red)] border-[var(--red)]/30"
+                    className="btn-ghost text-[var(--red)] border-[color-mix(in_srgb,var(--red)_30%,transparent)]"
                     title="Remove this network"
                   >
                     <X size={12} />

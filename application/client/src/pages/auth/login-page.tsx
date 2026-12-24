@@ -198,9 +198,9 @@ export default function LoginPage() {
                   <MicrosoftLogo /> Continue with Microsoft
                 </a>
               )}
-              {info && info.providers.length === 0 && (
+              {info && info.providers.length === 0 && !info.devLogin && (
                 <p className="text-sm text-[var(--text-muted)]">
-                  No OAuth providers configured. Set GOOGLE_CLIENT_ID / MICROSOFT_CLIENT_ID to enable them.
+                  Sign-in is not set up on this server. You can still use it without an account.
                 </p>
               )}
             </div>

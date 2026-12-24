@@ -220,7 +220,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="animate-rise p-4 sm:p-6 max-w-4xl">
+    <div className="stagger w-full mx-auto max-w-5xl p-4 sm:p-8">
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <h1 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">
           Administration

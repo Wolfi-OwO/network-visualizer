@@ -61,10 +61,11 @@ export default function ResizablePanel({ children, onBackdropClick }: ResizableP
       <div
         onClick={onBackdropClick}
         aria-hidden="true"
-        className="fixed inset-0 bg-black/40 z-30 md:hidden"
+        className="fade-in fixed inset-0 bg-black/40 z-30 md:hidden"
       />
       <div
-        className="fixed inset-y-0 right-0 z-40 md:relative md:inset-auto md:z-auto shrink-0 h-full w-[min(92vw,24rem)] md:w-[var(--panel-w)]"
+        // A bottom sheet on phones: it keeps part of the canvas in view and sits where the thumb is.
+        className="panel-in max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-[72dvh] max-md:overflow-hidden max-md:rounded-t-2xl max-md:border-t max-md:border-[var(--border-strong)] md:relative shrink-0 md:h-full md:w-[var(--panel-w)]"
         style={{ ['--panel-w' as string]: `min(${width}px, calc(100% - 1rem))` }}
       >
         {/* Drag handle on the left edge (desktop only — mouse-drag resizing isn't meaningful on the mobile overlay) */}

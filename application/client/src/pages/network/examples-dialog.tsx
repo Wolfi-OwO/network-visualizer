@@ -32,7 +32,7 @@ export default function ExamplesDialog({
 
   return (
     <div
-      className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 p-4"
+      className="fade-in absolute inset-0 z-30 flex items-center justify-center bg-black/50 p-4"
       onClick={onClose}
       role="presentation"
     >
@@ -40,7 +40,7 @@ export default function ExamplesDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Example networks"
-        className="max-h-full w-full max-w-2xl overflow-auto rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-900)] p-5 shadow-2xl"
+        className="dialog-in overscroll-contain max-h-full w-full max-w-2xl overflow-auto rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-900)] p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-1 flex items-start justify-between">

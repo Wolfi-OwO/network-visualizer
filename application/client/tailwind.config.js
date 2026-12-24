@@ -20,5 +20,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Tailwind 3 has no pointer variant; touch targets grow only where the pointer is a finger.
+    ({ addVariant }) => addVariant('pointer-coarse', '@media (pointer: coarse)'),
+  ],
 }

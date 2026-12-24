@@ -341,7 +341,7 @@ export default function DashboardPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8">
+      <div className="stagger mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8">
         <header className="flex flex-col gap-3 border-b border-[var(--border)] pb-6">
           <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
             <span>{user ? today : `${greetingFor(now.getHours())} · ${today}`}</span>
@@ -419,7 +419,7 @@ export default function DashboardPage() {
               </Link>
             </div>
             <div
-              className="aspect-[640/320] w-full"
+              className="aspect-[640/320] max-sm:aspect-[4/3] w-full"
               style={{
                 backgroundImage: 'radial-gradient(#2a302b 1px, transparent 1px)',
                 backgroundSize: '20px 20px',

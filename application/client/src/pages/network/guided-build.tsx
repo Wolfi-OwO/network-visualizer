@@ -126,31 +126,31 @@ export default function GuidedBuild({
       {
         id: 'internet',
         label: 'Place the Internet',
-        hint: 'Drag the Cloud (from "Internet & Cloud") onto the canvas — the public Internet your company connects out to, like your real ISP/WAN. Tip: put it at the top; you will build inward from the edge.',
+        hint: 'Add the Cloud (from "Internet & Cloud") onto the canvas — the public Internet your company connects out to, like your real ISP/WAN. Tip: put it at the top; you will build inward from the edge.',
         done: INTERNET_TYPES.some((t) => has(nodes, t)),
       },
       {
         id: 'edge',
         label: 'Connect an edge router to the Internet',
-        hint: 'Drag a Router and wire it to the Cloud. The edge router terminates the ISP uplink and handles the routing work (NAT, and in bigger networks BGP or multi-WAN) — so the firewall behind it can focus purely on inspection.',
+        hint: 'Add a Router and wire it to the Cloud. The edge router terminates the ISP uplink and handles the routing work (NAT, and in bigger networks BGP or multi-WAN) — so the firewall behind it can focus purely on inspection.',
         done: has(nodes, 'router') && edgeBetweenTypes(nodes, edges, 'router', INTERNET_TYPES),
       },
       {
         id: 'perimeter',
         label: 'Add the perimeter firewall behind the router',
-        hint: 'Drag a Firewall and link it to the Router (its LAN side, not the Cloud). Everything entering or leaving your network flows router -> firewall, so every packet is inspected before it can reach any internal device.',
+        hint: 'Add a Firewall and link it to the Router (its LAN side, not the Cloud). Everything entering or leaving your network flows router -> firewall, so every packet is inspected before it can reach any internal device.',
         done: has(nodes, 'firewall') && edgeBetweenTypes(nodes, edges, 'firewall', 'router'),
       },
       {
         id: 'core',
         label: 'Uplink a core switch to the firewall',
-        hint: 'Drag an L2 Switch and connect it to the Firewall — the firewall’s inside interface. The entire LAN lives behind the firewall: the core switch is its center, with servers and access switches hanging off it.',
+        hint: 'Add an L2 Switch and connect it to the Firewall — the firewall’s inside interface. The entire LAN lives behind the firewall: the core switch is its center, with servers and access switches hanging off it.',
         done: has(nodes, 'switch') && edgeBetweenTypes(nodes, edges, 'switch', 'firewall'),
       },
       {
         id: 'services',
         label: 'Add DHCP + DNS to the server segment',
-        hint: 'Drag a DHCP Server and a DNS Server and cable both to the core switch. Real sites keep infrastructure services in a server VLAN at the core — DHCP hands out addresses, DNS resolves names.',
+        hint: 'Add a DHCP Server and a DNS Server and cable both to the core switch. Real sites keep infrastructure services in a server VLAN at the core — DHCP hands out addresses, DNS resolves names.',
         done:
           has(nodes, 'dhcp') &&
           has(nodes, 'dns') &&
@@ -160,13 +160,13 @@ export default function GuidedBuild({
       {
         id: 'access',
         label: 'Add an access switch for the office',
-        hint: 'Drag a second L2 Switch and uplink it to the core switch. Endpoints never plug into the core directly — the access layer fans out to desks, the core interconnects.',
+        hint: 'Add a second L2 Switch and uplink it to the core switch. Endpoints never plug into the core directly — the access layer fans out to desks, the core interconnects.',
         done: count(nodes, 'switch') >= 2 && edgesAmongType(nodes, edges, 'switch') >= 1,
       },
       {
         id: 'endpoints',
         label: 'Cable 3 office devices to the access switch',
-        hint: 'Drag three endpoints (PCs, a laptop, a printer — your choice) and wire each one to a switch. They arrive powered off and without an address, just like unboxed hardware.',
+        hint: 'Add three endpoints (PCs, a laptop, a printer — your choice) and wire each one to a switch. They arrive powered off and without an address, just like unboxed hardware.',
         done:
           ENDPOINT_TYPES.reduce((a, t) => a + count(nodes, t), 0) >= 3 &&
           edgesBetweenCount(nodes, edges, ENDPOINT_TYPES, ['switch']) >= 3,
@@ -174,7 +174,7 @@ export default function GuidedBuild({
       {
         id: 'dmz',
         label: 'Publish a web server in the DMZ',
-        hint: 'Drag a Server and link it directly to the Firewall — a separate firewall leg. That is a DMZ: reachable from the Internet through firewall rules, but isolated from the internal LAN.',
+        hint: 'Add a Server and link it directly to the Firewall — a separate firewall leg. That is a DMZ: reachable from the Internet through firewall rules, but isolated from the internal LAN.',
         done: has(nodes, 'server') && edgeBetweenTypes(nodes, edges, 'firewall', 'server'),
       },
       {
@@ -186,7 +186,7 @@ export default function GuidedBuild({
       {
         id: 'config',
         label: 'Add a firewall rule & a DNS record',
-        hint: 'Click the Firewall -> Firewall tab -> add an allow rule for web traffic (TCP 443) to the DMZ server. Then click the DNS server -> DNS tab -> add an A record (e.g. www.techcorp.com -> the web server’s IP).',
+        hint: 'Open the Firewall -> Firewall tab -> add an allow rule for web traffic (TCP 443) to the DMZ server. Then open the DNS server -> DNS tab -> add an A record (e.g. www.techcorp.com -> the web server’s IP).',
         done: dnsHasEntry(nodes) && firewallHasRule(nodes),
       },
       {
@@ -319,7 +319,7 @@ export default function GuidedBuild({
                 className={[
                   'rounded-md px-2 py-1.5 transition-colors',
                   isCurrent
-                    ? 'bg-[rgba(230,162,60,0.08)] border border-[var(--accent)]/40'
+                    ? 'bg-[rgba(230,162,60,0.08)] border border-[color-mix(in_srgb,var(--accent)_40%,transparent)]'
                     : 'border border-transparent',
                 ].join(' ')}
               >
@@ -355,7 +355,7 @@ export default function GuidedBuild({
           })}
 
           {allDone && (
-            <div className="mt-2 p-2.5 rounded-md bg-[rgba(94,194,127,0.1)] border border-[var(--green)]/40">
+            <div className="mt-2 p-2.5 rounded-md bg-[rgba(94,194,127,0.1)] border border-[color-mix(in_srgb,var(--green)_40%,transparent)]">
               <div className="text-xs font-semibold text-[var(--green)] flex items-center gap-1.5">
                 <PartyPopper size={13} /> TechCorp is online!
               </div>

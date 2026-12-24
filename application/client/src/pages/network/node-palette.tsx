@@ -1,4 +1,5 @@
 import { Power } from 'lucide-react'
+import { useMedia } from '../../hooks/use-media.ts'
 import type { NodeType } from '../../types/index.ts'
 import { PALETTE_CATEGORIES, POWER_PALETTE, meta } from './device-catalog.tsx'
 
@@ -12,6 +13,7 @@ interface NodePaletteProps {
 }
 
 export default function NodePalette({ onDragStart, onActivate, showPower }: NodePaletteProps) {
+  const touch = useMedia('(pointer: coarse)')
   const categories = showPower ? [POWER_PALETTE, ...PALETTE_CATEGORIES] : PALETTE_CATEGORIES
   return (
     <div
@@ -68,7 +70,8 @@ export default function NodePalette({ onDragStart, onActivate, showPower }: Node
       </div>
       <div className="p-2 border-t border-[var(--glass-border)]">
         <p className="text-xs text-[var(--text-muted)] text-center leading-relaxed">
-          Drag devices onto the canvas, or focus one and press Enter. Connect handles to wire them.
+          {touch ? 'Tap a device to add it.' : 'Drag devices onto the canvas, or focus one and press Enter.'} Connect handles to
+          wire them.
           Use the <Power size={10} className="inline -mt-0.5" /> button to power a device on.
         </p>
       </div>

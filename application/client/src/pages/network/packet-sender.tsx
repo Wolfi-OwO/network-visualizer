@@ -128,15 +128,29 @@ export default function PacketSender({
     setShowPresets(false)
   }
 
+  // Folded away on phones, where the form and speed row took a third of the screen from the canvas.
+  const [open, setOpen] = useState(false)
+
   return (
     <div
       data-tour="sender"
       className="relative z-20 flex flex-wrap items-center gap-2 px-3 py-2 bg-[var(--bg-900)] border-b border-[var(--glass-border)]"
     >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="md:hidden flex min-h-10 w-full items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
+      >
+        <Zap size={12} className="text-[var(--yellow)]" />
+        Send a packet
+        <ChevronDown size={14} className={`ml-auto transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
       {/* Field controls: label -> source -> destination -> protocol -> port -> TTL -> send, wrap as one unit */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={`${open ? 'flex' : 'hidden md:flex'} fade-in flex-wrap items-center gap-2`}>
         {/* Label */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="hidden md:flex items-center gap-1.5 shrink-0">
           <Zap size={12} className="text-[var(--yellow)]" />
           <span className="text-xs font-semibold text-[var(--text-secondary)]">
             Send Packet
@@ -256,7 +270,7 @@ export default function PacketSender({
       {/* ── Speed control — drops to its own full-width row below `lg` ─── */}
       <div
         data-tour="speed"
-        className="flex items-center gap-1.5 w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-[var(--border)] pt-2 lg:pt-0 lg:pl-2 lg:ml-1 shrink-0"
+        className={`${open || isAnimating ? 'flex' : 'hidden md:flex'} items-center gap-1.5 w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-[var(--border)] pt-2 lg:pt-0 lg:pl-2 lg:ml-1 shrink-0`}
       >
         <Gauge size={11} className="text-[var(--text-muted)]" />
         <div className="flex rounded overflow-hidden border border-[var(--border)]">
@@ -265,7 +279,7 @@ export default function PacketSender({
               key={p.ms}
               onClick={() => onSpeedChange(p.ms)}
               className={[
-                'px-2 py-0.5 text-xs font-medium transition-colors border-r border-[var(--border)] last:border-r-0',
+                'px-2 py-0.5 pointer-coarse:min-h-10 pointer-coarse:px-4 text-xs font-medium transition-colors border-r border-[var(--border)] last:border-r-0',
                 animSpeed === p.ms
                   ? 'bg-[var(--accent)] text-[var(--bg-950)]'
                   : 'bg-[var(--bg-800)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-700)]',

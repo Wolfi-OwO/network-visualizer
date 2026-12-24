@@ -70,7 +70,13 @@ export default function SelectMenu({
         // avoiding Tailwind arbitrary-value width tricks (min/max/calc), which
         // have proven unreliable for this popup in some rendering setups.
         <div
-          className="rounded-lg p-1 shadow-2xl"
+          // Kept inside the window: a 256px list opening from a right-hand control ran off a phone screen.
+          ref={(el) => {
+            if (!el) return
+            const box = el.parentElement!.getBoundingClientRect()
+            el.style.left = `${Math.max(8 - box.left, Math.min(0, window.innerWidth - 8 - 256 - box.left))}px`
+          }}
+          className="pop-in rounded-lg p-1 shadow-2xl"
           style={{
             position: 'absolute',
             top: 'calc(100% + 4px)',
@@ -97,7 +103,7 @@ export default function SelectMenu({
                 setOpen(false)
               }}
               className={[
-                'block text-left px-2 py-1.5 rounded-md text-xs truncate transition-colors disabled:opacity-40',
+                'block text-left px-2 py-1.5 pointer-coarse:py-3 rounded-md text-xs truncate transition-colors disabled:opacity-40',
                 o.value === value
                   ? 'bg-white/10 text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]',
