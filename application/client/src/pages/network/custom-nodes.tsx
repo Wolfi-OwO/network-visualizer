@@ -199,7 +199,7 @@ function NetworkNodeComponent({ data, id, selected }: NodeProps) {
 
       <div className="flex items-center gap-2">
         <Icon size={16} color={powered ? m.color : 'var(--text-muted)'} strokeWidth={1.75} />
-        <div className="min-w-0 flex-1 truncate font-mono text-[12px] font-semibold leading-tight text-[var(--text-primary)]">
+        <div className="min-w-0 flex-1 truncate font-mono text-[0.75rem] font-semibold leading-tight text-[var(--text-primary)]">
           {d.config.hostname ?? d.label}
         </div>
         <button

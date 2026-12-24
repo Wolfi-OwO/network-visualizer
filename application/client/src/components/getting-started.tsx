@@ -61,7 +61,7 @@ export function GettingStarted({ tourSeen, builtOwn }: GettingStartedProps) {
           type="button"
           aria-label="Hide the checklist"
           onClick={close}
-          className="-m-1.5 grid h-8 w-8 place-items-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          className="-m-1.5 grid h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 place-items-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
         >
           <X size={14} aria-hidden="true" />
         </button>
@@ -75,7 +75,7 @@ export function GettingStarted({ tourSeen, builtOwn }: GettingStartedProps) {
             >
               {s.done ? <Check size={12} /> : null}
             </span>
-            <Link to={s.to} className="grid gap-0.5">
+            <Link to={s.to} className="grid gap-0.5 pointer-coarse:min-h-11 pointer-coarse:content-center">
               <span
                 className={`text-sm font-medium ${s.done ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]'}`}
               >

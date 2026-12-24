@@ -39,7 +39,7 @@ export default function Footer() {
   // type throughout, the full width of the window, so it holds on a 34-inch screen as well as a laptop.
   return (
     <footer className="relative z-20 shrink-0 border-t border-[var(--glass-border)] bg-[var(--bg-900)] px-4 max-[359px]:px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:px-6 lg:px-8">
-      <div className="grid w-full grid-cols-2 items-center gap-x-4 text-[13px] lg:h-10 lg:grid-cols-[auto_1fr_auto] xl:grid-cols-[1fr_auto_1fr]">
+      <div className="grid w-full grid-cols-2 items-center gap-x-4 text-[0.8125rem] lg:h-10 lg:grid-cols-[auto_1fr_auto] xl:grid-cols-[1fr_auto_1fr]">
         <p className="order-last col-span-2 hidden sm:flex [@media(max-height:500px)]:hidden flex-wrap items-center justify-center gap-x-2 justify-self-center pb-1.5 pt-0.5 text-center text-[var(--text-muted)] sm:col-span-1 sm:justify-self-start sm:text-left lg:order-none lg:py-0">
           <span className="whitespace-nowrap">
             <span className="font-mono">© {year}</span> {appConfig.company}
@@ -52,7 +52,7 @@ export default function Footer() {
           {testMode && (
             <span
               title="Sign-in is off: everyone is the test user."
-              className="mr-2 inline-flex items-center rounded-lg border border-[var(--accent)] px-2.5 py-1 font-mono text-[12px] font-semibold text-[var(--accent)]"
+              className="mr-2 inline-flex items-center rounded-lg border border-[var(--accent)] px-2.5 py-1 font-mono text-[0.75rem] font-semibold text-[var(--accent)]"
             >
               Test mode
             </span>

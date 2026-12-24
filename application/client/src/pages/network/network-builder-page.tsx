@@ -71,7 +71,14 @@ import { useBuilderActions } from './use-builder-actions.ts'
 import { useAmbientSettings, useAnalyzerState } from './use-ambient-settings.ts'
 import { samplePoint } from './flight-math.ts'
 import { toFlowNode, toFlowEdge, toFlowEdges, toNetEdge, hopDuration } from './topology-convert.ts'
-import { ipToInt, intToIp, maskToCidr, setLastOctet, assignIface, assignIfaceAt } from './ip-math.ts'
+import {
+  ipToInt,
+  intToIp,
+  maskToCidr,
+  setLastOctet,
+  assignIface,
+  assignIfaceAt,
+} from './ip-math.ts'
 import { findPath, reachableFrom } from './graph.ts'
 import { getEdgeState, getNodeHighlight } from './trace-view.ts'
 import { ResultOverlay } from './result-overlay.tsx'
@@ -113,6 +120,9 @@ let nodeCounter = 100
 /** A mains cable is not a data link: packets, DHCP broadcasts and subnet searches must never travel over it. */
 const isMainsLine = (e: { data?: unknown }): boolean =>
   (e.data as PacketEdgeData | undefined)?.medium === 'power'
+
+// Phones in either orientation: the toolbar goes compact and the canvas opens on the hub device.
+const SMALL_SCREEN = '(max-width: 767px), (max-height: 500px)'
 
 export default function NetworkBuilderPage() {
   const [builder, dispatch] = useReducer(builderReducer, initialBuilderState)
@@ -202,17 +212,25 @@ export default function NetworkBuilderPage() {
   const frameNetwork = useCallback((duration = 0) => {
     const flow = flowRef.current
     if (!flow) return
-    if (window.innerWidth >= 768) {
+    if (!window.matchMedia(SMALL_SCREEN).matches) {
       void flow.fitView({ padding: 0.12, maxZoom: 1, duration })
       return
     }
     const all = flow.getNodes()
-    const hub = ['l3switch', 'firewall', 'router'].map((t) => all.find((n) => n.type === t)).find(Boolean) ?? all[0]
+    const hub =
+      ['l3switch', 'firewall', 'router'].map((t) => all.find((n) => n.type === t)).find(Boolean) ??
+      all[0]
     if (hub) void flow.setCenter(hub.position.x + 60, hub.position.y + 40, { zoom: 0.95, duration })
   }, [])
   const framedFor = useRef('')
   useEffect(() => {
-    if (window.innerWidth >= 768 || !topology?.id || !nodes.length || framedFor.current === topology.id) return
+    if (
+      !window.matchMedia(SMALL_SCREEN).matches ||
+      !topology?.id ||
+      !nodes.length ||
+      framedFor.current === topology.id
+    )
+      return
     framedFor.current = topology.id
     // After React Flow's own fitView, which runs once the nodes are measured.
     setTimeout(() => frameNetwork(), 350)
@@ -1163,7 +1181,8 @@ export default function NetworkBuilderPage() {
       const used = new Set<number>(reservedIpsRef.current)
       // Every interface counts: a second card must not be offered an address another one already holds.
       flowNodes.forEach((n) => {
-        for (const i of data(n).config.interfaces ?? []) if (i.ipAddress) used.add(ipToInt(i.ipAddress))
+        for (const i of data(n).config.interfaces ?? [])
+          if (i.ipAddress) used.add(ipToInt(i.ipAddress))
       })
       let ipInt = ipToInt(sharedIp ?? (cfg.poolStart || '192.168.1.100'))
       const end = ipToInt(cfg.poolEnd || '192.168.1.200')
@@ -1180,7 +1199,8 @@ export default function NetworkBuilderPage() {
 
       const dhcpId = dhcpNode.id
       const hostName = hd.config.hostname ?? hd.label
-      const leaseName = ifaceIndex === 0 ? hostName : `${hostName} (${iface?.name ?? `eth${ifaceIndex}`})`
+      const leaseName =
+        ifaceIndex === 0 ? hostName : `${hostName} (${iface?.name ?? `eth${ifaceIndex}`})`
       const fwd = findPath(hostId, dhcpId, simpleEdges)
 
       // Free the in-progress flag and the reserved address (idempotent). Called

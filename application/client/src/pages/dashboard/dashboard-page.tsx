@@ -364,7 +364,7 @@ export default function DashboardPage() {
                   : 'connecting'}
             </span>
           </div>
-          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:text-[34px]">
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:text-[2.125rem]">
             {user ? (
               <>
                 {greetingFor(now.getHours())}
@@ -382,11 +382,11 @@ export default function DashboardPage() {
               'NetViz, an online network planner and visualizer'
             )}
           </h1>
-          <p className="max-w-[60ch] text-[14px] leading-relaxed text-[var(--text-secondary)]">
+          <p className="max-w-[60ch] text-[0.875rem] leading-relaxed text-[var(--text-secondary)]">
             {line}
           </p>
           {!user && (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--text-muted)]">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-[var(--text-muted)]">
               <span className="rounded-[3px] border border-[var(--border-strong)] px-1.5 py-0.5 font-mono text-xs">
                 anonymous
               </span>
@@ -407,7 +407,7 @@ export default function DashboardPage() {
                 <p className="font-mono text-xs text-[var(--text-muted)]">
                   {!user && local ? 'Pick up where you left off' : 'Sample network'}
                 </p>
-                <h2 className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
+                <h2 className="truncate text-[0.8125rem] font-semibold text-[var(--text-primary)]">
                   {shown?.name ?? 'Network'}
                 </h2>
               </div>
@@ -453,7 +453,12 @@ export default function DashboardPage() {
               <Readout
                 label="Links"
                 loading={!topologySettled}
-                value={shown?.edges.length ?? '–'}
+                // Wi-Fi associations are derived by the builder, not cables someone drew, and only some copies carry them.
+                value={
+                  shown?.edges.filter(
+                    (e) => e.config?.medium !== 'wireless' && !e.id.startsWith('wifi-'),
+                  ).length ?? '–'
+                }
               />
               <Readout label="ACL rules" loading={!topologySettled} value={firewallRules} />
             </dl>
@@ -535,7 +540,7 @@ export default function DashboardPage() {
                 >
                   <Icon size={16} className="shrink-0 text-[var(--accent)]" strokeWidth={1.75} />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-medium text-[var(--text-primary)]">
+                    <span className="block text-[0.8125rem] font-medium text-[var(--text-primary)]">
                       {name}
                     </span>
                     <span className="block truncate text-xs text-[var(--text-muted)]">{hint}</span>

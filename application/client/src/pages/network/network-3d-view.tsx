@@ -887,7 +887,8 @@ function makeBuilder(
         syncDots()
         syncRing(performance.now() / 1000)
         if (view.current.walk) view.current.advance?.(0.016)
-        applyCamera(0.14)
+        // With reduced motion this is the only frame, so it has to land on the framed view, not 14% of the way.
+        applyCamera(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0.14)
       },
       dispose() {
         clear()

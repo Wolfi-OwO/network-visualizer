@@ -495,7 +495,7 @@ export default function Tutorial({
         {/* Header */}
         <div className="flex items-center gap-2 px-4 py-3 border-b border-[var(--border)]">
           <GraduationCap size={15} className="text-[var(--accent)]" />
-          <span className="text-[13px] font-semibold text-[var(--text-primary)] flex-1">
+          <span className="text-[0.8125rem] font-semibold text-[var(--text-primary)] flex-1">
             {step.title}
           </span>
           <button
@@ -508,7 +508,7 @@ export default function Tutorial({
         </div>
 
         {/* Body */}
-        <div className="px-4 py-3 text-[12px] leading-relaxed text-[var(--text-secondary)] max-h-[320px] min-h-0 overflow-y-auto">
+        <div className="px-4 py-3 text-[0.75rem] leading-relaxed text-[var(--text-secondary)] max-h-[320px] min-h-0 overflow-y-auto">
           {step.body}
         </div>
 

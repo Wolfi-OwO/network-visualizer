@@ -130,7 +130,7 @@ export default function LoginPage() {
 
   return (
     <main id="main" tabIndex={-1} className="h-full w-full overflow-y-auto bg-[var(--bg-950)]">
-      <div className="min-h-full grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="min-h-full grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] 3xl:mx-auto 3xl:max-w-[110rem]">
         {/* What the app does, shown running */}
         <section className="hidden lg:flex flex-col justify-between px-12 xl:px-16 py-10 border-r border-[var(--border)] bg-[var(--bg-900)]">
           <div className="flex items-center gap-2.5">
@@ -144,7 +144,7 @@ export default function LoginPage() {
             <h1 className="text-4xl xl:text-5xl font-semibold leading-[1.08] tracking-tight text-[var(--text-primary)]">
               Draw the network. Watch the packets move.
             </h1>
-            <ul className="mt-6 space-y-2.5 text-[15px] leading-relaxed text-[var(--text-secondary)]">
+            <ul className="mt-6 space-y-2.5 text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">
               <li>
                 <span className="font-semibold text-[var(--accent)]">Design</span> routers, switches and hosts on
                 a canvas, with VLANs and firewall rules.

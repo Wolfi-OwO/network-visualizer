@@ -211,7 +211,7 @@ export default function GuidedBuild({
       <div style={panelStyle}>
         <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[var(--border)]">
           <Hammer size={14} className="text-[var(--accent)]" />
-          <span className="text-[12px] font-semibold text-[var(--text-primary)] flex-1">
+          <span className="text-[0.75rem] font-semibold text-[var(--text-primary)] flex-1">
             Hands-on: Build TechCorp's network
           </span>
           <button
@@ -221,7 +221,7 @@ export default function GuidedBuild({
             <X size={14} />
           </button>
         </div>
-        <div className="px-3 py-3 text-[12px] leading-relaxed text-[var(--text-secondary)] space-y-2">
+        <div className="px-3 py-3 text-[0.75rem] leading-relaxed text-[var(--text-secondary)] space-y-2">
           <p>
             Build <b>TechCorp HQ</b> exactly the way real enterprise sites are layered, from the
             Internet edge inward:
@@ -281,7 +281,7 @@ export default function GuidedBuild({
         ) : (
           <Hammer size={14} className="text-[var(--accent)]" />
         )}
-        <span className="text-[12px] font-semibold text-[var(--text-primary)] flex-1">
+        <span className="text-[0.75rem] font-semibold text-[var(--text-primary)] flex-1">
           {allDone ? 'Network complete!' : 'Build your network'}
         </span>
         <span className="text-xs font-mono text-[var(--text-muted)]">
