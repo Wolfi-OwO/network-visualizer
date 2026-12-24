@@ -8,10 +8,22 @@ import { appConfig } from '../../config/index.ts'
 function GoogleLogo() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.2 5.6c4.3-4 6.9-9.9 6.9-17z" />
-      <path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z" />
-      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.6 2.3-8.7 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z" />
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.2 5.6c4.3-4 6.9-9.9 6.9-17z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.6 2.3-8.7 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"
+      />
     </svg>
   )
 }
@@ -32,8 +44,24 @@ function MicrosoftLogo() {
 function TopologyPreview() {
   const node = (x: number, y: number, label: string, sub: string, stroke: string) => (
     <g>
-      <rect x={x - 24} y={y - 15} width="48" height="30" rx="7" fill="var(--bg-800)" stroke={stroke} strokeWidth="1.5" />
-      <text x={x} y={y + 4} textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--text-primary)">
+      <rect
+        x={x - 24}
+        y={y - 15}
+        width="48"
+        height="30"
+        rx="7"
+        fill="var(--bg-800)"
+        stroke={stroke}
+        strokeWidth="1.5"
+      />
+      <text
+        x={x}
+        y={y + 4}
+        textAnchor="middle"
+        fontSize="12"
+        fontWeight="600"
+        fill="var(--text-primary)"
+      >
         {label}
       </text>
       <text x={x} y={y + 30} textAnchor="middle" fontSize="12" fill="var(--text-muted)">
@@ -53,7 +81,12 @@ function TopologyPreview() {
         }
         @keyframes nv-login-travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
       `}</style>
-      <svg viewBox="0 0 420 270" role="img" aria-label="A small network: one router, two switches and four hosts, with packets travelling between them" className="w-full h-auto">
+      <svg
+        viewBox="0 0 420 270"
+        role="img"
+        aria-label="A small network: one router, two switches and four hosts, with packets travelling between them"
+        className="w-full h-auto"
+      >
         {link([210, 40], [110, 130])}
         {link([210, 40], [310, 130])}
         {link([110, 130], [60, 220])}
@@ -137,7 +170,9 @@ export default function LoginPage() {
             <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--bg-800)] border border-[var(--border-strong)]">
               <Radio size={18} className="text-[var(--accent)]" />
             </div>
-            <span className="text-base font-semibold text-[var(--text-primary)]">{appConfig.name}</span>
+            <span className="text-base font-semibold text-[var(--text-primary)]">
+              {appConfig.name}
+            </span>
           </div>
 
           <div className="max-w-xl">
@@ -146,16 +181,16 @@ export default function LoginPage() {
             </h1>
             <ul className="mt-6 space-y-2.5 text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">
               <li>
-                <span className="font-semibold text-[var(--accent)]">Design</span> routers, switches and hosts on
-                a canvas, with VLANs and firewall rules.
+                <span className="font-semibold text-[var(--accent)]">Design</span> routers, switches
+                and hosts on a canvas, with VLANs and firewall rules.
               </li>
               <li>
-                <span className="font-semibold text-[var(--live)]">Simulate</span> a packet hop by hop and read
-                it in a Wireshark-style capture.
+                <span className="font-semibold text-[var(--live)]">Simulate</span> a packet hop by
+                hop and read it in a Wireshark-style capture.
               </li>
               <li>
-                <span className="font-semibold text-[var(--accent-2)]">Calculate</span> subnets and CIDR blocks
-                next to the same plan.
+                <span className="font-semibold text-[var(--accent-2)]">Calculate</span> subnets and
+                CIDR blocks next to the same plan.
               </li>
             </ul>
             <div className="mt-8">
@@ -175,14 +210,23 @@ export default function LoginPage() {
               <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--bg-800)] border border-[var(--border-strong)]">
                 <Radio size={18} className="text-[var(--accent)]" />
               </div>
-              <span className="text-base font-semibold text-[var(--text-primary)]">{appConfig.name}</span>
+              <span className="text-base font-semibold text-[var(--text-primary)]">
+                {appConfig.name}
+              </span>
             </div>
 
-            <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">Sign in</h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">Pick up your workspace where you left it.</p>
+            <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+              Sign in
+            </h2>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Pick up your workspace where you left it.
+            </p>
 
             {error && (
-              <div role="alert" className="mt-5 px-3 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400">
+              <div
+                role="alert"
+                className="mt-5 px-3 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400"
+              >
                 {error}
               </div>
             )}
@@ -233,7 +277,11 @@ export default function LoginPage() {
                       onKeyDown={(e) => e.key === 'Enter' && devLogin()}
                     />
                   </label>
-                  <button onClick={devLogin} disabled={busy} className="btn-primary w-full justify-center h-11">
+                  <button
+                    onClick={devLogin}
+                    disabled={busy}
+                    className="btn-primary w-full justify-center h-11"
+                  >
                     <LogIn size={14} /> {busy ? 'Signing in…' : 'Continue'}
                   </button>
                 </div>
@@ -251,7 +299,9 @@ export default function LoginPage() {
               className="group flex items-center justify-between w-full rounded-lg border border-dashed border-[var(--border-strong)] px-4 py-3 text-left transition-colors duration-200 hover:border-[var(--accent)] hover:bg-[var(--bg-900)]"
             >
               <span>
-                <span className="block text-sm font-medium text-[var(--text-primary)]">Try it without an account</span>
+                <span className="block text-sm font-medium text-[var(--text-primary)]">
+                  Try it without an account
+                </span>
                 <span className="block mt-0.5 text-xs text-[var(--text-muted)]">
                   Your plan stays in this browser.
                 </span>

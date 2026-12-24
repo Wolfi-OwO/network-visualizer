@@ -32,15 +32,11 @@ export function FirewallRuleRow({
           <ChevronRight size={10} className="text-[var(--text-muted)]" />
         )}
         <span className="text-xs text-[var(--text-muted)] font-mono w-4">#{rule.priority}</span>
-        <span className={`text-xs font-bold ${actionColor} w-10`}>
-          {rule.action.toUpperCase()}
-        </span>
+        <span className={`text-xs font-bold ${actionColor} w-10`}>{rule.action.toUpperCase()}</span>
         <span className="badge text-xs bg-[var(--bg-700)] text-[var(--text-secondary)]">
           {rule.protocol.toUpperCase()}
         </span>
-        <span className="text-xs text-[var(--text-muted)] flex-1 truncate">
-          {rule.description}
-        </span>
+        <span className="text-xs text-[var(--text-muted)] flex-1 truncate">{rule.description}</span>
         <button
           onClick={(e) => {
             e.stopPropagation()

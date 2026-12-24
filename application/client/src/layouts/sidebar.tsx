@@ -56,9 +56,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
       {/* Nav */}
       <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
         <div className="px-2 py-1.5 mb-1 [@media(max-height:500px)]:hidden">
-          <span className="text-xs font-semibold text-[var(--text-muted)]">
-            Tools
-          </span>
+          <span className="text-xs font-semibold text-[var(--text-muted)]">Tools</span>
         </div>
         {navItems.map(({ to, label, icon: Icon, end }) => (
           <NavLink

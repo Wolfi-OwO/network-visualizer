@@ -23,9 +23,7 @@ function Section({
 }) {
   return (
     <div className="mb-3">
-      <div className="text-xs text-[var(--text-muted)] mb-1">
-        {title}
-      </div>
+      <div className="text-xs text-[var(--text-muted)] mb-1">{title}</div>
       <div className="text-xs font-mono text-[var(--green)] mb-1">$ {cmd}</div>
       <div className="font-mono text-xs text-[var(--text-secondary)] overflow-x-auto">
         {children}
@@ -318,9 +316,7 @@ export default function DeviceStatePanel({
         {config && (
           <div className="mb-1">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs text-[var(--text-muted)]">
-                Running config
-              </span>
+              <span className="text-xs text-[var(--text-muted)]">Running config</span>
               <button
                 onClick={() => downloadText(`${report?.hostname ?? 'device'}.cfg`, config)}
                 className="text-xs flex items-center gap-1 text-[var(--accent)] hover:underline"

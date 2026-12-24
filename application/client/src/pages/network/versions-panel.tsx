@@ -126,9 +126,7 @@ export default function VersionsPanel({
               v{v.version}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs text-[var(--text-primary)] truncate">
-                {v.label || v.name}
-              </div>
+              <div className="text-xs text-[var(--text-primary)] truncate">{v.label || v.name}</div>
               <div className="text-xs text-[var(--text-muted)] font-mono">
                 {v.nodeCount} nodes · {v.edgeCount} links · {ago(v.createdAt)}
               </div>

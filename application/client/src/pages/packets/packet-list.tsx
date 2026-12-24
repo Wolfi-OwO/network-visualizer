@@ -46,7 +46,13 @@ const ROW_HEIGHT = 21
 const PHONE_ROW_HEIGHT = 46
 const OVERSCAN = 20
 
-export default function PacketList({ packets, selectedId, onSelect, autoScroll, onAutoScrollChange }: PacketListProps) {
+export default function PacketList({
+  packets,
+  selectedId,
+  onSelect,
+  autoScroll,
+  onAutoScrollChange,
+}: PacketListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   // Narrow or short: a phone either way up, and a tablet beside its sidebar.
   const phone = useMedia('(max-width: 1023px), (max-height: 500px)')
@@ -58,7 +64,8 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
-    const measure = () => setView((v) => (v.height === el.clientHeight ? v : { ...v, height: el.clientHeight }))
+    const measure = () =>
+      setView((v) => (v.height === el.clientHeight ? v : { ...v, height: el.clientHeight }))
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
@@ -108,7 +115,9 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
       >
         <div style={{ minWidth: phone ? undefined : TABLE_MIN_WIDTH }}>
           {/* Header (sticky within the scroll container) */}
-          <div className={`${phone ? 'hidden' : 'flex'} items-center bg-[var(--bg-950)] border-b border-[var(--border)] sticky top-0 z-10`}>
+          <div
+            className={`${phone ? 'hidden' : 'flex'} items-center bg-[var(--bg-950)] border-b border-[var(--border)] sticky top-0 z-10`}
+          >
             {HEADERS.map((h, i) => (
               <div
                 key={h}
@@ -150,49 +159,54 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
                     style={{ height: PHONE_ROW_HEIGHT }}
                   >
                     <span className="flex items-center gap-2">
-                      <span className={['badge shrink-0', protoBadgeColor(p.protocol)].join(' ')}>{p.protocol}</span>
-                      <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">
-                        {p.ip?.srcIp ?? p.ethernet?.srcMac ?? '—'} → {p.ip?.dstIp ?? p.ethernet?.dstMac ?? '—'}
+                      <span className={['badge shrink-0', protoBadgeColor(p.protocol)].join(' ')}>
+                        {p.protocol}
                       </span>
-                      <span className="shrink-0 tabular-nums text-[var(--text-muted)]">{p.length} B</span>
+                      <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">
+                        {p.ip?.srcIp ?? p.ethernet?.srcMac ?? '—'} →{' '}
+                        {p.ip?.dstIp ?? p.ethernet?.dstMac ?? '—'}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
+                        {p.length} B
+                      </span>
                     </span>
                     <span className="block truncate text-[var(--text-secondary)]">{p.info}</span>
                   </button>
                 ) : (
-              <div
-                key={p.id}
-                onClick={() => onSelect(p)}
-                className={[
-                  'flex items-center cursor-pointer transition-colors border-b border-[color-mix(in_srgb,var(--border)_30%,transparent)]',
-                  protoClass(p.protocol),
-                  selectedId === p.id ? 'row-selected' : '',
-                ].join(' ')}
-                style={{ height: ROW_HEIGHT }}
-              >
-                <Cell width={COL_WIDTHS[0]} mono>
-                  {p.id}
-                </Cell>
-                <Cell width={COL_WIDTHS[1]} mono>
-                  {p.relativeTime.toFixed(6)}
-                </Cell>
-                <Cell width={COL_WIDTHS[2]} mono>
-                  {p.ip?.srcIp ?? p.ethernet?.srcMac ?? '—'}
-                </Cell>
-                <Cell width={COL_WIDTHS[3]} mono>
-                  {p.ip?.dstIp ?? p.ethernet?.dstMac ?? '—'}
-                </Cell>
-                <Cell width={COL_WIDTHS[4]}>
-                  <span className={['badge text-xs', protoBadgeColor(p.protocol)].join(' ')}>
-                    {p.protocol}
-                  </span>
-                </Cell>
-                <Cell width={COL_WIDTHS[5]} mono>
-                  {p.length}
-                </Cell>
-                <Cell flex mono truncate>
-                  {p.info}
-                </Cell>
-              </div>
+                  <div
+                    key={p.id}
+                    onClick={() => onSelect(p)}
+                    className={[
+                      'flex items-center cursor-pointer transition-colors border-b border-[color-mix(in_srgb,var(--border)_30%,transparent)]',
+                      protoClass(p.protocol),
+                      selectedId === p.id ? 'row-selected' : '',
+                    ].join(' ')}
+                    style={{ height: ROW_HEIGHT }}
+                  >
+                    <Cell width={COL_WIDTHS[0]} mono>
+                      {p.id}
+                    </Cell>
+                    <Cell width={COL_WIDTHS[1]} mono>
+                      {p.relativeTime.toFixed(6)}
+                    </Cell>
+                    <Cell width={COL_WIDTHS[2]} mono>
+                      {p.ip?.srcIp ?? p.ethernet?.srcMac ?? '—'}
+                    </Cell>
+                    <Cell width={COL_WIDTHS[3]} mono>
+                      {p.ip?.dstIp ?? p.ethernet?.dstMac ?? '—'}
+                    </Cell>
+                    <Cell width={COL_WIDTHS[4]}>
+                      <span className={['badge text-xs', protoBadgeColor(p.protocol)].join(' ')}>
+                        {p.protocol}
+                      </span>
+                    </Cell>
+                    <Cell width={COL_WIDTHS[5]} mono>
+                      {p.length}
+                    </Cell>
+                    <Cell flex mono truncate>
+                      {p.info}
+                    </Cell>
+                  </div>
                 ),
               )}
               <div style={{ height: (packets.length - endIndex) * rowHeight }} />

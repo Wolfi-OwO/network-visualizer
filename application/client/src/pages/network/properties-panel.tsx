@@ -381,7 +381,12 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                   push({
                     interfaces: [
                       ...ifaces,
-                      { ...newIface(ifaces), ipAddress: undefined, virtual: true, description: 'Virtual card' },
+                      {
+                        ...newIface(ifaces),
+                        ipAddress: undefined,
+                        virtual: true,
+                        description: 'Virtual card',
+                      },
                     ],
                   })
                 }
@@ -465,9 +470,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
           <div className="p-3 space-y-3">
             {/* Quick-add common services */}
             <div>
-              <div className="text-xs font-semibold text-[var(--text-muted)] mb-1.5">
-                Quick add
-              </div>
+              <div className="text-xs font-semibold text-[var(--text-muted)] mb-1.5">Quick add</div>
               <div className="flex flex-wrap gap-1">
                 {SERVICE_CATALOG.map((svc) => {
                   const on = services.some((s) => s.name === svc.name)
@@ -694,9 +697,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
             ) : (
               <>
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    DNS Zone
-                  </span>
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">DNS Zone</span>
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <span className="text-xs text-[var(--text-muted)]">
                       {dns.enabled ? 'Enabled' : 'Disabled'}

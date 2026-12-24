@@ -214,7 +214,7 @@ export default function CIDRCalculatorPage() {
                     dispatch({ type: 'set', key: 'input', value: p })
                     calculate(p)
                   }}
-                  className="text-xs font-mono px-2 py-0.5 rounded-md bg-white/5 text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-white/10 hover:border-white/20 transition-[color,background-color,border-color,box-shadow,transform,opacity] border border-white/10 active:scale-[0.97]"
+                  className="text-xs font-mono px-2 py-0.5 pointer-coarse:min-h-10 rounded-md bg-white/5 text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-white/10 hover:border-white/20 transition-[color,background-color,border-color,box-shadow,transform,opacity] border border-white/10 active:scale-[0.97]"
                 >
                   {p}
                 </button>

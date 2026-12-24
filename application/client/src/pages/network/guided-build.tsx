@@ -305,7 +305,10 @@ export default function GuidedBuild({
       <div className="h-1 bg-[var(--bg-800)]">
         <div
           className="h-full w-full origin-left transition-transform duration-300"
-          style={{ transform: `scaleX(${pct / 100})`, background: allDone ? 'var(--green)' : 'var(--accent)' }}
+          style={{
+            transform: `scaleX(${pct / 100})`,
+            background: allDone ? 'var(--green)' : 'var(--accent)',
+          }}
         />
       </div>
 
@@ -368,10 +371,7 @@ export default function GuidedBuild({
                 allow rule fire. Turn on
                 <b> Live</b> to watch DNS lookups and web traffic flow across the layers.
               </p>
-              <button
-                onClick={onClose}
-                className="btn-success w-full justify-center text-xs mt-2"
-              >
+              <button onClick={onClose} className="btn-success w-full justify-center text-xs mt-2">
                 Finish
               </button>
             </div>

@@ -209,7 +209,8 @@ export default function PacketInspector({
       ) : (
         <div className="flex-1 flex items-center justify-center text-xs text-[var(--text-muted)] p-4 text-center">
           <p>
-            Turn on <b className="text-[var(--text-secondary)]">Live</b> traffic, then select a moving packet to decode it.
+            Turn on <b className="text-[var(--text-secondary)]">Live</b> traffic, then select a
+            moving packet to decode it.
           </p>
         </div>
       )}

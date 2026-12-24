@@ -2322,7 +2322,7 @@ export default function NetworkBuilderPage() {
             <button
               onClick={() => setPaletteOpen((v) => !v)}
               title="Toggle device palette"
-              className="md:hidden absolute top-3 left-3 z-30 glass rounded-md p-2 shadow-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              className="md:hidden absolute top-3 left-3 z-30 glass rounded-md p-3 shadow-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
             >
               <PanelLeft size={16} />
             </button>

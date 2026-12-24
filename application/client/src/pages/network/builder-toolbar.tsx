@@ -121,75 +121,75 @@ export function BuilderToolbar({
       <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 max-w-full">
         {!compact && (
           <>
-        <button
-          onClick={undo}
-          disabled={!canUndo}
-          className="btn-ghost !px-2"
-          title="Undo (Ctrl+Z)"
-        >
-          <Undo2 size={12} />
-        </button>
-        <button
-          onClick={redo}
-          disabled={!canRedo}
-          className="btn-ghost !px-2"
-          title="Redo (Ctrl+Shift+Z)"
-        >
-          <Redo2 size={12} />
-        </button>
-        <div
-          className="flex items-center rounded-[4px] border border-[var(--border-strong)] p-0.5"
-          role="group"
-          aria-label="Difficulty"
-        >
-          {(['standard', 'realistic'] as const).map((d) => (
             <button
-              key={d}
-              type="button"
-              aria-pressed={difficulty === d}
-              onClick={() => setDifficulty(d)}
-              title={
-                d === 'standard'
-                  ? 'Standard: devices run whenever they are switched on'
-                  : 'Realistic: devices need power from a grid, generator or solar through transformers, breakers and UPS'
-              }
-              className={[
-                'rounded-[3px] px-2 py-0.5 text-xs font-medium transition-colors',
-                difficulty === d
-                  ? 'bg-[var(--accent)] text-[var(--bg-950)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-              ].join(' ')}
+              onClick={undo}
+              disabled={!canUndo}
+              className="btn-ghost !px-2"
+              title="Undo (Ctrl+Z)"
             >
-              {d === 'standard' ? 'Standard' : 'Realistic'}
+              <Undo2 size={12} />
             </button>
-          ))}
-        </div>
-        <div
-          className="flex items-center rounded-[4px] border border-[var(--border-strong)] p-0.5"
-          role="group"
-          aria-label="View"
-        >
-          {(['2d', '3d'] as const).map((v) => (
             <button
-              key={v}
-              type="button"
-              aria-pressed={viewMode === v}
-              onClick={() => setViewMode(v)}
-              title={
-                v === '2d' ? 'Flat diagram: edit here' : 'Isometric 3D view of the same network'
-              }
-              className={[
-                'rounded-[3px] px-2 py-0.5 text-xs font-medium transition-colors',
-                viewMode === v
-                  ? 'bg-[var(--accent)] text-[var(--bg-950)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-              ].join(' ')}
+              onClick={redo}
+              disabled={!canRedo}
+              className="btn-ghost !px-2"
+              title="Redo (Ctrl+Shift+Z)"
             >
-              {v.toUpperCase()}
+              <Redo2 size={12} />
             </button>
-          ))}
-        </div>
-                  </>
+            <div
+              className="flex items-center rounded-[4px] border border-[var(--border-strong)] p-0.5"
+              role="group"
+              aria-label="Difficulty"
+            >
+              {(['standard', 'realistic'] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={difficulty === d}
+                  onClick={() => setDifficulty(d)}
+                  title={
+                    d === 'standard'
+                      ? 'Standard: devices run whenever they are switched on'
+                      : 'Realistic: devices need power from a grid, generator or solar through transformers, breakers and UPS'
+                  }
+                  className={[
+                    'rounded-[3px] px-2 py-0.5 text-xs font-medium transition-colors pointer-coarse:min-h-10',
+                    difficulty === d
+                      ? 'bg-[var(--accent)] text-[var(--bg-950)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                  ].join(' ')}
+                >
+                  {d === 'standard' ? 'Standard' : 'Realistic'}
+                </button>
+              ))}
+            </div>
+            <div
+              className="flex items-center rounded-[4px] border border-[var(--border-strong)] p-0.5"
+              role="group"
+              aria-label="View"
+            >
+              {(['2d', '3d'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={viewMode === v}
+                  onClick={() => setViewMode(v)}
+                  title={
+                    v === '2d' ? 'Flat diagram: edit here' : 'Isometric 3D view of the same network'
+                  }
+                  className={[
+                    'rounded-[3px] px-2 py-0.5 text-xs font-medium transition-colors pointer-coarse:min-h-10',
+                    viewMode === v
+                      ? 'bg-[var(--accent)] text-[var(--bg-950)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                  ].join(' ')}
+                >
+                  {v.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </>
         )}
         <button
           onClick={() => setLiveMode((v) => !v)}
@@ -277,13 +277,13 @@ export function BuilderToolbar({
         </div>
         {!compact && (
           <button
-          onClick={() => setInspectorOpen((v) => !v)}
-          className={inspectorOpen ? 'btn-primary' : 'btn-ghost'}
-          title="Packet analyzer — freeze traffic and click any packet to decode it (Wireshark-style)"
-        >
-          <Layers size={12} />
-          Analyze
-        </button>
+            onClick={() => setInspectorOpen((v) => !v)}
+            className={inspectorOpen ? 'btn-primary' : 'btn-ghost'}
+            title="Packet analyzer — freeze traffic and click any packet to decode it (Wireshark-style)"
+          >
+            <Layers size={12} />
+            Analyze
+          </button>
         )}
         <div data-tour="toolbar" className="flex items-center gap-2">
           <SaveButton
@@ -333,49 +333,49 @@ export function BuilderToolbar({
                     border: '1px solid var(--border)',
                   }}
                 >
-                {/* On a phone the toolbar is one row, so the rest of it lives here. */}
-                {compact && (
-                  <>
-                    <MenuItem icon={Undo2} label="Undo" disabled={!canUndo} onClick={undo} />
-                    <MenuItem icon={Redo2} label="Redo" disabled={!canRedo} onClick={redo} />
-                    <MenuItem
-                      icon={Box}
-                      label={viewMode === '2d' ? '3D view' : '2D view'}
-                      onClick={() => {
-                        setViewMode(viewMode === '2d' ? '3d' : '2d')
-                        setMenuOpen(false)
-                      }}
-                    />
-                    <MenuItem
-                      icon={Zap}
-                      label={difficulty === 'standard' ? 'Realistic power' : 'Standard power'}
-                      onClick={() => {
-                        setDifficulty(difficulty === 'standard' ? 'realistic' : 'standard')
-                        setMenuOpen(false)
-                      }}
-                    />
-                    <MenuItem
-                      icon={Layers}
-                      label="Analyze packets"
-                      active={inspectorOpen}
-                      onClick={() => {
-                        setInspectorOpen((v) => !v)
-                        setMenuOpen(false)
-                      }}
-                    />
-                    {selectedNode && (
+                  {/* On a phone the toolbar is one row, so the rest of it lives here. */}
+                  {compact && (
+                    <>
+                      <MenuItem icon={Undo2} label="Undo" disabled={!canUndo} onClick={undo} />
+                      <MenuItem icon={Redo2} label="Redo" disabled={!canRedo} onClick={redo} />
                       <MenuItem
-                        icon={Trash2}
-                        label="Delete selected device"
+                        icon={Box}
+                        label={viewMode === '2d' ? '3D view' : '2D view'}
                         onClick={() => {
-                          handleDeleteSelected()
+                          setViewMode(viewMode === '2d' ? '3d' : '2d')
                           setMenuOpen(false)
                         }}
                       />
-                    )}
-                    <div className="my-1 border-t border-[var(--glass-border)]" />
-                  </>
-                )}
+                      <MenuItem
+                        icon={Zap}
+                        label={difficulty === 'standard' ? 'Realistic power' : 'Standard power'}
+                        onClick={() => {
+                          setDifficulty(difficulty === 'standard' ? 'realistic' : 'standard')
+                          setMenuOpen(false)
+                        }}
+                      />
+                      <MenuItem
+                        icon={Layers}
+                        label="Analyze packets"
+                        active={inspectorOpen}
+                        onClick={() => {
+                          setInspectorOpen((v) => !v)
+                          setMenuOpen(false)
+                        }}
+                      />
+                      {selectedNode && (
+                        <MenuItem
+                          icon={Trash2}
+                          label="Delete selected device"
+                          onClick={() => {
+                            handleDeleteSelected()
+                            setMenuOpen(false)
+                          }}
+                        />
+                      )}
+                      <div className="my-1 border-t border-[var(--glass-border)]" />
+                    </>
+                  )}
                   <MenuItem
                     icon={GraduationCap}
                     label="Tutorial"

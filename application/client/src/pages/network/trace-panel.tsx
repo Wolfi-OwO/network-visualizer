@@ -84,7 +84,9 @@ function HopRow({ hop, active, done }: { hop: TraceHop; active: boolean; done: b
       className={[
         'side-in flex gap-2 p-2 rounded-md border transition-[background-color,border-color,opacity] duration-300',
         active ? 'border-[var(--accent)] bg-[rgba(230,162,60,0.08)]' : '',
-        !active && done ? 'border-[color-mix(in_srgb,var(--border)_50%,transparent)] opacity-90' : '',
+        !active && done
+          ? 'border-[color-mix(in_srgb,var(--border)_50%,transparent)] opacity-90'
+          : '',
         !active && !done ? 'border-transparent opacity-40' : '',
       ].join(' ')}
     >
@@ -100,9 +102,7 @@ function HopRow({ hop, active, done }: { hop: TraceHop; active: boolean; done: b
         {/* Header */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <NodeIcon size={13} color={nm.color} strokeWidth={1.9} />
-          <span className="text-xs font-semibold text-[var(--text-primary)]">
-            {hop.nodeName}
-          </span>
+          <span className="text-xs font-semibold text-[var(--text-primary)]">{hop.nodeName}</span>
           <ArrowRight size={9} className="text-[var(--text-muted)]" />
           <span
             className="inline-flex items-center gap-1 text-xs font-mono font-bold px-1.5 py-0.5 rounded"

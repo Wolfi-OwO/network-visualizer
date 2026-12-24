@@ -44,7 +44,9 @@ export default function Footer() {
           <span className="whitespace-nowrap">
             <span className="font-mono">© {year}</span> {appConfig.company}
           </span>
-          <span className="hidden whitespace-nowrap sm:inline lg:hidden xl:inline">All Rights Reserved.</span>
+          <span className="hidden whitespace-nowrap sm:inline lg:hidden xl:inline">
+            All Rights Reserved.
+          </span>
         </p>
 
         {/* Centre: project and version, hover for the full build metadata */}
@@ -99,7 +101,9 @@ export default function Footer() {
           </li>
           <li>
             <Link to="/privacy" className={link}>
-              <span>Privacy<span className="max-sm:sr-only"> Policy</span></span>
+              <span>
+                Privacy<span className="max-sm:sr-only"> Policy</span>
+              </span>
             </Link>
           </li>
           <li>
@@ -109,7 +113,9 @@ export default function Footer() {
           </li>
           <li>
             <Link to="/terms" className={link}>
-              <span>Terms<span className="max-sm:sr-only"> of Use</span></span>
+              <span>
+                Terms<span className="max-sm:sr-only"> of Use</span>
+              </span>
             </Link>
           </li>
         </ul>

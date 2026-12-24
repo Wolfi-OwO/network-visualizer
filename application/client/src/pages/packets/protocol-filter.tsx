@@ -48,14 +48,14 @@ export default function ProtocolFilter({
 
         <button
           onClick={onAll}
-          className="text-xs px-1.5 py-0.5 rounded text-[var(--text-secondary)] hover:bg-[var(--bg-700)] shrink-0 flex items-center gap-1"
+          className="text-xs px-1.5 py-0.5 pointer-coarse:min-h-10 rounded text-[var(--text-secondary)] hover:bg-[var(--bg-700)] shrink-0 flex items-center gap-1"
           title="Show all"
         >
           <Eye size={10} /> All
         </button>
         <button
           onClick={onNone}
-          className="text-xs px-1.5 py-0.5 rounded text-[var(--text-secondary)] hover:bg-[var(--bg-700)] shrink-0 flex items-center gap-1"
+          className="text-xs px-1.5 py-0.5 pointer-coarse:min-h-10 rounded text-[var(--text-secondary)] hover:bg-[var(--bg-700)] shrink-0 flex items-center gap-1"
           title="Hide all"
         >
           <EyeOff size={10} /> None
@@ -71,7 +71,7 @@ export default function ProtocolFilter({
               key={id}
               onClick={() => onToggle(id)}
               title={`${on ? 'Hide' : 'Show'} ${id}`}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-xs font-medium font-mono whitespace-nowrap shrink-0 transition-colors border hover:border-[var(--text-muted)]"
+              className="flex items-center gap-1 px-2 py-0.5 pointer-coarse:min-h-10 rounded-[3px] text-xs font-medium font-mono whitespace-nowrap shrink-0 transition-colors border hover:border-[var(--text-muted)]"
               style={{
                 background: on ? 'var(--bg-800)' : 'transparent',
                 borderColor: on ? 'var(--border-strong)' : 'var(--border)',

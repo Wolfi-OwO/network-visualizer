@@ -104,9 +104,13 @@ const STEPS: Step[] = [
       <>
         <p>
           {touch ? (
-            <><b>Tap</b> a device in the palette to add it to the canvas.</>
+            <>
+              <b>Tap</b> a device in the palette to add it to the canvas.
+            </>
           ) : (
-            <><b>Drag</b> a device from the palette and <b>drop</b> it on the canvas.</>
+            <>
+              <b>Drag</b> a device from the palette and <b>drop</b> it on the canvas.
+            </>
           )}
         </p>
         <p className="mt-2">
@@ -115,13 +119,17 @@ const STEPS: Step[] = [
         </p>
         <p className="mt-2 text-[var(--text-muted)]">
           {touch ? (
-            <>To remove a device or a link, select it and use the <b>Delete</b> button in the toolbar. The undo arrow brings it back.</>
+            <>
+              To remove a device or a link, select it and use the <b>Delete</b> button in the
+              toolbar. The undo arrow brings it back.
+            </>
           ) : (
             <>
-          To remove a device or a link, select it and press <b>Delete</b> (<b>Entf</b>) or{' '}
-          <b>Backspace</b> on the keyboard, or use the <b>Delete</b> button in the toolbar.
-          <b> Ctrl+Z</b> brings it back. <b>Ctrl+S</b> saves the network, to your account when you
-          are signed in and in this browser when you are not.</>
+              To remove a device or a link, select it and press <b>Delete</b> (<b>Entf</b>) or{' '}
+              <b>Backspace</b> on the keyboard, or use the <b>Delete</b> button in the toolbar.
+              <b> Ctrl+Z</b> brings it back. <b>Ctrl+S</b> saves the network, to your account when
+              you are signed in and in this browser when you are not.
+            </>
           )}
         </p>
       </>
@@ -133,12 +141,13 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>
-          {touch ? 'Each device has' : 'Hover a device to see'} four <b>connection dots</b> (top, bottom, left, right).
+          {touch ? 'Each device has' : 'Hover a device to see'} four <b>connection dots</b> (top,
+          bottom, left, right).
         </p>
         <p className="mt-2">
-          <b>{touch ? 'Drag from any dot' : 'Click & drag from any dot'}</b> to another device to draw a link (a cable). Start
-          from any side, drop on any side — the finished link automatically attaches to the sides
-          that face each other.
+          <b>{touch ? 'Drag from any dot' : 'Click & drag from any dot'}</b> to another device to
+          draw a link (a cable). Start from any side, drop on any side — the finished link
+          automatically attaches to the sides that face each other.
         </p>
         <p className="mt-2 text-[var(--text-muted)]">
           Links are how packets flow. A device with no link — or behind a powered-off switch — can't
@@ -197,8 +206,8 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>
-          <b>{touch ? 'Tap a device' : 'Click a device'}</b> to open its Properties panel. Tabs depend on the device
-          type:
+          <b>{touch ? 'Tap a device' : 'Click a device'}</b> to open its Properties panel. Tabs
+          depend on the device type:
         </p>
         <ul className="mt-2 space-y-1 list-disc list-inside text-[var(--text-secondary)]">
           <li>
@@ -215,8 +224,8 @@ const STEPS: Step[] = [
           </li>
         </ul>
         <p className="mt-2 text-[var(--text-muted)]">
-          {touch ? '' : "Drag the panel's left edge to resize it."} A normal PC can't host services — only
-          server-class devices can.
+          {touch ? '' : "Drag the panel's left edge to resize it."} A normal PC can't host services
+          — only server-class devices can.
         </p>
       </>
     ),

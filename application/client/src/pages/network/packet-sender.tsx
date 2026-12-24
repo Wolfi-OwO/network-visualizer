@@ -148,7 +148,10 @@ export default function PacketSender({
       >
         <Zap size={12} className="text-[var(--yellow)]" />
         Send a packet
-        <ChevronDown size={14} className={`ml-auto transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown
+          size={14}
+          className={`ml-auto transition-transform ${open ? 'rotate-180' : ''}`}
+        />
       </button>
 
       {/* Field controls: label -> source -> destination -> protocol -> port -> TTL -> send, wrap as one unit */}
@@ -156,9 +159,7 @@ export default function PacketSender({
         {/* Label */}
         <div className="hidden lg:flex items-center gap-1.5 shrink-0">
           <Zap size={12} className="text-[var(--yellow)]" />
-          <span className="text-xs font-semibold text-[var(--text-secondary)]">
-            Send Packet
-          </span>
+          <span className="text-xs font-semibold text-[var(--text-secondary)]">Send Packet</span>
         </div>
 
         {/* Source */}
@@ -298,9 +299,7 @@ export default function PacketSender({
         {isAnimating && (
           <button
             onClick={onPauseToggle}
-            className={['btn h-6 px-2 text-xs', isPaused ? 'btn-primary' : 'btn-ghost'].join(
-              ' ',
-            )}
+            className={['btn h-6 px-2 text-xs', isPaused ? 'btn-primary' : 'btn-ghost'].join(' ')}
             title={isPaused ? 'Resume animation' : 'Pause animation'}
           >
             {isPaused ? <Play size={10} /> : <Pause size={10} />}

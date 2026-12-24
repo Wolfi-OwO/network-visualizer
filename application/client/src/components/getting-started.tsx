@@ -75,7 +75,10 @@ export function GettingStarted({ tourSeen, builtOwn }: GettingStartedProps) {
             >
               {s.done ? <Check size={12} /> : null}
             </span>
-            <Link to={s.to} className="grid gap-0.5 pointer-coarse:min-h-11 pointer-coarse:content-center">
+            <Link
+              to={s.to}
+              className="grid gap-0.5 pointer-coarse:min-h-11 pointer-coarse:content-center"
+            >
               <span
                 className={`text-sm font-medium ${s.done ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]'}`}
               >

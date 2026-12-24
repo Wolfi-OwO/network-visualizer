@@ -79,7 +79,7 @@ export default function AccountPage() {
         <button
           onClick={download}
           disabled={busy !== null}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--bg-800)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-700)] disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-3 py-1.5 pointer-coarse:min-h-10 rounded-md text-xs font-medium bg-[var(--bg-800)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-700)] disabled:opacity-50"
         >
           <Download size={13} /> {busy === 'export' ? 'Preparing…' : 'Download my data'}
         </button>
@@ -101,14 +101,14 @@ export default function AccountPage() {
             <button
               onClick={erase}
               disabled={busy !== null}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium bg-red-600 text-white hover:bg-red-500 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-3 py-1.5 pointer-coarse:min-h-10 rounded-md text-xs font-medium bg-red-600 text-white hover:bg-red-500 disabled:opacity-50"
             >
               <Trash2 size={13} /> {busy === 'erase' ? 'Deleting…' : 'Yes, delete everything'}
             </button>
             <button
               onClick={() => setConfirming(false)}
               disabled={busy !== null}
-              className="px-3 py-1.5 rounded-md text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className="px-3 py-1.5 pointer-coarse:min-h-10 rounded-md text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               Cancel
             </button>
@@ -116,7 +116,7 @@ export default function AccountPage() {
         ) : (
           <button
             onClick={() => setConfirming(true)}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium border border-red-500/50 text-red-400 hover:bg-red-500/10"
+            className="inline-flex items-center gap-2 px-3 py-1.5 pointer-coarse:min-h-10 rounded-md text-xs font-medium border border-red-500/50 text-red-400 hover:bg-red-500/10"
           >
             <Trash2 size={13} /> Delete my account
           </button>

@@ -852,3 +852,13 @@ main:focus {
     display: none;
   }
 }
+
+/* A finger needs more than a mouse pointer: the shared buttons grow on touch screens only. */
+@media (pointer: coarse) {
+  .btn-ghost,
+  .btn-primary,
+  .btn-success {
+    min-height: 2.5rem;
+    min-width: 2.25rem;
+  }
+}
