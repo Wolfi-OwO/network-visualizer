@@ -103,7 +103,7 @@ type Flight = { id: number; name: string; color: string; route: string[]; at: nu
 
 const between = (min: number, max: number) => Math.round(min + Math.random() * (max - min))
 
-function Traffic({ hop, linked }: { hop: Hop; linked: boolean }) {
+function Traffic({ hop, linked, skip }: { hop: Hop; linked: boolean; skip?: string }) {
   const [flights, setFlights] = useState<Flight[]>([])
   const serial = useRef(0)
 
@@ -114,17 +114,21 @@ function Traffic({ hop, linked }: { hop: Hop; linked: boolean }) {
       const pool = linked ? [...CONVERSATIONS, VISITOR, VISITOR] : CONVERSATIONS
       const talk = pool[between(0, pool.length - 1)]!
       // Half of them are replies, travelling the same cables the other way.
-      const route = Math.random() < 0.5 ? talk.route : [...talk.route].reverse()
+      const known = talk.route.filter((node) => node !== skip)
+      const route = Math.random() < 0.5 ? known : [...known].reverse()
       const id = ++serial.current
       if (!document.hidden)
         setFlights((now) =>
-          now.length < 4 ? [...now, { ...talk, route, id, at: 0, ms: between(650, 1350) }] : now,
+          // One of each at a time: two of a kind on one cable read as a glitch.
+          now.length < 4 && !now.some((f) => f.name === talk.name)
+            ? [...now, { ...talk, route, id, at: 0, ms: between(650, 1350) }]
+            : now,
         )
       timer = window.setTimeout(send, between(250, 1900))
     }
     timer = window.setTimeout(send, between(150, 600))
     return () => window.clearTimeout(timer)
-  }, [linked])
+  }, [linked, skip])
 
   const arrive = (id: number) =>
     setFlights((now) =>
@@ -272,7 +276,7 @@ const MINI_TRUNK = `M170 ${MINI.rtr!.y} L170 200`
 const phoneHop: Hop = (from, to) => {
   if (from === 'you') return 'M170 200 L170 26'
   if (to === 'you') return MINI_TRUNK
-  const at = (id: string) => (id === 'net' || id === 'wan' ? 'rtr' : id)
+  const at = (id: string) => (id === 'net' ? 'rtr' : id)
   return drop(at(from), at(to))
 }
 
@@ -298,6 +302,7 @@ function PhoneCanvas({ linked }: { linked: boolean }) {
         strokeDasharray={linked ? undefined : '2 7'}
         className="transition-[stroke] duration-300"
       />
+      <Traffic hop={phoneHop} linked={linked} skip="wan" />
       {Object.entries(MINI).map(([id, at], i) => {
         const node = NODES[id]!
         const meta = deviceMeta(node.type)
@@ -318,14 +323,22 @@ function PhoneCanvas({ linked }: { linked: boolean }) {
                 strokeOpacity="0.45"
               />
               <Icon x={-10} y={-10} width={20} height={20} color={meta.color} aria-hidden="true" />
-              <text y="33" textAnchor="middle" fontSize="10.5" fill="var(--text-secondary)">
+              <text
+                y="33"
+                textAnchor="middle"
+                fontSize="10.5"
+                fill="var(--text-secondary)"
+                stroke="var(--bg-950)"
+                strokeWidth="5"
+                paintOrder="stroke"
+                className="[@media(max-height:700px)]:hidden"
+              >
                 {node.label}
               </text>
             </g>
           </g>
         )
       })}
-      <Traffic hop={phoneHop} linked={linked} />
     </svg>
   )
 }
@@ -395,7 +408,7 @@ export default function LoginPage() {
         @keyframes nv-pkt { from { offset-distance: 0%; opacity: 0; } 15%, 85% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
       `}</style>
       <div className="mx-auto flex min-h-full w-full max-w-[100rem] flex-col wide:grid wide:grid-cols-[minmax(0,1fr)_24rem] wide:grid-rows-[auto_1fr_auto] wide:px-10 wide:py-8 [@media(min-width:1024px)_and_(max-height:760px)]:py-3 [@media(max-height:500px)]:!grid-cols-[minmax(0,1fr)_20rem] [@media(max-height:500px)]:!px-5 [@media(max-height:500px)]:!py-3 3xl:max-w-[120rem] [@media(min-width:2400px)_and_(min-height:1200px)]:[zoom:1.4]">
-        <header className="flex items-center gap-2.5 px-5 pt-5 wide:col-span-2 wide:p-0 [@media(max-height:500px)]:wide:col-span-1">
+        <header className="relative z-10 flex items-center gap-2.5 px-5 pt-5 wide:col-span-2 wide:p-0 [@media(max-height:500px)]:wide:col-span-1 [@media(max-height:500px)]:wide:col-start-1 [@media(max-height:500px)]:wide:row-start-1 [@media(max-height:500px)]:wide:self-start">
           <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--bg-800)] border border-[var(--border-strong)]">
             <Radio size={18} className="text-[var(--accent)]" />
           </div>
@@ -404,20 +417,20 @@ export default function LoginPage() {
           </span>
         </header>
 
-        <div className="relative hidden min-h-[22rem] wide:block [@media(max-height:500px)]:min-h-[14rem]">
+        <div className="relative hidden min-h-[22rem] wide:block [@media(max-height:500px)]:min-h-[14rem] [@media(max-height:500px)]:wide:col-start-1 [@media(max-height:500px)]:wide:row-span-3 [@media(max-height:500px)]:wide:row-start-1">
           <NetworkCanvas linked={linked} />
         </div>
 
         {/* Phones: the graph takes whatever height the panel leaves, and gives way on very short screens. */}
-        <div className="relative order-2 mx-4 mt-2 min-h-[12.5rem] flex-1 [@media(max-height:760px)]:min-h-[9rem] [@media(max-height:680px)]:hidden wide:hidden">
+        <div className="relative order-2 mx-4 mt-2 min-h-[12.5rem] flex-1 [@media(max-height:760px)]:min-h-[9rem] [@media(max-height:700px)]:min-h-[7rem] [@media(max-height:600px)]:hidden wide:hidden">
           <PhoneCanvas linked={linked} />
         </div>
 
         {/* The sign-in panel is drawn like a device on that canvas, with its port on the side the cable arrives from. */}
-        <section className="relative order-3 mx-auto flex w-full max-w-md flex-col [@media(max-height:680px)]:mt-5 [@media(max-height:680px)]:grow wide:order-none wide:my-6 wide:max-w-none wide:grow-0 wide:self-center [@media(max-height:760px)]:wide:my-1 [@media(max-height:500px)]:wide:col-start-2 [@media(max-height:500px)]:wide:row-span-3 [@media(max-height:500px)]:wide:row-start-1 [@media(max-height:500px)]:wide:!my-0">
+        <section className="relative order-3 mx-auto flex w-full max-w-md flex-col [@media(max-height:600px)]:mt-5 [@media(max-height:600px)]:grow wide:order-none wide:my-6 wide:max-w-none wide:grow-0 wide:self-center [@media(max-height:760px)]:wide:my-1 [@media(max-height:500px)]:wide:col-start-2 [@media(max-height:500px)]:wide:row-span-3 [@media(max-height:500px)]:wide:row-start-1 [@media(max-height:500px)]:wide:!my-0">
           <span
             aria-hidden="true"
-            className={`absolute left-1/2 top-0 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-sm border-2 border-[var(--bg-950)] transition-colors duration-300 wide:left-0 wide:top-1/2 ${linked ? 'bg-[var(--live)]' : 'bg-[var(--text-muted)]'}`}
+            className={`absolute left-1/2 top-0 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 [@media(max-height:600px)]:hidden wide:!block rounded-sm border-2 border-[var(--bg-950)] transition-colors duration-300 wide:left-0 wide:top-1/2 ${linked ? 'bg-[var(--live)]' : 'bg-[var(--text-muted)]'}`}
           />
           <div className="animate-rise grow overflow-hidden rounded-t-2xl wide:grow-0 border border-b-0 border-[var(--border-strong)] bg-[var(--bg-900)] shadow-2xl wide:rounded-lg wide:border-b">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg-800)] px-5 py-3">

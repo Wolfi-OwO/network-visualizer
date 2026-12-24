@@ -4,11 +4,7 @@ export default {
   theme: {
     extend: {
       // Past this width a centred column leaves most of a 4K or ultrawide screen empty.
-      screens: {
-        '3xl': '1800px',
-        // Room for two columns: a laptop, or a phone held sideways.
-        wide: { raw: '(min-width: 1024px), (min-width: 640px) and (max-height: 500px)' },
-      },
+      screens: { '3xl': '1800px' },
       colors: {
         surface: {
           950: '#0f1110',
@@ -28,6 +24,11 @@ export default {
   },
   plugins: [
     // Tailwind 3 has no pointer variant; touch targets grow only where the pointer is a finger.
-    ({ addVariant }) => addVariant('pointer-coarse', '@media (pointer: coarse)'),
+    ({ addVariant }) => {
+      addVariant('pointer-coarse', '@media (pointer: coarse)')
+      // Room for two columns: a laptop, or a phone held sideways. A variant, not a screen: a raw screen
+      // silently switches off every max-* variant in the app.
+      addVariant('wide', '@media (min-width: 1024px), (min-width: 640px) and (max-height: 500px)')
+    },
   ],
 }
