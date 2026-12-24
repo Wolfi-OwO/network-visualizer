@@ -174,7 +174,8 @@ export default function PacketCapturePage() {
   ]
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    // A landscape phone has room for the toolbars or the list, not both, so there the page scrolls.
+    <div className="flex flex-col h-full overflow-hidden [@media(max-height:500px)]:overflow-y-auto">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 gap-y-1.5 px-4 py-2 bg-[var(--bg-900)] border-b border-[var(--glass-border)] shrink-0">
         <div className="flex items-center gap-1.5 mr-2">
@@ -184,7 +185,9 @@ export default function PacketCapturePage() {
               capturing ? 'bg-[var(--red)]' : 'bg-[var(--bg-600)]',
             ].join(' ')}
           />
-          <span className="text-xs font-semibold text-[var(--text-primary)] max-sm:sr-only">Packet Capture</span>
+          <span className="text-xs font-semibold text-[var(--text-primary)] max-sm:sr-only">
+            Packet Capture
+          </span>
         </div>
 
         {!capturing ? (
@@ -233,10 +236,10 @@ export default function PacketCapturePage() {
       <FilterBar value={filter} onChange={setFilter} />
 
       {/* Main area: packet list (top 60%) + bottom panel (40%) */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col overflow-hidden [@media(max-height:500px)]:shrink-0 [@media(max-height:500px)]:overflow-visible">
         {/* Packet list */}
         <div
-          className="flex-1 overflow-hidden border-b border-[var(--border)]"
+          className="flex-1 overflow-hidden border-b border-[var(--border)] [@media(max-height:500px)]:!min-h-[200px] [@media(max-height:500px)]:shrink-0"
           style={{ minHeight: 0 }}
         >
           <PacketList
@@ -249,7 +252,10 @@ export default function PacketCapturePage() {
         </div>
 
         {/* Bottom panel */}
-        <div className={`flex flex-col overflow-hidden ${!phone ? 'h-[38%]' : panelOpen ? 'h-[62%] border-t border-[var(--border-strong)]' : 'h-auto'}`} style={{ minHeight: 0 }}>
+        <div
+          className={`flex flex-col overflow-hidden ${!phone ? 'h-[38%]' : panelOpen ? 'h-[62%] [@media(max-height:500px)]:h-64 [@media(max-height:500px)]:shrink-0 border-t border-[var(--border-strong)]' : 'h-auto'}`}
+          style={{ minHeight: 0 }}
+        >
           {/* Bottom tabs */}
           <div className="flex items-center border-b border-[var(--border)] bg-[var(--bg-950)] shrink-0">
             {bottomTabs.map((t) => (

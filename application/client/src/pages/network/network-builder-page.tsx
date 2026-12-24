@@ -2233,7 +2233,8 @@ export default function NetworkBuilderPage() {
 
   return (
     <PowerContext.Provider value={powerReport}>
-      <div className="flex flex-col h-full overflow-hidden">
+      {/* A landscape phone cannot hold the toolbars and a usable canvas at once, so there the page scrolls. */}
+      <div className="flex flex-col h-full overflow-hidden [@media(max-height:500px)]:overflow-y-auto">
         <BuilderToolbar
           topology={topology}
           status={status}
@@ -2285,7 +2286,7 @@ export default function NetworkBuilderPage() {
         />
 
         {/* Main area */}
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 overflow-hidden [@media(max-height:500px)]:min-h-[240px] [@media(max-height:500px)]:shrink-0">
           {/* Palette: static column on `md`+, a toggleable drawer over the canvas below it */}
           <div className="hidden md:block md:w-52 md:shrink-0">
             <NodePalette

@@ -840,3 +840,15 @@ main:focus {
     animation: none;
   }
 }
+
+/* On a 320px phone a two-column table with a street name in it is wider than the screen. */
+@media (max-width: 400px) {
+  .legal-document th,
+  .legal-document td {
+    display: block;
+    width: 100%;
+  }
+  .legal-document th:empty {
+    display: none;
+  }
+}

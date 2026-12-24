@@ -72,16 +72,17 @@ export default function ErrorPage({ code = 404, overlay = false, onDismiss }: Er
 
   return (
     <div
-      className="flex flex-col items-center justify-center text-center gap-4 px-6"
+      // safe center and its own scroll: on a landscape phone the page is taller than the window.
+      className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 py-4 text-center gap-4 [justify-content:safe_center] [@media(max-height:500px)]:gap-2"
       style={
         overlay
           ? { position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--bg-950)' }
-          : { minHeight: '70vh', width: '100%' }
+          : { width: '100%' }
       }
     >
       {code === 404 ? (
         // A plug that stops short of the socket: a link that does not reach, which is what a dead address is.
-        <div className="w-56">
+        <div className="w-56 shrink-0 [@media(max-height:500px)]:w-28">
           <Plug label="A plug pulled toward a socket, stopping short" />
         </div>
       ) : (

@@ -434,7 +434,8 @@ export default function Tutorial({
   const cardW = Math.min(340, window.innerWidth - 24)
   const cardH = 260
   let cardStyle: React.CSSProperties
-  if (rect) {
+  // A landscape phone has no room above or below the target, so the card is simply centred there.
+  if (rect && window.innerHeight >= 500) {
     const spaceBelow = window.innerHeight - rect.bottom
     const placeBelow = spaceBelow > cardH + 24
     const top = placeBelow ? rect.bottom + PAD + 10 : Math.max(12, rect.top - cardH - PAD - 10)
@@ -477,8 +478,9 @@ export default function Tutorial({
 
       {/* Tooltip card */}
       <div
-        className="card"
+        className="card flex flex-col"
         style={{
+          maxHeight: 'calc(100dvh - 24px)',
           position: 'absolute',
           ...cardStyle,
           background: 'var(--bg-800)',
@@ -506,7 +508,7 @@ export default function Tutorial({
         </div>
 
         {/* Body */}
-        <div className="px-4 py-3 text-[12px] leading-relaxed text-[var(--text-secondary)] max-h-[320px] overflow-y-auto">
+        <div className="px-4 py-3 text-[12px] leading-relaxed text-[var(--text-secondary)] max-h-[320px] min-h-0 overflow-y-auto">
           {step.body}
         </div>
 

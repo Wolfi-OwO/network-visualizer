@@ -108,7 +108,7 @@ export function BuilderToolbar({
     setTrafficPanelOpen,
   } = ambient
   const { inspectorOpen, setInspectorOpen } = analyzer
-  const compact = useMedia('(max-width: 767px)')
+  const compact = useMedia('(max-width: 767px), (max-height: 500px)')
 
   return (
     <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--glass-bg)] border-b border-[var(--glass-border)] shrink-0">

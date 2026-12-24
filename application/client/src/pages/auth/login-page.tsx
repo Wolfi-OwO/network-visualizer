@@ -33,10 +33,10 @@ function TopologyPreview() {
   const node = (x: number, y: number, label: string, sub: string, stroke: string) => (
     <g>
       <rect x={x - 24} y={y - 15} width="48" height="30" rx="7" fill="var(--bg-800)" stroke={stroke} strokeWidth="1.5" />
-      <text x={x} y={y + 4} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--text-primary)">
+      <text x={x} y={y + 4} textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--text-primary)">
         {label}
       </text>
-      <text x={x} y={y + 30} textAnchor="middle" fontSize="9" fill="var(--text-muted)">
+      <text x={x} y={y + 30} textAnchor="middle" fontSize="12" fill="var(--text-muted)">
         {sub}
       </text>
     </g>

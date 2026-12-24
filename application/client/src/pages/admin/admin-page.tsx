@@ -224,7 +224,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="stagger w-full mx-auto max-w-5xl p-4 sm:p-8 3xl:max-w-none 3xl:px-12">
+    <div className="stagger w-full mx-auto max-w-5xl p-4 sm:p-8 3xl:max-w-[2200px] 3xl:px-12">
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <h1 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">
           Administration
@@ -251,7 +251,7 @@ export default function AdminPage() {
 
       {m && (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 max-[359px]:grid-cols-1 md:grid-cols-4 gap-3">
             <Stat
               icon={Activity}
               label="Status"
@@ -272,7 +272,7 @@ export default function AdminPage() {
             <div className="text-xs font-semibold text-[var(--text-muted)] mb-2">
               Stored data
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 max-[359px]:grid-cols-1 md:grid-cols-4 gap-3">
               <Stat icon={GitBranch} label="Topologies" value={m.database.topologies} />
               <Stat icon={Users} label="Users" value={m.database.users} />
               <Stat icon={GitBranch} label="Versions" value={m.database.versions} />
@@ -284,7 +284,7 @@ export default function AdminPage() {
             <div className="text-xs font-semibold text-[var(--text-muted)] mb-2">
               Packet capture
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 max-[359px]:grid-cols-1 md:grid-cols-4 gap-3">
               <Stat
                 icon={Radio}
                 label="Capturing"
