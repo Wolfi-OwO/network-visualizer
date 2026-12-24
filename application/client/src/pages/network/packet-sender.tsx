@@ -140,7 +140,7 @@ export default function PacketSender({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="md:hidden flex min-h-10 w-full items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
+        className="lg:hidden flex min-h-10 w-full items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
       >
         <Zap size={12} className="text-[var(--yellow)]" />
         Send a packet
@@ -148,9 +148,9 @@ export default function PacketSender({
       </button>
 
       {/* Field controls: label -> source -> destination -> protocol -> port -> TTL -> send, wrap as one unit */}
-      <div className={`${open ? 'flex' : 'hidden md:flex'} fade-in flex-wrap items-center gap-2`}>
+      <div className={`${open ? 'flex' : 'hidden lg:flex'} fade-in flex-wrap items-center gap-2`}>
         {/* Label */}
-        <div className="hidden md:flex items-center gap-1.5 shrink-0">
+        <div className="hidden lg:flex items-center gap-1.5 shrink-0">
           <Zap size={12} className="text-[var(--yellow)]" />
           <span className="text-xs font-semibold text-[var(--text-secondary)]">
             Send Packet
@@ -270,7 +270,7 @@ export default function PacketSender({
       {/* ── Speed control — drops to its own full-width row below `lg` ─── */}
       <div
         data-tour="speed"
-        className={`${open || isAnimating ? 'flex' : 'hidden md:flex'} items-center gap-1.5 w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-[var(--border)] pt-2 lg:pt-0 lg:pl-2 lg:ml-1 shrink-0`}
+        className={`${open || isAnimating ? 'flex' : 'hidden lg:flex'} items-center gap-1.5 w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-[var(--border)] pt-2 lg:pt-0 lg:pl-2 lg:ml-1 shrink-0`}
       >
         <Gauge size={11} className="text-[var(--text-muted)]" />
         <div className="flex rounded overflow-hidden border border-[var(--border)]">

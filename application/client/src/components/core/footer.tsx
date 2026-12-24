@@ -40,7 +40,7 @@ export default function Footer() {
   return (
     <footer className="relative z-20 shrink-0 border-t border-[var(--glass-border)] bg-[var(--bg-900)] px-4 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:px-6 lg:px-8">
       <div className="grid w-full grid-cols-2 items-center gap-x-4 text-[13px] lg:h-10 lg:grid-cols-[1fr_auto_1fr]">
-        <p className="order-last col-span-2 hidden sm:flex flex-wrap items-center justify-center gap-x-2 justify-self-center pb-1.5 pt-0.5 text-center text-[var(--text-muted)] sm:col-span-1 sm:justify-self-start sm:text-left lg:order-none lg:py-0">
+        <p className="order-last col-span-2 hidden sm:flex [@media(max-height:500px)]:hidden flex-wrap items-center justify-center gap-x-2 justify-self-center pb-1.5 pt-0.5 text-center text-[var(--text-muted)] sm:col-span-1 sm:justify-self-start sm:text-left lg:order-none lg:py-0">
           <span className="whitespace-nowrap">
             <span className="font-mono">© {year}</span> {appConfig.company}
           </span>
@@ -48,7 +48,7 @@ export default function Footer() {
         </p>
 
         {/* Centre: project and version, hover for the full build metadata */}
-        <div className="order-last hidden justify-self-end py-3 sm:block lg:order-none lg:justify-self-center lg:py-0">
+        <div className="order-last hidden justify-self-end py-3 sm:block [@media(max-height:500px)]:hidden lg:order-none lg:justify-self-center lg:py-0">
           {testMode && (
             <span
               title="Sign-in is off: everyone is the test user."
@@ -99,7 +99,7 @@ export default function Footer() {
           </li>
           <li>
             <Link to="/privacy" className={link}>
-              Privacy<span className="max-sm:sr-only">&nbsp;Policy</span>
+              <span>Privacy<span className="max-sm:sr-only"> Policy</span></span>
             </Link>
           </li>
           <li>
@@ -109,7 +109,7 @@ export default function Footer() {
           </li>
           <li>
             <Link to="/terms" className={link}>
-              Terms<span className="max-sm:sr-only">&nbsp;of Use</span>
+              <span>Terms<span className="max-sm:sr-only"> of Use</span></span>
             </Link>
           </li>
         </ul>

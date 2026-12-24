@@ -43,7 +43,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
       ].join(' ')}
     >
       {/* Logo */}
-      <div className="flex items-center gap-2.5 px-4 py-4 border-b border-[var(--glass-border)]">
+      <div className="flex items-center gap-2.5 px-4 py-4 [@media(max-height:500px)]:py-2 border-b border-[var(--glass-border)]">
         <div className="flex items-center justify-center w-7 h-7 rounded-md bg-[var(--bg-800)] border border-[var(--border-strong)]">
           <Radio size={14} className="text-[var(--accent)]" />
         </div>
@@ -55,7 +55,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
 
       {/* Nav */}
       <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-        <div className="px-2 py-1.5 mb-1">
+        <div className="px-2 py-1.5 mb-1 [@media(max-height:500px)]:hidden">
           <span className="text-xs font-semibold text-[var(--text-muted)]">
             Tools
           </span>
@@ -87,7 +87,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
       </nav>
 
       {/* Account */}
-      <div className="p-3 border-t border-[var(--glass-border)]">
+      <div className="p-3 [@media(max-height:500px)]:p-1 border-t border-[var(--glass-border)]">
         {user ? (
           <div className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-[var(--bg-800)] border border-[var(--border)]">
             <div className="flex items-center justify-center w-6 h-6 rounded-full bg-[var(--bg-700)] border border-[var(--border-strong)] shrink-0">

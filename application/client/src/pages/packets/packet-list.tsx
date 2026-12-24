@@ -48,7 +48,8 @@ const OVERSCAN = 20
 
 export default function PacketList({ packets, selectedId, onSelect, autoScroll, onAutoScrollChange }: PacketListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
-  const phone = useMedia('(max-width: 767px)')
+  // Narrow or short: a phone either way up, and a tablet beside its sidebar.
+  const phone = useMedia('(max-width: 1023px), (max-height: 500px)')
   const rowHeight = phone ? PHONE_ROW_HEIGHT : ROW_HEIGHT
   // Only the rows in view are mounted: thousands of full DOM rows made the tab crawl, and
   // content-visibility still keeps every node in the tree. Row height is fixed so the window is plain arithmetic.
@@ -70,8 +71,11 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
     }
   }, [packets.length, autoScroll])
 
-  const startIndex = Math.max(0, Math.floor(view.top / rowHeight) - OVERSCAN)
-  const endIndex = Math.min(packets.length, Math.ceil((view.top + view.height) / rowHeight) + OVERSCAN)
+  // While following the tail, the window is derived from the packet count: the scroll event arrives a frame after
+  // a new batch, which left the list blank for that frame.
+  const top = autoScroll ? Math.max(0, packets.length * rowHeight - view.height) : view.top
+  const startIndex = Math.max(0, Math.floor(top / rowHeight) - OVERSCAN)
+  const endIndex = Math.min(packets.length, Math.ceil((top + view.height) / rowHeight) + OVERSCAN)
   const visible = packets.slice(startIndex, endIndex)
 
   return (
@@ -94,7 +98,7 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
       >
         <div style={{ minWidth: phone ? undefined : TABLE_MIN_WIDTH }}>
           {/* Header (sticky within the scroll container) */}
-          <div className="hidden md:flex items-center bg-[var(--bg-950)] border-b border-[var(--border)] sticky top-0 z-10">
+          <div className={`${phone ? 'hidden' : 'flex'} items-center bg-[var(--bg-950)] border-b border-[var(--border)] sticky top-0 z-10`}>
             {HEADERS.map((h, i) => (
               <div
                 key={h}

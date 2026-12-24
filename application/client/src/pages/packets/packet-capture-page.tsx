@@ -163,7 +163,7 @@ export default function PacketCapturePage() {
     })
   }, [packetList, filter, hiddenProtocols])
 
-  const phone = useMedia('(max-width: 767px)')
+  const phone = useMedia('(max-width: 1023px), (max-height: 500px)')
   // On a phone the lower panel takes no room until there is something to show in it.
   const panelOpen = !phone || selected !== null || bottomTab !== 'detail'
 
@@ -184,7 +184,7 @@ export default function PacketCapturePage() {
               capturing ? 'bg-[var(--red)]' : 'bg-[var(--bg-600)]',
             ].join(' ')}
           />
-          <span className="text-xs font-semibold text-[var(--text-primary)]">Packet Capture</span>
+          <span className="text-xs font-semibold text-[var(--text-primary)] max-sm:sr-only">Packet Capture</span>
         </div>
 
         {!capturing ? (
@@ -249,7 +249,7 @@ export default function PacketCapturePage() {
         </div>
 
         {/* Bottom panel */}
-        <div className={`flex flex-col overflow-hidden md:h-[38%] ${panelOpen ? 'h-[62%] max-md:border-t max-md:border-[var(--border-strong)]' : 'h-auto'}`} style={{ minHeight: 0 }}>
+        <div className={`flex flex-col overflow-hidden ${!phone ? 'h-[38%]' : panelOpen ? 'h-[62%] border-t border-[var(--border-strong)]' : 'h-auto'}`} style={{ minHeight: 0 }}>
           {/* Bottom tabs */}
           <div className="flex items-center border-b border-[var(--border)] bg-[var(--bg-950)] shrink-0">
             {bottomTabs.map((t) => (
@@ -289,7 +289,7 @@ export default function PacketCapturePage() {
                 <div className="flex-1 overflow-hidden border-b md:border-b-0 md:border-r border-[var(--border)]">
                   <PacketDetail packet={selected} />
                 </div>
-                <div className="hidden md:block md:w-96 shrink-0 overflow-hidden">
+                <div className={`${phone ? 'hidden' : 'block'} w-96 shrink-0 overflow-hidden`}>
                   <HexDump packet={selected} />
                 </div>
               </div>
