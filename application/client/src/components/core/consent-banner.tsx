@@ -44,6 +44,8 @@ export default function ConsentBanner() {
           whether they load.{' '}
           <a
             href="/privacy"
+            target="_blank"
+            rel="noreferrer"
             className="underline hover:text-[var(--text-primary)]"
           >
             Read the privacy notice

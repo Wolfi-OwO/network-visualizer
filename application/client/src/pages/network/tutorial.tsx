@@ -175,7 +175,7 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>
-          <b>{touch ? 'Tap a line' : 'Click a line'}</b> to open its panel on the right. There you can:
+          <b>{touch ? 'Tap a line' : 'Click a line'}</b> to open its panel. There you can:
         </p>
         <ul className="mt-2 space-y-1 list-disc list-inside text-[var(--text-secondary)]">
           <li>

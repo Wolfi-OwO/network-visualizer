@@ -74,6 +74,16 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
   // While following the tail, the window is derived from the packet count: the scroll event arrives a frame after
   // a new batch, which left the list blank for that frame.
   const top = autoScroll ? Math.max(0, packets.length * rowHeight - view.height) : view.top
+  // Opening the lower panel shrinks the list; keep the tapped packet in view.
+  useEffect(() => {
+    const el = scrollRef.current
+    const index = packets.findIndex((p) => p.id === selectedId)
+    if (!phone || !el || index < 0) return
+    el.scrollTop = index * rowHeight - el.clientHeight / 2 + rowHeight
+    // Only on selection and resize: new packets must not drag the view back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, view.height])
+
   const startIndex = Math.max(0, Math.floor(top / rowHeight) - OVERSCAN)
   const endIndex = Math.min(packets.length, Math.ceil((top + view.height) / rowHeight) + OVERSCAN)
   const visible = packets.slice(startIndex, endIndex)
@@ -127,7 +137,10 @@ export default function PacketList({ packets, selectedId, onSelect, autoScroll, 
                   <button
                     type="button"
                     key={p.id}
-                    onClick={() => onSelect(p)}
+                    onClick={() => {
+                      onAutoScrollChange?.(false)
+                      onSelect(p)
+                    }}
                     aria-pressed={selectedId === p.id}
                     className={[
                       'block w-full overflow-hidden px-3 text-left font-mono text-xs border-b border-[var(--border)] active:bg-[var(--bg-800)]',

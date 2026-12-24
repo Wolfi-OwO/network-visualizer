@@ -62,7 +62,7 @@ export default function FilterBar({ value, onChange }: FilterBarProps) {
         </button>
         {showQuick && (
           <div
-            className="rounded-lg p-2 flex flex-col gap-1 shadow-2xl"
+            className="pop-in [--pop-origin:top_right] rounded-lg p-2 flex flex-col gap-1 shadow-2xl"
             style={{
               position: 'absolute',
               top: 'calc(100% + 4px)',

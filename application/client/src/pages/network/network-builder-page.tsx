@@ -197,6 +197,27 @@ export default function NetworkBuilderPage() {
   // (assigned below, once the drop helpers exist).
   const checkTraceLivenessRef = useRef<() => void>(() => {})
 
+  // A whole network fitted into a phone is a scatter of unreadable dots, and the middle of its bounding box is
+  // often empty. Open on the device everything hangs off, at a size where names read; the fit button shows all.
+  const frameNetwork = useCallback((duration = 0) => {
+    const flow = flowRef.current
+    if (!flow) return
+    if (window.innerWidth >= 768) {
+      void flow.fitView({ padding: 0.12, maxZoom: 1, duration })
+      return
+    }
+    const all = flow.getNodes()
+    const hub = ['l3switch', 'firewall', 'router'].map((t) => all.find((n) => n.type === t)).find(Boolean) ?? all[0]
+    if (hub) void flow.setCenter(hub.position.x + 60, hub.position.y + 40, { zoom: 0.95, duration })
+  }, [])
+  const framedFor = useRef('')
+  useEffect(() => {
+    if (window.innerWidth >= 768 || !topology?.id || !nodes.length || framedFor.current === topology.id) return
+    framedFor.current = topology.id
+    // After React Flow's own fitView, which runs once the nodes are measured.
+    setTimeout(() => frameNetwork(), 350)
+  }, [topology?.id, nodes.length, frameNetwork])
+
   // ── Live simulation (auto-DHCP + background traffic) ──
   const liveRef = useRef(true)
   const isAnimatingRef = useRef(false)
@@ -2168,14 +2189,12 @@ export default function NetworkBuilderPage() {
           notify(`Loaded "${example.name}"`, 'success')
           setTimeout(() => clearStatus(), 2500)
           // Give the new nodes one frame to be measured before framing them.
-          setTimeout(
-            () => flowRef.current?.fitView({ padding: 0.12, maxZoom: 1, duration: 500 }),
-            80,
-          )
+          setTimeout(() => frameNetwork(500), 80)
         })
         .catch(() => notify('The example could not be loaded', 'error'))
     },
     [
+      frameNetwork,
       pushHistory,
       clearTrace,
       setNodes,
@@ -2255,6 +2274,7 @@ export default function NetworkBuilderPage() {
           nodes={allNetNodes}
           topologyId={topology?.id}
           currentEdges={edges}
+          forceOpen={showTutorial || guidedActive}
           onTraceResult={handleTraceResult}
           onClear={clearTrace}
           animSpeed={animSpeed}
@@ -2359,9 +2379,7 @@ export default function NetworkBuilderPage() {
                 flowRef.current = instance
               }}
               fitView
-              // A whole network fitted into a phone is a scatter of unreadable dots; open at a zoom where names can be
-              // read instead. The fit button in the corner still shows everything.
-              fitViewOptions={{ padding: 0.15, maxZoom: 1, minZoom: window.innerWidth < 768 ? 0.55 : undefined }}
+              fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
               minZoom={0.1}
               maxZoom={3}
             >

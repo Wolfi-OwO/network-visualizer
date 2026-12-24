@@ -304,8 +304,8 @@ export default function GuidedBuild({
       {/* Progress bar */}
       <div className="h-1 bg-[var(--bg-800)]">
         <div
-          className="h-full transition-[width] duration-300"
-          style={{ width: `${pct}%`, background: allDone ? 'var(--green)' : 'var(--accent)' }}
+          className="h-full w-full origin-left transition-transform duration-300"
+          style={{ transform: `scaleX(${pct / 100})`, background: allDone ? 'var(--green)' : 'var(--accent)' }}
         />
       </div>
 

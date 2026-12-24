@@ -33,6 +33,7 @@ interface PacketSenderProps {
   nodes: NetworkNode[]
   topologyId?: string
   currentEdges: Edge<PacketEdgeData>[]
+  forceOpen?: boolean
   onTraceResult: (result: TraceResult) => void
   onClear: () => void
   animSpeed: number
@@ -52,6 +53,7 @@ export default function PacketSender({
   nodes,
   topologyId,
   currentEdges,
+  forceOpen = false,
   onTraceResult,
   onClear,
   animSpeed,
@@ -129,7 +131,9 @@ export default function PacketSender({
   }
 
   // Folded away on phones, where the form and speed row took a third of the screen from the canvas.
-  const [open, setOpen] = useState(false)
+  const [folded, setOpen] = useState(false)
+  // The tour and the guided build point at controls inside, so they unfold it.
+  const open = folded || forceOpen
 
   return (
     <div
@@ -217,7 +221,7 @@ export default function PacketSender({
             </button>
             {showPresets && (
               <div
-                className="rounded-lg p-1.5 shadow-2xl"
+                className="pop-in rounded-lg p-1.5 shadow-2xl"
                 style={{
                   position: 'absolute',
                   top: 'calc(100% + 4px)',
@@ -246,7 +250,7 @@ export default function PacketSender({
         <div className="flex items-center gap-1">
           <span className="text-xs text-[var(--text-muted)] shrink-0">TTL</span>
           <input
-            className="input h-7 w-12 font-mono text-xs"
+            className="input h-7 w-16 !px-2 font-mono text-xs"
             value={ttl}
             onChange={(e) => setTtl(e.target.value)}
             type="number"

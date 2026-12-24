@@ -3,6 +3,8 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      // Past this width a centred column leaves most of a 4K or ultrawide screen empty.
+      screens: { '3xl': '1800px' },
       colors: {
         surface: {
           950: '#0f1110',

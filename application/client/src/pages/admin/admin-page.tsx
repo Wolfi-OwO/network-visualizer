@@ -7,6 +7,10 @@ import {
   GitBranch,
   ScrollText,
   RefreshCw,
+  Radio,
+  Package,
+  Gauge,
+  KeyRound,
   Download,
   ShieldAlert,
   Trash2,
@@ -220,7 +224,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="stagger w-full mx-auto max-w-5xl p-4 sm:p-8">
+    <div className="stagger w-full mx-auto max-w-5xl p-4 sm:p-8 3xl:max-w-none 3xl:px-12">
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <h1 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">
           Administration
@@ -282,7 +286,7 @@ export default function AdminPage() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <Stat
-                icon={Activity}
+                icon={Radio}
                 label="Capturing"
                 value={
                   m.capture.capturing ? (
@@ -295,10 +299,10 @@ export default function AdminPage() {
                   )
                 }
               />
-              <Stat icon={Activity} label="Packets" value={m.capture.packets.toLocaleString()} />
-              <Stat icon={Activity} label="Packets/s" value={m.capture.packetsPerSecond} />
+              <Stat icon={Package} label="Packets" value={m.capture.packets.toLocaleString()} />
+              <Stat icon={Gauge} label="Packets/s" value={m.capture.packetsPerSecond} />
               <Stat
-                icon={Activity}
+                icon={KeyRound}
                 label="Auth providers"
                 value={m.auth.providers.join(', ') || 'local only'}
               />

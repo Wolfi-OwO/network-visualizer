@@ -341,7 +341,7 @@ export default function DashboardPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="stagger mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8">
+      <div className="stagger mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8 3xl:min-h-full 3xl:max-w-none 3xl:px-12">
         <header className="flex flex-col gap-3 border-b border-[var(--border)] pb-6">
           <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
             <span>{user ? today : `${greetingFor(now.getHours())} · ${today}`}</span>
@@ -400,8 +400,8 @@ export default function DashboardPage() {
 
         <GettingStarted tourSeen={tourSeen} builtOwn={local !== null} />
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <section className="flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-900)] lg:col-span-7">
+        <div className="grid gap-6 lg:grid-cols-12 3xl:flex-1">
+          <section className="flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-900)] lg:col-span-7 3xl:col-span-9">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
               <div className="min-w-0">
                 <p className="font-mono text-xs text-[var(--text-muted)]">
@@ -419,7 +419,7 @@ export default function DashboardPage() {
               </Link>
             </div>
             <div
-              className="aspect-[640/320] max-sm:aspect-[4/3] w-full"
+              className="relative aspect-[640/320] max-sm:aspect-[4/3] w-full 3xl:aspect-auto 3xl:min-h-[520px] 3xl:flex-1"
               style={{
                 backgroundImage: 'radial-gradient(#2a302b 1px, transparent 1px)',
                 backgroundSize: '20px 20px',
@@ -428,7 +428,7 @@ export default function DashboardPage() {
               {shown && shown.nodes.length > 0 ? (
                 webgl ? (
                   // The same 3D scene as the builder, so the first thing you see is the real thing, drawn in depth.
-                  <div className="relative h-full w-full">
+                  <div className="absolute inset-0">
                     <Suspense fallback={<TopologyPlan topology={shown} />}>
                       <Network3DView nodes={shown.nodes} edges={shown.edges} power={null} />
                     </Suspense>
@@ -459,7 +459,7 @@ export default function DashboardPage() {
             </dl>
           </section>
 
-          <div className="flex flex-col gap-6 lg:col-span-5">
+          <div className="flex flex-col gap-6 lg:col-span-5 3xl:col-span-3">
             <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-900)] p-4">
               <div className="flex items-end justify-between gap-3">
                 <div>

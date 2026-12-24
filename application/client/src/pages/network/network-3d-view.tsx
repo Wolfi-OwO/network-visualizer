@@ -158,7 +158,8 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
     touch()
   }
   const reducedMotion = useMemo(
-    () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () =>
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
     [],
   )
   const [walking, setWalking] = useState(false)
@@ -248,7 +249,18 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
     pointers.current.delete(e.pointerId)
     last.current.pinch = 0
   }
-  const WALK_KEYS = ['w', 'a', 's', 'd', ' ', 'c', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']
+  const WALK_KEYS = [
+    'w',
+    'a',
+    's',
+    'd',
+    ' ',
+    'c',
+    'arrowup',
+    'arrowdown',
+    'arrowleft',
+    'arrowright',
+  ]
   const onKeyUp = (e: React.KeyboardEvent) => {
     view.current.held.delete(e.key.toLowerCase())
     if (e.key === 'Shift') view.current.held.delete('shift')
@@ -398,7 +410,10 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
             <dt className="font-mono text-[var(--text-primary)]">W A S D</dt>
             <dd>Pan across the floor</dd>
             <dt className="font-mono text-[var(--text-primary)]">F or the feet button</dt>
-            <dd>Walk through the network at eye height. Hold W A S D to move, drag to look, Shift runs, Space and C rise and sink, F or 0 stops</dd>
+            <dd>
+              Walk through the network at eye height. Hold W A S D to move, drag to look, Shift
+              runs, Space and C rise and sink, F or 0 stops
+            </dd>
             <dt className="font-mono text-[var(--text-primary)]">Double-click or 0</dt>
             <dd>Frame the whole network again</dd>
           </dl>
@@ -437,7 +452,8 @@ function makeBuilder(
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(WORLD, WORLD),
-      new THREE.MeshStandardMaterial({ color: 0x0c0f10, roughness: 0.95 }),
+      // Unlit: under the sun and sky lamps a lit floor came out a flat grey that matched nothing else in the app.
+      new THREE.MeshBasicMaterial({ color: 0x0c0f10, toneMapped: false }),
     )
     ground.rotation.x = -Math.PI / 2
     ground.position.y = -0.01
@@ -448,7 +464,8 @@ function makeBuilder(
 
     // The far ground fades into the page colour. Without fog the ground ended in a hard edge with a black band
     // above it, because the canvas is transparent over the page.
-    const fogColour = getComputedStyle(document.documentElement).getPropertyValue('--bg-950').trim() || '#0f1110'
+    const fogColour =
+      getComputedStyle(document.documentElement).getPropertyValue('--bg-950').trim() || '#0f1110'
     scene.fog = new THREE.Fog(fogColour, 60, 400)
     ground.material.color.set(fogColour)
 
@@ -568,7 +585,13 @@ function makeBuilder(
       if (snap.nodes.length > 0) {
         box.getCenter(center)
         radius = Math.max(6, box.getSize(new THREE.Vector3()).length() * 0.5)
-        view.current.fit = { tx: center.x, tz: center.z, dist: clamp(radius * 2.3, 8, MAX_DIST) }
+        // Perspective makes the near half of the network larger, so aim a little towards the camera or the
+        // front row is cut off at the bottom edge.
+        view.current.fit = {
+          tx: center.x,
+          tz: center.z + radius * 0.15,
+          dist: clamp(radius * 2.45, 8, MAX_DIST),
+        }
         if (!view.current.userMoved) view.current.refit = true
       }
 
@@ -781,7 +804,8 @@ function makeBuilder(
       const v = view.current
       const h = v.held
       const speed = (h.has('shift') ? 9 : 3.5) * dt
-      const f = (h.has('w') || h.has('arrowup') ? 1 : 0) - (h.has('s') || h.has('arrowdown') ? 1 : 0)
+      const f =
+        (h.has('w') || h.has('arrowup') ? 1 : 0) - (h.has('s') || h.has('arrowdown') ? 1 : 0)
       const r = (h.has('d') ? 1 : 0) - (h.has('a') ? 1 : 0)
       // Forward is the way the camera faces on the floor, right is a quarter turn clockwise from it.
       v.wx += (-Math.sin(v.wyaw) * f + Math.cos(v.wyaw) * r) * speed

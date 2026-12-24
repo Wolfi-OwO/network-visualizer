@@ -18,7 +18,10 @@ import {
   Layers,
   MoreHorizontal,
   SlidersHorizontal,
+  Box,
+  Zap,
 } from 'lucide-react'
+import { useMedia } from '../../hooks/use-media.ts'
 import type { NetworkTopology, NetworkNode as NetNode } from '../../types/index.ts'
 import { network as networkApi } from '../../lib/api/index.ts'
 import { useAmbientSettings, useAnalyzerState } from './use-ambient-settings.ts'
@@ -105,6 +108,8 @@ export function BuilderToolbar({
     setTrafficPanelOpen,
   } = ambient
   const { inspectorOpen, setInspectorOpen } = analyzer
+  const compact = useMedia('(max-width: 767px)')
+
   return (
     <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--glass-bg)] border-b border-[var(--glass-border)] shrink-0">
       <div className="flex items-center gap-2 min-w-0">
@@ -114,6 +119,8 @@ export function BuilderToolbar({
         {status && <StatusPill status={status} />}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 max-w-full">
+        {!compact && (
+          <>
         <button
           onClick={undo}
           disabled={!canUndo}
@@ -182,6 +189,8 @@ export function BuilderToolbar({
             </button>
           ))}
         </div>
+                  </>
+        )}
         <button
           onClick={() => setLiveMode((v) => !v)}
           className={liveMode ? 'btn-primary' : 'btn-ghost'}
@@ -209,7 +218,7 @@ export function BuilderToolbar({
                 className="fixed inset-0 z-40"
               />
               <div
-                className="rounded-lg shadow-2xl p-3"
+                className="pop-in [--pop-origin:top_right] rounded-lg shadow-2xl p-3"
                 style={{
                   position: 'absolute',
                   top: 'calc(100% + 6px)',
@@ -266,7 +275,8 @@ export function BuilderToolbar({
             </>
           )}
         </div>
-        <button
+        {!compact && (
+          <button
           onClick={() => setInspectorOpen((v) => !v)}
           className={inspectorOpen ? 'btn-primary' : 'btn-ghost'}
           title="Packet analyzer — freeze traffic and click any packet to decode it (Wireshark-style)"
@@ -274,6 +284,7 @@ export function BuilderToolbar({
           <Layers size={12} />
           Analyze
         </button>
+        )}
         <div data-tour="toolbar" className="flex items-center gap-2">
           <SaveButton
             state={saveState}
@@ -284,7 +295,7 @@ export function BuilderToolbar({
                 : 'Save in this browser (Ctrl+S). Sign in to keep it with your account.'
             }
           />
-          {selectedNode && (
+          {selectedNode && !compact && (
             <button onClick={handleDeleteSelected} className="btn-danger">
               <Trash2 size={11} />
               Delete
@@ -311,7 +322,7 @@ export function BuilderToolbar({
                   className="fixed inset-0 z-40"
                 />
                 <div
-                  className="rounded-lg shadow-2xl p-1.5 flex flex-col gap-0.5"
+                  className="pop-in [--pop-origin:top_right] max-h-[60dvh] overflow-y-auto rounded-lg shadow-2xl p-1.5 flex flex-col gap-0.5"
                   style={{
                     position: 'absolute',
                     top: 'calc(100% + 6px)',
@@ -322,6 +333,49 @@ export function BuilderToolbar({
                     border: '1px solid var(--border)',
                   }}
                 >
+                {/* On a phone the toolbar is one row, so the rest of it lives here. */}
+                {compact && (
+                  <>
+                    <MenuItem icon={Undo2} label="Undo" disabled={!canUndo} onClick={undo} />
+                    <MenuItem icon={Redo2} label="Redo" disabled={!canRedo} onClick={redo} />
+                    <MenuItem
+                      icon={Box}
+                      label={viewMode === '2d' ? '3D view' : '2D view'}
+                      onClick={() => {
+                        setViewMode(viewMode === '2d' ? '3d' : '2d')
+                        setMenuOpen(false)
+                      }}
+                    />
+                    <MenuItem
+                      icon={Zap}
+                      label={difficulty === 'standard' ? 'Realistic power' : 'Standard power'}
+                      onClick={() => {
+                        setDifficulty(difficulty === 'standard' ? 'realistic' : 'standard')
+                        setMenuOpen(false)
+                      }}
+                    />
+                    <MenuItem
+                      icon={Layers}
+                      label="Analyze packets"
+                      active={inspectorOpen}
+                      onClick={() => {
+                        setInspectorOpen((v) => !v)
+                        setMenuOpen(false)
+                      }}
+                    />
+                    {selectedNode && (
+                      <MenuItem
+                        icon={Trash2}
+                        label="Delete selected device"
+                        onClick={() => {
+                          handleDeleteSelected()
+                          setMenuOpen(false)
+                        }}
+                      />
+                    )}
+                    <div className="my-1 border-t border-[var(--glass-border)]" />
+                  </>
+                )}
                   <MenuItem
                     icon={GraduationCap}
                     label="Tutorial"
