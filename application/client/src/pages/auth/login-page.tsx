@@ -163,9 +163,9 @@ export default function LoginPage() {
 
   return (
     <main id="main" tabIndex={-1} className="h-full w-full overflow-y-auto bg-[var(--bg-950)]">
-      <div className="min-h-full grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] 3xl:mx-auto 3xl:max-w-[110rem]">
+      <div className="min-h-full grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {/* What the app does, shown running */}
-        <section className="hidden lg:flex flex-col justify-between px-12 xl:px-16 py-10 border-r border-[var(--border)] bg-[var(--bg-900)]">
+        <section className="hidden lg:flex flex-col justify-between px-12 xl:px-16 py-10 border-r border-[var(--border)] bg-[var(--bg-900)] 3xl:pl-[max(4rem,calc(100%-48rem))]">
           <div className="flex items-center gap-2.5">
             <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--bg-800)] border border-[var(--border-strong)]">
               <Radio size={18} className="text-[var(--accent)]" />
@@ -204,7 +204,7 @@ export default function LoginPage() {
         </section>
 
         {/* Sign in */}
-        <section className="flex items-center justify-center px-5 py-10 sm:px-10">
+        <section className="flex items-center justify-center px-5 py-10 sm:px-10 3xl:justify-start 3xl:pl-24">
           <div className="animate-rise w-full max-w-sm">
             <div className="lg:hidden flex items-center gap-2.5 mb-8">
               <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--bg-800)] border border-[var(--border-strong)]">

@@ -34,7 +34,7 @@ export default function Footer() {
     .filter(Boolean)
     .join(' · ')
   const link =
-    'inline-flex min-h-8 items-center gap-2 whitespace-nowrap rounded-lg pointer-coarse:min-h-10 [@media(max-height:500px)]:!min-h-8 transition-colors duration-200 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] lg:min-h-0'
+    'inline-flex min-h-8 items-center gap-2 whitespace-nowrap rounded-lg pointer-coarse:min-h-10 [@media(max-height:500px)]:!min-h-8 transition-colors duration-200 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] lg:min-h-0 lg:pointer-coarse:min-h-10'
   // The same bar in every app (portfolio-webpage is the reference): one row at lg and up with three zones, 13px
   // type throughout, the full width of the window, so it holds on a 34-inch screen as well as a laptop.
   return (
