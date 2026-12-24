@@ -28,7 +28,7 @@ export default {
       addVariant('pointer-coarse', '@media (pointer: coarse)')
       // Room for two columns: a laptop, or a phone held sideways. A variant, not a screen: a raw screen
       // silently switches off every max-* variant in the app.
-      addVariant('wide', '@media (min-width: 1024px), (min-width: 640px) and (max-height: 500px)')
+      addVariant('wide', '@media (min-width: 1024px), (min-width: 760px) and (max-height: 500px)')
     },
   ],
 }

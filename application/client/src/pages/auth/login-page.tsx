@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Radio, LogIn, ArrowRight, Monitor, Tv } from 'lucide-react'
+import { Radio, LogIn, ArrowRight, Monitor, Tv, Play, Pause } from 'lucide-react'
 import { auth, type ProvidersInfo } from '../../lib/api/index.ts'
 import { useAuth } from '../../context/auth-context.tsx'
 import { appConfig } from '../../config/index.ts'
@@ -117,7 +117,8 @@ function Traffic({ hop, linked, skip }: { hop: Hop; linked: boolean; skip?: stri
       const known = talk.route.filter((node) => node !== skip)
       const route = Math.random() < 0.5 ? known : [...known].reverse()
       const id = ++serial.current
-      if (!document.hidden)
+      // A paused or hidden page must not queue up a burst for later.
+      if (!document.hidden && !document.querySelector('.nv-paused'))
         setFlights((now) =>
           // One of each at a time: two of a kind on one cable read as a glitch.
           now.length < 4 && !now.some((f) => f.name === talk.name)
@@ -151,7 +152,7 @@ function Traffic({ hop, linked, skip }: { hop: Hop; linked: boolean; skip?: stri
     >
       <circle r="9" fill={f.color} opacity="0.18" />
       <circle r="3.5" fill={f.color} />
-      <text y="-11" textAnchor="middle" fontSize="8.5" fill={f.color} className="font-mono">
+      <text y="-11" textAnchor="middle" fontSize="10" fill={f.color} className="font-mono">
         {f.name}
       </text>
     </g>
@@ -187,10 +188,17 @@ function Device({ node, order }: { node: Point; order: number }) {
         />
         <rect x="7" y="7" width="30" height="30" rx="7" fill={color} opacity="0.16" />
         <Icon x={13} y={13} width={18} height={18} color={color} aria-hidden="true" />
-        <text x="45" y="19" fontSize="11.5" fontWeight="600" fill="var(--text-primary)">
+        <text
+          x="45"
+          y="19"
+          fontSize="11.5"
+          fontWeight="600"
+          fill="var(--text-primary)"
+          className="nv-name"
+        >
           {node.label}
         </text>
-        <text x="45" y="33" fontSize="9.5" fill="var(--text-muted)" className="font-mono">
+        <text x="45" y="33" fontSize="10" fill="var(--text-muted)" className="nv-sub font-mono">
           {node.sub}
         </text>
         <circle cx={HALF_W * 2 - 9} cy="9" r="2.5" fill="var(--live)" />
@@ -351,6 +359,9 @@ export default function LoginPage() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Traffic moves for as long as the page is open, so there has to be a way to stop it (WCAG 2.2.2).
+  const [paused, setPaused] = useState(false)
+  const emailField = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     auth
@@ -369,6 +380,7 @@ export default function LoginPage() {
   const devLogin = async () => {
     if (!email.trim()) {
       setError('Enter an email')
+      emailField.current?.focus()
       return
     }
     setBusy(true)
@@ -393,11 +405,18 @@ export default function LoginPage() {
     <main
       id="main"
       tabIndex={-1}
-      className="nv-canvas h-full w-full overflow-y-auto bg-[var(--bg-950)]"
+      className={`nv-canvas h-full w-full overflow-y-auto bg-[var(--bg-950)] ${paused ? 'nv-paused' : ''}`}
     >
       <style>{`
         .nv-canvas { background-image: radial-gradient(var(--bg-700) 1px, transparent 1px); background-size: 22px 22px; }
         .nv-pkt { display: none; }
+        /* Where the wide graph is scaled well below its drawn size, names grow and addresses go. */
+        @media (min-width: 1024px) and (max-width: 1279px), (max-height: 500px) {
+          .nv-canvas .nv-sub { display: none; }
+          .nv-canvas .nv-name { font-size: 17px; translate: 0 8px; }
+        }
+        .nv-paused .nv-pkt { animation-play-state: paused; }
+        @media (prefers-reduced-motion: reduce) { .nv-pause { display: none; } }
         @media (prefers-reduced-motion: no-preference) {
           .nv-pkt { display: inline; offset-rotate: 0deg; animation: nv-pkt 1s linear both; }
         }
@@ -415,6 +434,15 @@ export default function LoginPage() {
           <span className="text-base font-semibold text-[var(--text-primary)]">
             {appConfig.name}
           </span>
+          <button
+            type="button"
+            onClick={() => setPaused((p) => !p)}
+            aria-pressed={paused}
+            aria-label="Pause the packet animation"
+            className="nv-pause pressable ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-800)] hover:text-[var(--text-primary)] pointer-coarse:h-11 pointer-coarse:w-11"
+          >
+            {paused ? <Play size={15} /> : <Pause size={15} />}
+          </button>
         </header>
 
         <div className="relative hidden min-h-[22rem] wide:block [@media(max-height:500px)]:min-h-[14rem] [@media(max-height:500px)]:wide:col-start-1 [@media(max-height:500px)]:wide:row-span-3 [@media(max-height:500px)]:wide:row-start-1">
@@ -488,7 +516,13 @@ export default function LoginPage() {
                     <label className="block text-xs text-[var(--text-secondary)]">
                       Email
                       <input
-                        className="input w-full mt-1.5 h-11 [@media(max-height:760px)]:h-9 pointer-coarse:!h-11 text-sm"
+                        ref={emailField}
+                        type="email"
+                        name="email"
+                        autoComplete="email"
+                        spellCheck={false}
+                        aria-invalid={error === 'Enter an email'}
+                        className="input w-full mt-1.5 h-11 [@media(max-height:760px)]:h-9 pointer-coarse:!h-11 text-sm pointer-coarse:!text-base"
                         placeholder="you@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -498,7 +532,9 @@ export default function LoginPage() {
                     <label className="block text-xs text-[var(--text-secondary)]">
                       Display name
                       <input
-                        className="input w-full mt-1.5 h-11 [@media(max-height:760px)]:h-9 pointer-coarse:!h-11 text-sm"
+                        name="name"
+                        autoComplete="name"
+                        className="input w-full mt-1.5 h-11 [@media(max-height:760px)]:h-9 pointer-coarse:!h-11 text-sm pointer-coarse:!text-base"
                         placeholder="Optional"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
@@ -524,7 +560,7 @@ export default function LoginPage() {
 
               <button
                 onClick={() => navigate('/')}
-                className="group flex items-center justify-between w-full rounded-lg border border-dashed border-[var(--border-strong)] px-4 py-3 text-left transition-colors duration-200 hover:border-[var(--accent)] hover:bg-[var(--bg-800)]"
+                className="group flex items-center justify-between w-full rounded-lg border border-dashed border-[var(--border-strong)] px-4 py-3 text-left transition-[color,background-color,border-color,transform] duration-200 active:scale-[0.98] hover:border-[var(--accent)] hover:bg-[var(--bg-800)]"
               >
                 <span>
                   <span className="block text-sm font-medium text-[var(--text-primary)]">
