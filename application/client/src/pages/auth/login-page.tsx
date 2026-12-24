@@ -397,7 +397,7 @@ export default function LoginPage() {
   }
 
   const providerButton =
-    'flex items-center justify-center gap-3 w-full h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-900)] text-sm font-medium text-[var(--text-primary)] transition-[background-color,border-color,transform] duration-200 hover:bg-[var(--bg-800)] hover:border-[var(--text-muted)] active:scale-[0.98]'
+    'flex items-center justify-center gap-3 w-full h-11 short-phone:h-10 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-900)] text-sm font-medium text-[var(--text-primary)] transition-[background-color,border-color,transform] duration-200 hover:bg-[var(--bg-800)] hover:border-[var(--text-muted)] active:scale-[0.98]'
 
   const linked = /.+@.+\..+/.test(email.trim()) || busy
 
@@ -427,7 +427,7 @@ export default function LoginPage() {
         @keyframes nv-pkt { from { offset-distance: 0%; opacity: 0; } 15%, 85% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
       `}</style>
       <div className="mx-auto flex min-h-full w-full max-w-[100rem] flex-col wide:grid wide:grid-cols-[minmax(0,1fr)_24rem] wide:grid-rows-[auto_1fr_auto] wide:px-10 wide:py-8 [@media(min-width:1024px)_and_(max-height:760px)]:py-3 [@media(max-height:500px)]:!grid-cols-[minmax(0,1fr)_20rem] [@media(max-height:500px)]:!px-5 [@media(max-height:500px)]:!py-3 3xl:max-w-[120rem] [@media(min-width:2400px)_and_(min-height:1200px)]:[zoom:1.4]">
-        <header className="relative z-10 flex items-center gap-2.5 px-5 pt-5 wide:col-span-2 wide:p-0 [@media(max-height:500px)]:wide:col-span-1 [@media(max-height:500px)]:wide:col-start-1 [@media(max-height:500px)]:wide:row-start-1 [@media(max-height:500px)]:wide:self-start">
+        <header className="relative z-10 flex items-center gap-2.5 px-5 pt-5 short-phone:pt-2 wide:col-span-2 wide:p-0 [@media(max-height:500px)]:wide:col-span-1 [@media(max-height:500px)]:wide:col-start-1 [@media(max-height:500px)]:wide:row-start-1 [@media(max-height:500px)]:wide:self-start">
           <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--bg-800)] border border-[var(--border-strong)]">
             <Radio size={18} className="text-[var(--accent)]" />
           </div>
@@ -439,7 +439,7 @@ export default function LoginPage() {
             onClick={() => setPaused((p) => !p)}
             aria-pressed={paused}
             aria-label="Pause the packet animation"
-            className="nv-pause pressable ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-800)] hover:text-[var(--text-primary)] pointer-coarse:h-11 pointer-coarse:w-11"
+            className="nv-pause pressable phone:hidden ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-800)] hover:text-[var(--text-primary)] pointer-coarse:h-11 pointer-coarse:w-11"
           >
             {paused ? <Play size={15} /> : <Pause size={15} />}
           </button>
@@ -450,18 +450,18 @@ export default function LoginPage() {
         </div>
 
         {/* Phones: the graph takes whatever height the panel leaves, and gives way on very short screens. */}
-        <div className="relative order-2 mx-4 mt-2 min-h-[12.5rem] flex-1 [@media(max-height:760px)]:min-h-[9rem] [@media(max-height:700px)]:min-h-[7rem] [@media(max-height:600px)]:hidden wide:hidden">
+        <div className="relative order-2 mx-4 mt-2 min-h-[12.5rem] flex-1 [@media(max-height:760px)]:min-h-[9rem] [@media(max-height:700px)]:min-h-[7rem] [@media(max-height:600px)]:hidden phone:hidden wide:hidden">
           <PhoneCanvas linked={linked} />
         </div>
 
         {/* The sign-in panel is drawn like a device on that canvas, with its port on the side the cable arrives from. */}
-        <section className="relative order-3 mx-auto flex w-full max-w-md flex-col [@media(max-height:600px)]:mt-5 [@media(max-height:600px)]:grow wide:order-none wide:my-6 wide:max-w-none wide:grow-0 wide:self-center [@media(max-height:760px)]:wide:my-1 [@media(max-height:500px)]:wide:col-start-2 [@media(max-height:500px)]:wide:row-span-3 [@media(max-height:500px)]:wide:row-start-1 [@media(max-height:500px)]:wide:!my-0">
+        <section className="relative order-3 phone:!my-auto phone:!grow-0 phone:px-3 phone:py-3 short-phone:!py-2 mx-auto flex w-full max-w-md flex-col [@media(max-height:600px)]:mt-5 [@media(max-height:600px)]:grow wide:order-none wide:my-6 wide:max-w-none wide:grow-0 wide:self-center [@media(max-height:760px)]:wide:my-1 [@media(max-height:500px)]:wide:col-start-2 [@media(max-height:500px)]:wide:row-span-3 [@media(max-height:500px)]:wide:row-start-1 [@media(max-height:500px)]:wide:!my-0">
           <span
             aria-hidden="true"
-            className={`absolute left-1/2 top-0 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 [@media(max-height:600px)]:hidden wide:!block rounded-sm border-2 border-[var(--bg-950)] transition-colors duration-300 wide:left-0 wide:top-1/2 ${linked ? 'bg-[var(--live)]' : 'bg-[var(--text-muted)]'}`}
+            className={`absolute left-1/2 top-0 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 [@media(max-height:600px)]:hidden wide:!block phone:hidden rounded-sm border-2 border-[var(--bg-950)] transition-colors duration-300 wide:left-0 wide:top-1/2 ${linked ? 'bg-[var(--live)]' : 'bg-[var(--text-muted)]'}`}
           />
-          <div className="animate-rise grow overflow-hidden rounded-t-2xl wide:grow-0 border border-b-0 border-[var(--border-strong)] bg-[var(--bg-900)] shadow-2xl wide:rounded-lg wide:border-b">
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg-800)] px-5 py-3">
+          <div className="animate-rise grow overflow-hidden rounded-t-2xl phone:rounded-lg phone:border-b wide:grow-0 border border-b-0 border-[var(--border-strong)] bg-[var(--bg-900)] shadow-2xl wide:rounded-lg wide:border-b">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg-800)] px-5 py-3 short-phone:px-3 short-phone:py-2">
               <div className="flex items-center gap-2.5">
                 <span className="grid h-8 w-8 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--accent-2)_16%,transparent)]">
                   <Monitor size={17} aria-hidden="true" className="text-[var(--accent-2)]" />
@@ -475,17 +475,17 @@ export default function LoginPage() {
                 {linked ? 'link up' : 'no link yet'}
               </p>
             </div>
-            <div className="p-5 [@media(max-height:760px)]:py-3">
+            <div className="p-5 [@media(max-height:760px)]:py-3 short-phone:!px-3 short-phone:!py-2.5">
               {error && (
                 <div
                   role="alert"
-                  className="mt-5 px-3 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400"
+                  className="mt-5 short-phone:mt-0 short-phone:mb-2 short-phone:py-1.5 px-3 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400"
                 >
                   {error}
                 </div>
               )}
 
-              <div className="space-y-3 empty:hidden">
+              <div className="space-y-3 short-phone:space-y-2 empty:hidden">
                 {info?.providers.includes('google') && (
                   <a href={auth.oauthUrl('google')} className={providerButton}>
                     <GoogleLogo /> Continue with Google
@@ -506,13 +506,13 @@ export default function LoginPage() {
               {info?.devLogin && (
                 <>
                   {info.providers.length > 0 && (
-                    <div className="flex items-center gap-3 my-5 [@media(max-height:760px)]:my-2.5">
+                    <div className="flex items-center gap-3 my-5 [@media(max-height:760px)]:my-2.5 short-phone:!my-1.5">
                       <div className="flex-1 h-px bg-[var(--border)]" />
                       <span className="text-xs text-[var(--text-muted)]">or local login</span>
                       <div className="flex-1 h-px bg-[var(--border)]" />
                     </div>
                   )}
-                  <div className="space-y-3">
+                  <div className="space-y-3 short-phone:space-y-1.5">
                     <label className="block text-xs text-[var(--text-secondary)]">
                       Email
                       <input
@@ -522,7 +522,7 @@ export default function LoginPage() {
                         autoComplete="email"
                         spellCheck={false}
                         aria-invalid={error === 'Enter an email'}
-                        className="input w-full mt-1.5 h-11 [@media(max-height:760px)]:h-9 pointer-coarse:!h-11 text-sm pointer-coarse:!text-base"
+                        className="input w-full mt-1.5 h-11 [@media(max-height:760px)]:h-9 pointer-coarse:!h-11 short-phone:!h-10 short-phone:!mt-1 text-sm pointer-coarse:!text-base"
                         placeholder="you@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -534,7 +534,7 @@ export default function LoginPage() {
                       <input
                         name="name"
                         autoComplete="name"
-                        className="input w-full mt-1.5 h-11 [@media(max-height:760px)]:h-9 pointer-coarse:!h-11 text-sm pointer-coarse:!text-base"
+                        className="input w-full mt-1.5 h-11 [@media(max-height:760px)]:h-9 pointer-coarse:!h-11 short-phone:!h-10 short-phone:!mt-1 text-sm pointer-coarse:!text-base"
                         placeholder="Optional"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
@@ -544,7 +544,7 @@ export default function LoginPage() {
                     <button
                       onClick={devLogin}
                       disabled={busy}
-                      className="btn-primary w-full justify-center h-11"
+                      className="btn-primary w-full justify-center h-11 short-phone:h-10"
                     >
                       <LogIn size={14} /> {busy ? 'Signing in…' : 'Continue'}
                     </button>
@@ -560,7 +560,7 @@ export default function LoginPage() {
 
               <button
                 onClick={() => navigate('/')}
-                className="group flex items-center justify-between w-full rounded-lg border border-dashed border-[var(--border-strong)] px-4 py-3 text-left transition-[color,background-color,border-color,transform] duration-200 active:scale-[0.98] hover:border-[var(--accent)] hover:bg-[var(--bg-800)]"
+                className="group flex items-center justify-between w-full rounded-lg border border-dashed border-[var(--border-strong)] px-4 py-3 short-phone:py-1.5 text-left transition-[color,background-color,border-color,transform] duration-200 active:scale-[0.98] hover:border-[var(--accent)] hover:bg-[var(--bg-800)]"
               >
                 <span>
                   <span className="block text-sm font-medium text-[var(--text-primary)]">
@@ -575,14 +575,14 @@ export default function LoginPage() {
                   className="text-[var(--text-muted)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
                 />
               </button>
-              <p className="mt-4 text-center text-xs text-[var(--text-muted)] wide:hidden">
+              <p className="mt-4 short-phone:mt-1.5 text-center text-xs text-[var(--text-muted)] wide:hidden">
                 Your topologies are private to your account.
               </p>
             </div>
           </div>
         </section>
 
-        <footer className="order-1 px-5 pt-5 wide:order-none wide:col-span-2 wide:flex wide:items-end wide:justify-between wide:gap-4 wide:p-0 [@media(max-height:500px)]:!hidden">
+        <footer className="order-1 phone:sr-only px-5 pt-5 wide:order-none wide:col-span-2 wide:flex wide:items-end wide:justify-between wide:gap-4 wide:p-0 [@media(max-height:500px)]:!hidden">
           <h1 className="max-w-2xl text-[1.75rem] font-semibold leading-[1.12] tracking-tight text-[var(--text-primary)] [@media(max-height:760px)]:text-[1.375rem] wide:text-2xl xl:text-3xl [@media(max-height:760px)]:wide:!text-xl">
             Draw the network. Watch the packets move.
           </h1>
