@@ -282,7 +282,7 @@ export default function DashboardPage() {
 
     // The live feed the capture page uses: every batch of new packets is one arrival. The first message is the
     // backlog already in the buffer, so it is not counted as traffic happening now.
-    const es = new EventSource('/api/packets/stream')
+    const es = new EventSource('/api/packets/stream?summary=1')
     let first = true
     es.onopen = () => alive.current && setLive(true)
     es.onerror = () => alive.current && setLive(false)

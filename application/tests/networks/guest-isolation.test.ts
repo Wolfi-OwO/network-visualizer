@@ -85,6 +85,16 @@ describe('guest isolation', () => {
     assert.equal((await alice.get('/api/networks/default')).body.id, first);
   });
 
+  it('creates one starter network when a new guest asks twice at once', async () => {
+    const guest = await visitor();
+    const [list, one] = await Promise.all([
+      guest.get('/api/networks'),
+      guest.get('/api/networks/default'),
+    ]);
+    assert.equal(list.body.items[0].id, one.body.id);
+    assert.equal((await guest.get('/api/networks')).body.items.length, 1);
+  });
+
   it('stores nothing for a visitor who sends no cookie', async () => {
     const before = await TopologyModel.countDocuments();
     assert.equal((await supertest(app).get('/api/networks')).body.items.length, 1);
