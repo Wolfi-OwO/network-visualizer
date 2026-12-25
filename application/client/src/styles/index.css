@@ -348,6 +348,13 @@
   }
 }
 
+/* On an 8K TV the 4K layout sits in a quarter of the screen: draw it twice as large. */
+@media (min-width: 6000px) and (min-height: 3200px) {
+  html {
+    zoom: 2;
+  }
+}
+
 /* ReactFlow overrides */
 .react-flow__attribution {
   background: transparent !important;

@@ -62,7 +62,7 @@ export default function AccountPage() {
   }
 
   return (
-    <div className="stagger w-full mx-auto max-w-2xl space-y-6 overflow-y-auto p-4 sm:p-8 3xl:grid 3xl:max-w-[1600px] 3xl:grid-cols-2 3xl:content-start 3xl:items-start 3xl:gap-6 3xl:space-y-0 3xl:px-12">
+    <div className="stagger uhd:my-auto uhd:[zoom:1.6] w-full mx-auto max-w-2xl space-y-6 overflow-y-auto p-4 sm:p-8 3xl:grid 3xl:max-w-[1600px] 3xl:grid-cols-2 3xl:content-start 3xl:items-start 3xl:gap-6 3xl:space-y-0 3xl:px-12">
       <header className="3xl:col-span-2">
         <h1 className="text-base font-semibold text-[var(--text-primary)]">Your account</h1>
         <p className="text-xs text-[var(--text-muted)] mt-1">

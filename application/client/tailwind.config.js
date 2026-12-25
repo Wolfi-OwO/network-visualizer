@@ -30,6 +30,8 @@ export default {
       addVariant('phone', '@media (max-width: 599px)')
       addVariant('tight', '@media (max-width: 599px) and (max-height: 760px), (max-height: 560px)')
       // A phone on its side has no height to stack in: the form goes side by side.
+      // 4K and 8K screens: a short page would otherwise be a small block in an empty field.
+      addVariant('uhd', '@media (min-width: 3000px) and (min-height: 1600px)')
       addVariant('flat', '@media (min-width: 600px) and (max-height: 440px)')
       // Room for two columns: a laptop, or a phone held sideways. A variant, not a screen: a raw screen
       // silently switches off every max-* variant in the app.

@@ -222,7 +222,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="stagger w-full mx-auto max-w-5xl p-4 sm:p-8 3xl:max-w-[2200px] 3xl:px-12">
+    <div className="stagger uhd:my-auto uhd:[zoom:1.6] w-full mx-auto max-w-5xl p-4 sm:p-8 3xl:max-w-[2200px] 3xl:px-12">
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <h1 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">
           Administration
