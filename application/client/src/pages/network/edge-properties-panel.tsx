@@ -72,9 +72,7 @@ export default function EdgePropertiesPanel({
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         <div className="space-y-2">
-          <div className="text-xs font-semibold text-[var(--text-muted)]">
-            Link
-          </div>
+          <div className="text-xs font-semibold text-[var(--text-muted)]">Link</div>
 
           <Field label="Name / Label">
             <input
@@ -94,7 +92,10 @@ export default function EdgePropertiesPanel({
                 onChange={(e) => {
                   const cable = (e.target.value || undefined) as PacketEdgeData['cable']
                   // The cable fixes a sensible default speed; it stays editable below.
-                  onChange(edge.id, { cable, ...(cable ? { bandwidth: CABLES[cable].bandwidth } : {}) })
+                  onChange(edge.id, {
+                    cable,
+                    ...(cable ? { bandwidth: CABLES[cable].bandwidth } : {}),
+                  })
                 }}
               >
                 <option value="">Not specified</option>

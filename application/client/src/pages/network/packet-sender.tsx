@@ -33,6 +33,7 @@ interface PacketSenderProps {
   nodes: NetworkNode[]
   topologyId?: string
   currentEdges: Edge<PacketEdgeData>[]
+  forceOpen?: boolean
   onTraceResult: (result: TraceResult) => void
   onClear: () => void
   animSpeed: number
@@ -52,6 +53,7 @@ export default function PacketSender({
   nodes,
   topologyId,
   currentEdges,
+  forceOpen = false,
   onTraceResult,
   onClear,
   animSpeed,
@@ -128,19 +130,36 @@ export default function PacketSender({
     setShowPresets(false)
   }
 
+  // Folded away on phones, where the form and speed row took a third of the screen from the canvas.
+  const [folded, setOpen] = useState(false)
+  // The tour and the guided build point at controls inside, so they unfold it.
+  const open = folded || forceOpen
+
   return (
     <div
       data-tour="sender"
       className="relative z-20 flex flex-wrap items-center gap-2 px-3 py-2 bg-[var(--bg-900)] border-b border-[var(--glass-border)]"
     >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="lg:hidden flex min-h-10 w-full items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
+      >
+        <Zap size={12} className="text-[var(--yellow)]" />
+        Send a packet
+        <ChevronDown
+          size={14}
+          className={`ml-auto transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+
       {/* Field controls: label -> source -> destination -> protocol -> port -> TTL -> send, wrap as one unit */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={`${open ? 'flex' : 'hidden lg:flex'} fade-in flex-wrap items-center gap-2`}>
         {/* Label */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="hidden lg:flex items-center gap-1.5 shrink-0">
           <Zap size={12} className="text-[var(--yellow)]" />
-          <span className="text-xs font-semibold text-[var(--text-secondary)]">
-            Send Packet
-          </span>
+          <span className="text-xs font-semibold text-[var(--text-secondary)]">Send Packet</span>
         </div>
 
         {/* Source */}
@@ -203,7 +222,7 @@ export default function PacketSender({
             </button>
             {showPresets && (
               <div
-                className="rounded-lg p-1.5 shadow-2xl"
+                className="pop-in rounded-lg p-1.5 shadow-2xl"
                 style={{
                   position: 'absolute',
                   top: 'calc(100% + 4px)',
@@ -232,7 +251,7 @@ export default function PacketSender({
         <div className="flex items-center gap-1">
           <span className="text-xs text-[var(--text-muted)] shrink-0">TTL</span>
           <input
-            className="input h-7 w-12 font-mono text-xs"
+            className="input h-7 w-16 !px-2 font-mono text-xs"
             value={ttl}
             onChange={(e) => setTtl(e.target.value)}
             type="number"
@@ -256,7 +275,7 @@ export default function PacketSender({
       {/* ── Speed control — drops to its own full-width row below `lg` ─── */}
       <div
         data-tour="speed"
-        className="flex items-center gap-1.5 w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-[var(--border)] pt-2 lg:pt-0 lg:pl-2 lg:ml-1 shrink-0"
+        className={`${open || isAnimating ? 'flex' : 'hidden lg:flex'} items-center gap-1.5 w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-[var(--border)] pt-2 lg:pt-0 lg:pl-2 lg:ml-1 shrink-0`}
       >
         <Gauge size={11} className="text-[var(--text-muted)]" />
         <div className="flex rounded overflow-hidden border border-[var(--border)]">
@@ -265,7 +284,7 @@ export default function PacketSender({
               key={p.ms}
               onClick={() => onSpeedChange(p.ms)}
               className={[
-                'px-2 py-0.5 text-xs font-medium transition-colors border-r border-[var(--border)] last:border-r-0',
+                'px-2 py-0.5 pointer-coarse:min-h-10 pointer-coarse:px-4 text-xs font-medium transition-colors border-r border-[var(--border)] last:border-r-0',
                 animSpeed === p.ms
                   ? 'bg-[var(--accent)] text-[var(--bg-950)]'
                   : 'bg-[var(--bg-800)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-700)]',
@@ -280,9 +299,7 @@ export default function PacketSender({
         {isAnimating && (
           <button
             onClick={onPauseToggle}
-            className={['btn h-6 px-2 text-xs', isPaused ? 'btn-primary' : 'btn-ghost'].join(
-              ' ',
-            )}
+            className={['btn h-6 px-2 text-xs', isPaused ? 'btn-primary' : 'btn-ghost'].join(' ')}
             title={isPaused ? 'Resume animation' : 'Pause animation'}
           >
             {isPaused ? <Play size={10} /> : <Pause size={10} />}

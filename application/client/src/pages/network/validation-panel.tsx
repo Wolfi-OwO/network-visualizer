@@ -40,7 +40,7 @@ export default function ValidationPanel({
   }, [run])
 
   return (
-    <div className="absolute bottom-3 left-3 w-[min(20rem,calc(100%-1.5rem))] max-h-[60%] flex flex-col rounded-lg popover shadow-xl z-20 overflow-hidden">
+    <div className="absolute bottom-3 left-3 w-[min(20rem,calc(100%-1.5rem))] max-h-[60%] flex flex-col rounded-lg popover pop-in shadow-xl z-20 overflow-hidden">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--border)]">
         <ShieldCheck size={14} className="text-[var(--accent)]" />
         <span className="text-xs font-semibold text-[var(--text-primary)]">Design validation</span>
@@ -98,7 +98,7 @@ export default function ValidationPanel({
             <button
               key={f.id}
               onClick={() => onFocus(f.nodeId, f.edgeId)}
-              className="w-full flex items-start gap-2 px-3 py-2 text-left border-b border-[var(--border)]/50 hover:bg-[var(--bg-800)] transition-colors"
+              className="w-full flex items-start gap-2 px-3 py-2 text-left border-b border-[color-mix(in_srgb,var(--border)_50%,transparent)] hover:bg-[var(--bg-800)] transition-colors"
             >
               <Icon size={13} className={`mt-0.5 shrink-0 ${COLOR[f.severity]}`} />
               <span className="flex-1 min-w-0">

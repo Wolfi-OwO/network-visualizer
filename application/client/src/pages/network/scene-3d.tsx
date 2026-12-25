@@ -102,7 +102,11 @@ export function Scene3D({
         camera.aspect = width / height
         camera.updateProjectionMatrix()
       }
-      const observer = new ResizeObserver(resize)
+      // setSize clears the canvas. With reduced motion no loop repaints it, so the resize has to.
+      const observer = new ResizeObserver(() => {
+        resize()
+        if (reduced) render()
+      })
       observer.observe(el)
       resize()
 

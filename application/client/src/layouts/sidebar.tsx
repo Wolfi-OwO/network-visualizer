@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   Activity,
@@ -26,17 +27,23 @@ interface SidebarProps {
 export default function Sidebar({ open = false, onClose }: SidebarProps) {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (open) panel.current?.querySelector<HTMLElement>('nav a')?.focus({ preventScroll: true })
+  }, [open])
   return (
     <aside
+      ref={panel}
       className={[
         'flex flex-col w-64 max-w-[80vw] shrink-0 bg-[var(--glass-bg)] border-r border-[var(--glass-border)]',
-        'fixed inset-y-0 left-0 z-50 transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-        open ? 'translate-x-0' : '-translate-x-full',
+        'drawer fixed inset-y-0 left-0 z-[60] overscroll-contain',
+        // `invisible` takes the closed drawer's links out of the tab order and the accessibility tree.
+        open ? 'translate-x-0' : '-translate-x-full max-md:invisible',
         'md:static md:z-auto md:w-52 md:max-w-none md:translate-x-0',
       ].join(' ')}
     >
       {/* Logo */}
-      <div className="flex items-center gap-2.5 px-4 py-4 border-b border-[var(--glass-border)]">
+      <div className="flex items-center gap-2.5 px-4 py-4 [@media(max-height:500px)]:py-2 border-b border-[var(--glass-border)]">
         <div className="flex items-center justify-center w-7 h-7 rounded-md bg-[var(--bg-800)] border border-[var(--border-strong)]">
           <Radio size={14} className="text-[var(--accent)]" />
         </div>
@@ -48,10 +55,8 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
 
       {/* Nav */}
       <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-        <div className="px-2 py-1.5 mb-1">
-          <span className="text-xs font-semibold text-[var(--text-muted)]">
-            Tools
-          </span>
+        <div className="px-2 py-1.5 mb-1 [@media(max-height:500px)]:hidden">
+          <span className="text-xs font-semibold text-[var(--text-muted)]">Tools</span>
         </div>
         {navItems.map(({ to, label, icon: Icon, end }) => (
           <NavLink
@@ -61,11 +66,11 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
             onClick={onClose}
             className={({ isActive }) =>
               [
-                'group relative flex items-center gap-2.5 w-full px-3 py-2 rounded-md text-xs font-medium text-left',
+                'group relative flex items-center gap-2.5 w-full px-3 py-2 pointer-coarse:min-h-11 rounded-md text-xs font-medium text-left',
                 'transition-colors duration-150',
                 isActive
                   ? 'bg-[var(--bg-800)] text-[var(--text-primary)] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-full before:bg-[var(--accent)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-800)]/60 hover:text-[var(--text-primary)]',
+                  : 'text-[var(--text-secondary)] hover:bg-[color-mix(in_srgb,var(--bg-800)_60%,transparent)] hover:text-[var(--text-primary)]',
               ].join(' ')
             }
           >
@@ -80,7 +85,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
       </nav>
 
       {/* Account */}
-      <div className="p-3 border-t border-[var(--glass-border)]">
+      <div className="p-3 [@media(max-height:500px)]:p-1 border-t border-[var(--glass-border)]">
         {user ? (
           <div className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-[var(--bg-800)] border border-[var(--border)]">
             <div className="flex items-center justify-center w-6 h-6 rounded-full bg-[var(--bg-700)] border border-[var(--border-strong)] shrink-0">
@@ -100,7 +105,8 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
             <button
               onClick={() => signOut()}
               title="Sign out"
-              className="text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
+              aria-label="Sign out"
+              className="flex items-center justify-center h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
             >
               <LogOut size={13} />
             </button>

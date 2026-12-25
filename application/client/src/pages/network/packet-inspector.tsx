@@ -40,7 +40,7 @@ function LayerRow({
 }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="border-b border-[var(--border)]/50">
+    <div className="border-b border-[color-mix(in_srgb,var(--border)_50%,transparent)]">
       <button
         onClick={() => setOpen((o) => !o)}
         className="flex items-start gap-1 w-full text-left px-2 py-1 hover:bg-[var(--bg-800)]"
@@ -125,9 +125,9 @@ export default function PacketInspector({
       </div>
 
       {frozen && (
-        <div className="flex items-center gap-1.5 px-3 py-1 text-xs text-[var(--green)] bg-[rgba(94,194,127,0.08)] border-b border-[var(--green)]/30">
+        <div className="flex items-center gap-1.5 px-3 py-1 text-xs text-[var(--green)] bg-[rgba(94,194,127,0.08)] border-b border-[color-mix(in_srgb,var(--green)_30%,transparent)]">
           <Pause size={10} className="shrink-0" />
-          Frozen — every packet is stopped on the spot. Click any dot on the canvas to capture it.
+          Frozen — every packet is stopped on the spot. Select any dot on the canvas to capture it.
         </div>
       )}
 
@@ -147,7 +147,7 @@ export default function PacketInspector({
             {packets.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-2 py-3 text-center text-[var(--text-muted)]">
-                  Click a moving packet on the canvas to capture it.
+                  Select a moving packet on the canvas to capture it.
                 </td>
               </tr>
             )}
@@ -208,8 +208,10 @@ export default function PacketInspector({
         </>
       ) : (
         <div className="flex-1 flex items-center justify-center text-xs text-[var(--text-muted)] p-4 text-center">
-          Turn on <b className="mx-1 text-[var(--text-secondary)]">Live</b> traffic, then click a
-          moving packet to decode it.
+          <p>
+            Turn on <b className="text-[var(--text-secondary)]">Live</b> traffic, then select a
+            moving packet to decode it.
+          </p>
         </div>
       )}
     </div>

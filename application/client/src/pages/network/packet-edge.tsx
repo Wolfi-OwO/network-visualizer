@@ -191,7 +191,7 @@ export function PacketEdge({
         stroke={stroke}
         strokeDasharray={dashed ? '8 4' : undefined}
         opacity={isDown ? 0.5 : state === 'dimmed' ? 0.3 : 1}
-        style={{ transition: 'stroke 0.3s, stroke-width 0.3s, opacity 0.3s' }}
+        style={{ transition: 'stroke 0.3s, opacity 0.3s' }}
         markerEnd={markerEnd}
       />
       {/* Wider transparent hit area */}

@@ -158,7 +158,8 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
     touch()
   }
   const reducedMotion = useMemo(
-    () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () =>
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
     [],
   )
   const [walking, setWalking] = useState(false)
@@ -248,7 +249,18 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
     pointers.current.delete(e.pointerId)
     last.current.pinch = 0
   }
-  const WALK_KEYS = ['w', 'a', 's', 'd', ' ', 'c', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']
+  const WALK_KEYS = [
+    'w',
+    'a',
+    's',
+    'd',
+    ' ',
+    'c',
+    'arrowup',
+    'arrowdown',
+    'arrowleft',
+    'arrowright',
+  ]
   const onKeyUp = (e: React.KeyboardEvent) => {
     view.current.held.delete(e.key.toLowerCase())
     if (e.key === 'Shift') view.current.held.delete('shift')
@@ -335,7 +347,8 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
         className="h-full w-full"
       />
       <div
-        className="absolute right-3 top-3 z-10 flex flex-col gap-1.5"
+        // A row on phones: the column of five was taller than the dashboard preview and spilled over its figures.
+        className="absolute right-3 top-3 z-10 flex flex-col gap-1.5 max-sm:flex-row"
         onPointerDown={(e) => e.stopPropagation()}
       >
         {[
@@ -357,7 +370,7 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
             aria-label={b.label}
             aria-pressed={'active' in b ? b.active : undefined}
             onClick={b.run}
-            className={`flex h-8 w-8 items-center justify-center rounded-[4px] border bg-[var(--bg-900)] transition-colors hover:text-[var(--text-primary)] ${
+            className={`pressable flex h-8 w-8 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-[4px] border bg-[var(--bg-900)] transition-colors hover:text-[var(--text-primary)] ${
               'active' in b && b.active
                 ? 'border-[var(--accent)] text-[var(--accent)]'
                 : 'border-[var(--border-strong)] text-[var(--text-secondary)]'
@@ -369,7 +382,7 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
       </div>
       {help && (
         <div
-          className="absolute right-14 top-3 z-10 w-72 max-w-[calc(100%-5rem)] rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-900)] p-3 text-xs leading-relaxed text-[var(--text-secondary)] shadow-lg"
+          className="pop-in absolute right-14 top-3 z-10 w-72 max-w-[calc(100%-5rem)] max-h-[calc(100%-1.5rem)] overflow-y-auto max-sm:right-3 max-sm:top-14 max-sm:max-h-[calc(100%-4.5rem)] max-sm:max-w-[calc(100%-1.5rem)] rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-900)] p-3 text-xs leading-relaxed text-[var(--text-secondary)] shadow-lg"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <div className="mb-1.5 flex items-center justify-between font-semibold text-[var(--text-primary)]">
@@ -397,7 +410,10 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
             <dt className="font-mono text-[var(--text-primary)]">W A S D</dt>
             <dd>Pan across the floor</dd>
             <dt className="font-mono text-[var(--text-primary)]">F or the feet button</dt>
-            <dd>Walk through the network at eye height. Hold W A S D to move, drag to look, Shift runs, Space and C rise and sink, F or 0 stops</dd>
+            <dd>
+              Walk through the network at eye height. Hold W A S D to move, drag to look, Shift
+              runs, Space and C rise and sink, F or 0 stops
+            </dd>
             <dt className="font-mono text-[var(--text-primary)]">Double-click or 0</dt>
             <dd>Frame the whole network again</dd>
           </dl>
@@ -436,7 +452,8 @@ function makeBuilder(
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(WORLD, WORLD),
-      new THREE.MeshStandardMaterial({ color: 0x0c0f10, roughness: 0.95 }),
+      // Unlit: under the sun and sky lamps a lit floor came out a flat grey that matched nothing else in the app.
+      new THREE.MeshBasicMaterial({ color: 0x0c0f10, toneMapped: false }),
     )
     ground.rotation.x = -Math.PI / 2
     ground.position.y = -0.01
@@ -447,7 +464,8 @@ function makeBuilder(
 
     // The far ground fades into the page colour. Without fog the ground ended in a hard edge with a black band
     // above it, because the canvas is transparent over the page.
-    const fogColour = getComputedStyle(document.documentElement).getPropertyValue('--bg-950').trim() || '#0f1110'
+    const fogColour =
+      getComputedStyle(document.documentElement).getPropertyValue('--bg-950').trim() || '#0f1110'
     scene.fog = new THREE.Fog(fogColour, 60, 400)
     ground.material.color.set(fogColour)
 
@@ -567,7 +585,13 @@ function makeBuilder(
       if (snap.nodes.length > 0) {
         box.getCenter(center)
         radius = Math.max(6, box.getSize(new THREE.Vector3()).length() * 0.5)
-        view.current.fit = { tx: center.x, tz: center.z, dist: clamp(radius * 2.3, 8, MAX_DIST) }
+        // Perspective makes the near half of the network larger, so aim a little towards the camera or the
+        // front row is cut off at the bottom edge.
+        view.current.fit = {
+          tx: center.x,
+          tz: center.z + radius * 0.15,
+          dist: clamp(radius * 2.45, 8, MAX_DIST),
+        }
         if (!view.current.userMoved) view.current.refit = true
       }
 
@@ -780,7 +804,8 @@ function makeBuilder(
       const v = view.current
       const h = v.held
       const speed = (h.has('shift') ? 9 : 3.5) * dt
-      const f = (h.has('w') || h.has('arrowup') ? 1 : 0) - (h.has('s') || h.has('arrowdown') ? 1 : 0)
+      const f =
+        (h.has('w') || h.has('arrowup') ? 1 : 0) - (h.has('s') || h.has('arrowdown') ? 1 : 0)
       const r = (h.has('d') ? 1 : 0) - (h.has('a') ? 1 : 0)
       // Forward is the way the camera faces on the floor, right is a quarter turn clockwise from it.
       v.wx += (-Math.sin(v.wyaw) * f + Math.cos(v.wyaw) * r) * speed
@@ -862,7 +887,8 @@ function makeBuilder(
         syncDots()
         syncRing(performance.now() / 1000)
         if (view.current.walk) view.current.advance?.(0.016)
-        applyCamera(0.14)
+        // With reduced motion this is the only frame, so it has to land on the framed view, not 14% of the way.
+        applyCamera(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0.14)
       },
       dispose() {
         clear()

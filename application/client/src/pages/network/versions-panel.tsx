@@ -75,7 +75,7 @@ export default function VersionsPanel({
   }
 
   return (
-    <div className="absolute top-3 right-3 w-[min(20rem,calc(100%-1.5rem))] max-h-[70%] flex flex-col rounded-lg popover shadow-xl z-20 overflow-hidden">
+    <div className="absolute top-3 right-3 w-[min(20rem,calc(100%-1.5rem))] max-h-[70%] flex flex-col rounded-lg popover pop-in shadow-xl z-20 overflow-hidden">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--border)]">
         <History size={14} className="text-[var(--accent)]" />
         <span className="text-xs font-semibold text-[var(--text-primary)]">Version history</span>
@@ -120,15 +120,13 @@ export default function VersionsPanel({
         {items.map((v) => (
           <div
             key={v.id}
-            className="flex items-center gap-2 px-3 py-2 border-b border-[var(--border)]/50"
+            className="flex items-center gap-2 px-3 py-2 border-b border-[color-mix(in_srgb,var(--border)_50%,transparent)]"
           >
             <div className="flex items-center justify-center w-7 h-7 rounded-md bg-[var(--bg-800)] text-xs font-mono text-[var(--accent)] shrink-0">
               v{v.version}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs text-[var(--text-primary)] truncate">
-                {v.label || v.name}
-              </div>
+              <div className="text-xs text-[var(--text-primary)] truncate">{v.label || v.name}</div>
               <div className="text-xs text-[var(--text-muted)] font-mono">
                 {v.nodeCount} nodes · {v.edgeCount} links · {ago(v.createdAt)}
               </div>

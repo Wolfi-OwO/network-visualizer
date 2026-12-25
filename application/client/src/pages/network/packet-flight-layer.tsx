@@ -75,7 +75,7 @@ function FlightLayer({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 2,
-                fontSize: 8,
+                fontSize: 10,
                 fontWeight: 700,
                 color: f.color,
                 fontFamily: 'monospace',

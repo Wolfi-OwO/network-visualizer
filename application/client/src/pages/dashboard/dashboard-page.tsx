@@ -341,7 +341,7 @@ export default function DashboardPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8">
+      <div className="stagger mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8 3xl:min-h-full 3xl:max-w-none 3xl:px-12">
         <header className="flex flex-col gap-3 border-b border-[var(--border)] pb-6">
           <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
             <span>{user ? today : `${greetingFor(now.getHours())} · ${today}`}</span>
@@ -364,7 +364,7 @@ export default function DashboardPage() {
                   : 'connecting'}
             </span>
           </div>
-          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:text-[34px]">
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:text-[2.125rem]">
             {user ? (
               <>
                 {greetingFor(now.getHours())}
@@ -382,11 +382,11 @@ export default function DashboardPage() {
               'NetViz, an online network planner and visualizer'
             )}
           </h1>
-          <p className="max-w-[60ch] text-[14px] leading-relaxed text-[var(--text-secondary)]">
+          <p className="max-w-[60ch] text-[0.875rem] leading-relaxed text-[var(--text-secondary)]">
             {line}
           </p>
           {!user && (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--text-muted)]">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-[var(--text-muted)]">
               <span className="rounded-[3px] border border-[var(--border-strong)] px-1.5 py-0.5 font-mono text-xs">
                 anonymous
               </span>
@@ -400,26 +400,26 @@ export default function DashboardPage() {
 
         <GettingStarted tourSeen={tourSeen} builtOwn={local !== null} />
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <section className="flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-900)] lg:col-span-7">
+        <div className="grid gap-6 lg:grid-cols-12 3xl:flex-1">
+          <section className="flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-900)] lg:col-span-7 3xl:col-span-9">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
               <div className="min-w-0">
                 <p className="font-mono text-xs text-[var(--text-muted)]">
                   {!user && local ? 'Pick up where you left off' : 'Sample network'}
                 </p>
-                <h2 className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
+                <h2 className="truncate text-[0.8125rem] font-semibold text-[var(--text-primary)]">
                   {shown?.name ?? 'Network'}
                 </h2>
               </div>
               <Link
                 to="/network"
-                className="flex min-h-8 shrink-0 items-center gap-1 rounded-[4px] border border-[var(--border-strong)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                className="flex min-h-8 pointer-coarse:min-h-10 shrink-0 items-center gap-1 rounded-[4px] border border-[var(--border-strong)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
                 Open builder <ArrowUpRight size={12} />
               </Link>
             </div>
             <div
-              className="aspect-[640/320] w-full"
+              className="relative aspect-[640/320] max-sm:aspect-[4/3] w-full 3xl:aspect-auto 3xl:min-h-[520px] 3xl:flex-1"
               style={{
                 backgroundImage: 'radial-gradient(#2a302b 1px, transparent 1px)',
                 backgroundSize: '20px 20px',
@@ -428,7 +428,7 @@ export default function DashboardPage() {
               {shown && shown.nodes.length > 0 ? (
                 webgl ? (
                   // The same 3D scene as the builder, so the first thing you see is the real thing, drawn in depth.
-                  <div className="relative h-full w-full">
+                  <div className="absolute inset-0">
                     <Suspense fallback={<TopologyPlan topology={shown} />}>
                       <Network3DView nodes={shown.nodes} edges={shown.edges} power={null} />
                     </Suspense>
@@ -453,13 +453,18 @@ export default function DashboardPage() {
               <Readout
                 label="Links"
                 loading={!topologySettled}
-                value={shown?.edges.length ?? '–'}
+                // Wi-Fi associations are derived by the builder, not cables someone drew, and only some copies carry them.
+                value={
+                  shown?.edges.filter(
+                    (e) => e.config?.medium !== 'wireless' && !e.id.startsWith('wifi-'),
+                  ).length ?? '–'
+                }
               />
               <Readout label="ACL rules" loading={!topologySettled} value={firewallRules} />
             </dl>
           </section>
 
-          <div className="flex flex-col gap-6 lg:col-span-5">
+          <div className="flex flex-col gap-6 lg:col-span-5 3xl:col-span-3">
             <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-900)] p-4">
               <div className="flex items-end justify-between gap-3">
                 <div>
@@ -535,7 +540,7 @@ export default function DashboardPage() {
                 >
                   <Icon size={16} className="shrink-0 text-[var(--accent)]" strokeWidth={1.75} />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-medium text-[var(--text-primary)]">
+                    <span className="block text-[0.8125rem] font-medium text-[var(--text-primary)]">
                       {name}
                     </span>
                     <span className="block truncate text-xs text-[var(--text-muted)]">{hint}</span>

@@ -7,6 +7,10 @@ import {
   GitBranch,
   ScrollText,
   RefreshCw,
+  Radio,
+  Package,
+  Gauge,
+  KeyRound,
   Download,
   ShieldAlert,
   Trash2,
@@ -107,9 +111,7 @@ function UsersPanel({ currentUserId }: { currentUserId?: string }) {
     <div>
       <div className="flex items-center gap-2 mb-2">
         <ShieldCheck size={14} className="text-[var(--accent)]" />
-        <div className="text-xs font-semibold text-[var(--text-muted)]">
-          Users &amp; roles
-        </div>
+        <div className="text-xs font-semibold text-[var(--text-muted)]">Users &amp; roles</div>
         <span className="text-xs text-[var(--text-muted)]">{list.length} account(s)</span>
       </div>
       {error && <div className="text-xs text-amber-400 mb-2">{error}</div>}
@@ -141,7 +143,7 @@ function UsersPanel({ currentUserId }: { currentUserId?: string }) {
                     value={u.role}
                     disabled={busy === u.id}
                     onChange={(e) => changeRole(u, e.target.value as Role)}
-                    className="input text-xs h-7 py-0 px-2"
+                    className="input text-xs h-7 py-0 px-2 pointer-coarse:min-h-10 pointer-coarse:min-w-24"
                     title={ROLE_DESC[u.role]}
                   >
                     {ROLE_OPTIONS.map((r) => (
@@ -155,7 +157,7 @@ function UsersPanel({ currentUserId }: { currentUserId?: string }) {
                   <button
                     onClick={() => remove(u)}
                     disabled={busy === u.id}
-                    className="text-[var(--text-muted)] hover:text-[var(--red)] disabled:opacity-40"
+                    className="text-[var(--text-muted)] hover:text-[var(--red)] disabled:opacity-40 pointer-coarse:grid pointer-coarse:place-items-center pointer-coarse:h-10 pointer-coarse:w-10"
                     title="Remove user"
                   >
                     <Trash2 size={13} />
@@ -220,7 +222,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="animate-rise p-4 sm:p-6 max-w-4xl">
+    <div className="stagger uhd:my-auto uhd:[zoom:1.6] w-full mx-auto max-w-5xl p-4 sm:p-8 3xl:max-w-[2200px] 3xl:px-12">
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <h1 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">
           Administration
@@ -247,7 +249,7 @@ export default function AdminPage() {
 
       {m && (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 max-[359px]:grid-cols-1 md:grid-cols-4 gap-3">
             <Stat
               icon={Activity}
               label="Status"
@@ -265,10 +267,8 @@ export default function AdminPage() {
           </div>
 
           <div>
-            <div className="text-xs font-semibold text-[var(--text-muted)] mb-2">
-              Stored data
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="text-xs font-semibold text-[var(--text-muted)] mb-2">Stored data</div>
+            <div className="grid grid-cols-2 max-[359px]:grid-cols-1 md:grid-cols-4 gap-3">
               <Stat icon={GitBranch} label="Topologies" value={m.database.topologies} />
               <Stat icon={Users} label="Users" value={m.database.users} />
               <Stat icon={GitBranch} label="Versions" value={m.database.versions} />
@@ -280,9 +280,9 @@ export default function AdminPage() {
             <div className="text-xs font-semibold text-[var(--text-muted)] mb-2">
               Packet capture
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 max-[359px]:grid-cols-1 md:grid-cols-4 gap-3">
               <Stat
-                icon={Activity}
+                icon={Radio}
                 label="Capturing"
                 value={
                   m.capture.capturing ? (
@@ -295,10 +295,10 @@ export default function AdminPage() {
                   )
                 }
               />
-              <Stat icon={Activity} label="Packets" value={m.capture.packets.toLocaleString()} />
-              <Stat icon={Activity} label="Packets/s" value={m.capture.packetsPerSecond} />
+              <Stat icon={Package} label="Packets" value={m.capture.packets.toLocaleString()} />
+              <Stat icon={Gauge} label="Packets/s" value={m.capture.packetsPerSecond} />
               <Stat
-                icon={Activity}
+                icon={KeyRound}
                 label="Auth providers"
                 value={m.auth.providers.join(', ') || 'local only'}
               />

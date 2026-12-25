@@ -79,10 +79,14 @@ function HopRow({ hop, active, done }: { hop: TraceHop; active: boolean; done: b
   const ActionIcon = cfg.Icon
   return (
     <div
+      // The route is read in order: each hop arrives just after the one before it.
+      style={{ animationDelay: `${Math.min(hop.step, 12) * 70}ms` }}
       className={[
-        'flex gap-2 p-2 rounded-md border transition-[background-color,border-color,opacity] duration-300',
+        'side-in flex gap-2 p-2 rounded-md border transition-[background-color,border-color,opacity] duration-300',
         active ? 'border-[var(--accent)] bg-[rgba(230,162,60,0.08)]' : '',
-        !active && done ? 'border-[var(--border)]/50 opacity-90' : '',
+        !active && done
+          ? 'border-[color-mix(in_srgb,var(--border)_50%,transparent)] opacity-90'
+          : '',
         !active && !done ? 'border-transparent opacity-40' : '',
       ].join(' ')}
     >
@@ -98,9 +102,7 @@ function HopRow({ hop, active, done }: { hop: TraceHop; active: boolean; done: b
         {/* Header */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <NodeIcon size={13} color={nm.color} strokeWidth={1.9} />
-          <span className="text-xs font-semibold text-[var(--text-primary)]">
-            {hop.nodeName}
-          </span>
+          <span className="text-xs font-semibold text-[var(--text-primary)]">{hop.nodeName}</span>
           <ArrowRight size={9} className="text-[var(--text-muted)]" />
           <span
             className="inline-flex items-center gap-1 text-xs font-mono font-bold px-1.5 py-0.5 rounded"
@@ -143,9 +145,9 @@ export default function TracePanel({ result, activeStep, onClose }: TracePanelPr
       >
         <div className="flex items-center gap-2">
           {result.success ? (
-            <CheckCircle size={14} className="text-[var(--green)]" />
+            <CheckCircle size={14} className="dialog-in text-[var(--green)]" />
           ) : result.blocked ? (
-            <XCircle size={14} className="text-[var(--red)]" />
+            <XCircle size={14} className="dialog-in text-[var(--red)]" />
           ) : (
             <AlertTriangle size={14} className="text-[var(--yellow)]" />
           )}

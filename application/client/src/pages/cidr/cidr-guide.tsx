@@ -4,7 +4,7 @@ import { CIDR_FAQ, CIDR_GUIDE, PAGES, PREFIX_TABLE } from '../../../../src/seo/p
 // indexes is what a visitor reads here.
 export function CidrGuide() {
   return (
-    <article className="card p-4 space-y-4 text-sm text-[var(--text-secondary)] leading-relaxed">
+    <article className="card p-4 sm:p-6 space-y-4 [&_p]:max-w-[70ch] [&_ul]:max-w-[70ch] text-sm text-[var(--text-secondary)] leading-relaxed">
       <header>
         <h1 className="text-lg font-semibold text-[var(--text-primary)]">
           {PAGES['/cidr']!.heading}

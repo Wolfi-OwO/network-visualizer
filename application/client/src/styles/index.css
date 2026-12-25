@@ -50,6 +50,8 @@
 
     /* Motion — a single easing for the few transitions we keep. Restrained. */
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
     /* Elevation — quiet single-layer shadows. Depth, not drama. No glow. */
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -136,6 +138,7 @@
     *::before,
     *::after {
       animation-duration: 0.001ms !important;
+      animation-delay: 0s !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.001ms !important;
       scroll-behavior: auto !important;
@@ -230,7 +233,135 @@
   animation: rise 0.4s var(--ease-out-expo) both;
 }
 
+/* Motion. Only things opened now and then move; the sidebar links, live packet rows and keyboard actions
+   stay instant. Transform and opacity only; the reduced-motion rule above collapses all of it. */
+.drawer {
+  transition:
+    transform 0.3s var(--ease-drawer),
+    visibility 0.3s;
+}
+.drawer-scrim {
+  transition: opacity 0.3s var(--ease-drawer);
+}
+.pressable {
+  transition:
+    transform 0.16s var(--ease-out),
+    background-color 0.15s ease,
+    opacity 0.15s ease;
+}
+.pressable:active {
+  transform: scale(0.97);
+}
+/* Menus and popovers grow out of the control that opened them. */
+.pop-in {
+  animation: pop-in 0.18s var(--ease-out) both;
+  transform-origin: var(--pop-origin, top left);
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.dialog-in {
+  animation: pop-in 0.24s var(--ease-out) both;
+  --pop-origin: center;
+}
+.fade-in {
+  animation: fade-in 0.2s ease both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.sheet-in {
+  animation: sheet-in 0.32s var(--ease-drawer) both;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+.side-in {
+  animation: side-in 0.26s var(--ease-drawer) both;
+}
+@keyframes side-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.panel-in {
+  animation: side-in 0.26s var(--ease-drawer) both;
+}
+@media (max-width: 767px) {
+  .panel-in {
+    animation: sheet-in 0.32s var(--ease-drawer) both;
+  }
+}
+.grow-x {
+  transform-origin: left;
+  animation: grow-x 0.6s var(--ease-out) 0.15s both;
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+.consent-in {
+  animation: sheet-in 0.4s var(--ease-drawer) 0.3s both;
+}
+/* One entrance for a page someone lands on occasionally: its blocks arrive in reading order. */
+.stagger > * {
+  animation: rise 0.45s var(--ease-out-expo) both;
+}
+.stagger > :nth-child(2) {
+  animation-delay: 50ms;
+}
+.stagger > :nth-child(3) {
+  animation-delay: 110ms;
+}
+.stagger > :nth-child(4) {
+  animation-delay: 160ms;
+}
+.stagger > :nth-child(n + 5) {
+  animation-delay: 200ms;
+}
+/* Fingers need 44px; a mouse does not, so desktop density is unchanged. */
+@media (pointer: coarse) {
+  .btn,
+  .select,
+  .input {
+    min-height: 44px;
+  }
+  .input,
+  .select {
+    font-size: 16px; /* below 16px iOS zooms the page on focus and leaves it zoomed */
+  }
+}
+
+/* A 4K panel used at 100% makes rem-sized text and controls very small. */
+@media (min-width: 3000px) and (min-height: 1600px) {
+  html {
+    font-size: 20px;
+  }
+}
+
+/* On an 8K TV the 4K layout sits in a quarter of the screen: draw it twice as large. */
+@media (min-width: 6000px) and (min-height: 3200px) {
+  html {
+    zoom: 2;
+  }
+}
+
 /* ReactFlow overrides */
+.react-flow__attribution {
+  background: transparent !important;
+}
+.react-flow__attribution a {
+  color: var(--text-muted) !important;
+}
 .react-flow__background {
   background-color: transparent !important;
 }
@@ -511,7 +642,7 @@
    These rules are scoped to .legal-document so they cannot leak into the app. */
 .legal-document {
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.7;
 }
 
@@ -525,24 +656,24 @@
 }
 
 .legal-document h1 {
-  font-size: 26px;
+  font-size: 1.625rem;
   margin-bottom: 24px;
 }
 
 .legal-document h2 {
-  font-size: 19px;
+  font-size: 1.1875rem;
   margin-top: 36px;
   margin-bottom: 12px;
 }
 
 .legal-document h3 {
-  font-size: 16px;
+  font-size: 1rem;
   margin-top: 28px;
   margin-bottom: 8px;
 }
 
 .legal-document h4 {
-  font-size: 14px;
+  font-size: 0.875rem;
   margin-top: 20px;
   margin-bottom: 6px;
 }
@@ -574,7 +705,7 @@
 
 .legal-document code {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
+  font-size: 0.75rem;
   padding: 1px 5px;
   border-radius: 4px;
   background-color: var(--bg-800);
@@ -593,7 +724,7 @@
   width: 100%;
   border-collapse: collapse;
   margin-bottom: 18px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   display: block;
   overflow-x: auto;
 }
@@ -688,7 +819,7 @@
   border-radius: 8px;
   background: var(--text-primary);
   color: var(--bg-950);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
@@ -714,5 +845,27 @@ main:focus {
 @media (prefers-reduced-motion: reduce) {
   .nv-power-flow {
     animation: none;
+  }
+}
+
+/* On a 320px phone a two-column table with a street name in it is wider than the screen. */
+@media (max-width: 400px) {
+  .legal-document th,
+  .legal-document td {
+    display: block;
+    width: 100%;
+  }
+  .legal-document th:empty {
+    display: none;
+  }
+}
+
+/* A finger needs more than a mouse pointer: the shared buttons grow on touch screens only. */
+@media (pointer: coarse) {
+  .btn-ghost,
+  .btn-primary,
+  .btn-success {
+    min-height: 2.5rem;
+    min-width: 2.25rem;
   }
 }

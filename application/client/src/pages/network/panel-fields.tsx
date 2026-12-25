@@ -20,7 +20,10 @@ export function Field({
   const id = useId()
   return (
     <div className="flex gap-2 items-start">
-      <label htmlFor={id} className={`text-xs text-[var(--text-muted)] shrink-0 pt-1.5 ${compact ? 'w-12' : 'w-20'}`}>
+      <label
+        htmlFor={id}
+        className={`text-xs text-[var(--text-muted)] shrink-0 pt-1.5 ${compact ? 'w-12' : 'w-20'}`}
+      >
         {label}
       </label>
       <div className="flex-1">

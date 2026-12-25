@@ -71,7 +71,14 @@ import { useBuilderActions } from './use-builder-actions.ts'
 import { useAmbientSettings, useAnalyzerState } from './use-ambient-settings.ts'
 import { samplePoint } from './flight-math.ts'
 import { toFlowNode, toFlowEdge, toFlowEdges, toNetEdge, hopDuration } from './topology-convert.ts'
-import { ipToInt, intToIp, maskToCidr, setLastOctet, assignIface, assignIfaceAt } from './ip-math.ts'
+import {
+  ipToInt,
+  intToIp,
+  maskToCidr,
+  setLastOctet,
+  assignIface,
+  assignIfaceAt,
+} from './ip-math.ts'
 import { findPath, reachableFrom } from './graph.ts'
 import { getEdgeState, getNodeHighlight } from './trace-view.ts'
 import { ResultOverlay } from './result-overlay.tsx'
@@ -113,6 +120,9 @@ let nodeCounter = 100
 /** A mains cable is not a data link: packets, DHCP broadcasts and subnet searches must never travel over it. */
 const isMainsLine = (e: { data?: unknown }): boolean =>
   (e.data as PacketEdgeData | undefined)?.medium === 'power'
+
+// Phones in either orientation: the toolbar goes compact and the canvas opens on the hub device.
+const SMALL_SCREEN = '(max-width: 767px), (max-height: 500px)'
 
 export default function NetworkBuilderPage() {
   const [builder, dispatch] = useReducer(builderReducer, initialBuilderState)
@@ -196,6 +206,35 @@ export default function NetworkBuilderPage() {
   // Re-checks an in-flight trace's route the instant the topology changes
   // (assigned below, once the drop helpers exist).
   const checkTraceLivenessRef = useRef<() => void>(() => {})
+
+  // A whole network fitted into a phone is a scatter of unreadable dots, and the middle of its bounding box is
+  // often empty. Open on the device everything hangs off, at a size where names read; the fit button shows all.
+  const frameNetwork = useCallback((duration = 0) => {
+    const flow = flowRef.current
+    if (!flow) return
+    if (!window.matchMedia(SMALL_SCREEN).matches) {
+      void flow.fitView({ padding: 0.12, maxZoom: 1, duration })
+      return
+    }
+    const all = flow.getNodes()
+    const hub =
+      ['l3switch', 'firewall', 'router'].map((t) => all.find((n) => n.type === t)).find(Boolean) ??
+      all[0]
+    if (hub) void flow.setCenter(hub.position.x + 60, hub.position.y + 40, { zoom: 0.95, duration })
+  }, [])
+  const framedFor = useRef('')
+  useEffect(() => {
+    if (
+      !window.matchMedia(SMALL_SCREEN).matches ||
+      !topology?.id ||
+      !nodes.length ||
+      framedFor.current === topology.id
+    )
+      return
+    framedFor.current = topology.id
+    // After React Flow's own fitView, which runs once the nodes are measured.
+    setTimeout(() => frameNetwork(), 350)
+  }, [topology?.id, nodes.length, frameNetwork])
 
   // ── Live simulation (auto-DHCP + background traffic) ──
   const liveRef = useRef(true)
@@ -1142,7 +1181,8 @@ export default function NetworkBuilderPage() {
       const used = new Set<number>(reservedIpsRef.current)
       // Every interface counts: a second card must not be offered an address another one already holds.
       flowNodes.forEach((n) => {
-        for (const i of data(n).config.interfaces ?? []) if (i.ipAddress) used.add(ipToInt(i.ipAddress))
+        for (const i of data(n).config.interfaces ?? [])
+          if (i.ipAddress) used.add(ipToInt(i.ipAddress))
       })
       let ipInt = ipToInt(sharedIp ?? (cfg.poolStart || '192.168.1.100'))
       const end = ipToInt(cfg.poolEnd || '192.168.1.200')
@@ -1159,7 +1199,8 @@ export default function NetworkBuilderPage() {
 
       const dhcpId = dhcpNode.id
       const hostName = hd.config.hostname ?? hd.label
-      const leaseName = ifaceIndex === 0 ? hostName : `${hostName} (${iface?.name ?? `eth${ifaceIndex}`})`
+      const leaseName =
+        ifaceIndex === 0 ? hostName : `${hostName} (${iface?.name ?? `eth${ifaceIndex}`})`
       const fwd = findPath(hostId, dhcpId, simpleEdges)
 
       // Free the in-progress flag and the reserved address (idempotent). Called
@@ -2168,14 +2209,12 @@ export default function NetworkBuilderPage() {
           notify(`Loaded "${example.name}"`, 'success')
           setTimeout(() => clearStatus(), 2500)
           // Give the new nodes one frame to be measured before framing them.
-          setTimeout(
-            () => flowRef.current?.fitView({ padding: 0.12, maxZoom: 1, duration: 500 }),
-            80,
-          )
+          setTimeout(() => frameNetwork(500), 80)
         })
         .catch(() => notify('The example could not be loaded', 'error'))
     },
     [
+      frameNetwork,
       pushHistory,
       clearTrace,
       setNodes,
@@ -2214,7 +2253,8 @@ export default function NetworkBuilderPage() {
 
   return (
     <PowerContext.Provider value={powerReport}>
-      <div className="flex flex-col h-full overflow-hidden">
+      {/* A landscape phone cannot hold the toolbars and a usable canvas at once, so there the page scrolls. */}
+      <div className="flex flex-col h-full overflow-hidden [@media(max-height:500px)]:overflow-y-auto">
         <BuilderToolbar
           topology={topology}
           status={status}
@@ -2255,6 +2295,7 @@ export default function NetworkBuilderPage() {
           nodes={allNetNodes}
           topologyId={topology?.id}
           currentEdges={edges}
+          forceOpen={showTutorial || guidedActive}
           onTraceResult={handleTraceResult}
           onClear={clearTrace}
           animSpeed={animSpeed}
@@ -2265,7 +2306,7 @@ export default function NetworkBuilderPage() {
         />
 
         {/* Main area */}
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 overflow-hidden [@media(max-height:500px)]:min-h-[240px] [@media(max-height:500px)]:shrink-0">
           {/* Palette: static column on `md`+, a toggleable drawer over the canvas below it */}
           <div className="hidden md:block md:w-52 md:shrink-0">
             <NodePalette
@@ -2281,7 +2322,7 @@ export default function NetworkBuilderPage() {
             <button
               onClick={() => setPaletteOpen((v) => !v)}
               title="Toggle device palette"
-              className="md:hidden absolute top-3 left-3 z-30 glass rounded-md p-2 shadow-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              className="md:hidden absolute top-3 left-3 z-30 glass rounded-md p-3 shadow-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
             >
               <PanelLeft size={16} />
             </button>

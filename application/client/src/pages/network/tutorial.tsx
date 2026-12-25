@@ -12,6 +12,9 @@ interface Step {
   body: React.ReactNode
 }
 
+// Phones have no hover, drag-and-drop or Ctrl key, so the steps name what a finger can do.
+const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
 const STEPS: Step[] = [
   {
     title: 'Welcome to the Network Builder',
@@ -100,17 +103,34 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>
-          <b>Drag</b> a device from the palette and <b>drop</b> it on the canvas.
+          {touch ? (
+            <>
+              <b>Tap</b> a device in the palette to add it to the canvas.
+            </>
+          ) : (
+            <>
+              <b>Drag</b> a device from the palette and <b>drop</b> it on the canvas.
+            </>
+          )}
         </p>
         <p className="mt-2">
           New devices arrive <b>powered off</b> and with no IP — just like unboxing real hardware.
           They show a grey <b>“needs IP”</b> hint until they join a network.
         </p>
         <p className="mt-2 text-[var(--text-muted)]">
-          To remove a device or a link, select it and press <b>Delete</b> (<b>Entf</b>) or{' '}
-          <b>Backspace</b> on the keyboard, or use the <b>Delete</b> button in the toolbar.
-          <b> Ctrl+Z</b> brings it back. <b>Ctrl+S</b> saves the network, to your account when you
-          are signed in and in this browser when you are not.
+          {touch ? (
+            <>
+              To remove a device or a link, select it and use the <b>Delete</b> button in the
+              toolbar. The undo arrow brings it back.
+            </>
+          ) : (
+            <>
+              To remove a device or a link, select it and press <b>Delete</b> (<b>Entf</b>) or{' '}
+              <b>Backspace</b> on the keyboard, or use the <b>Delete</b> button in the toolbar.
+              <b> Ctrl+Z</b> brings it back. <b>Ctrl+S</b> saves the network, to your account when
+              you are signed in and in this browser when you are not.
+            </>
+          )}
         </p>
       </>
     ),
@@ -121,12 +141,13 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>
-          Hover a device — four <b>connection dots</b> appear (top, bottom, left, right).
+          {touch ? 'Each device has' : 'Hover a device to see'} four <b>connection dots</b> (top,
+          bottom, left, right).
         </p>
         <p className="mt-2">
-          <b>Click &amp; drag from any dot</b> to another device to draw a link (a cable). Start
-          from any side, drop on any side — the finished link automatically attaches to the sides
-          that face each other.
+          <b>{touch ? 'Drag from any dot' : 'Click & drag from any dot'}</b> to another device to
+          draw a link (a cable). Start from any side, drop on any side — the finished link
+          automatically attaches to the sides that face each other.
         </p>
         <p className="mt-2 text-[var(--text-muted)]">
           Links are how packets flow. A device with no link — or behind a powered-off switch — can't
@@ -163,7 +184,7 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>
-          <b>Click a line</b> to open its panel on the right. There you can:
+          <b>{touch ? 'Tap a line' : 'Click a line'}</b> to open its panel. There you can:
         </p>
         <ul className="mt-2 space-y-1 list-disc list-inside text-[var(--text-secondary)]">
           <li>
@@ -185,8 +206,8 @@ const STEPS: Step[] = [
     body: (
       <>
         <p>
-          <b>Click a device</b> to open its (resizable) Properties panel. Tabs depend on the device
-          type:
+          <b>{touch ? 'Tap a device' : 'Click a device'}</b> to open its Properties panel. Tabs
+          depend on the device type:
         </p>
         <ul className="mt-2 space-y-1 list-disc list-inside text-[var(--text-secondary)]">
           <li>
@@ -203,8 +224,8 @@ const STEPS: Step[] = [
           </li>
         </ul>
         <p className="mt-2 text-[var(--text-muted)]">
-          Drag the panel's left edge to resize it. A normal PC can't host services — only
-          server-class devices can.
+          {touch ? '' : "Drag the panel's left edge to resize it."} A normal PC can't host services
+          — only server-class devices can.
         </p>
       </>
     ),
@@ -422,7 +443,8 @@ export default function Tutorial({
   const cardW = Math.min(340, window.innerWidth - 24)
   const cardH = 260
   let cardStyle: React.CSSProperties
-  if (rect) {
+  // A landscape phone has no room above or below the target, so the card is simply centred there.
+  if (rect && window.innerHeight >= 500) {
     const spaceBelow = window.innerHeight - rect.bottom
     const placeBelow = spaceBelow > cardH + 24
     const top = placeBelow ? rect.bottom + PAD + 10 : Math.max(12, rect.top - cardH - PAD - 10)
@@ -465,8 +487,9 @@ export default function Tutorial({
 
       {/* Tooltip card */}
       <div
-        className="card"
+        className="card flex flex-col"
         style={{
+          maxHeight: 'calc(100dvh - 24px)',
           position: 'absolute',
           ...cardStyle,
           background: 'var(--bg-800)',
@@ -481,7 +504,7 @@ export default function Tutorial({
         {/* Header */}
         <div className="flex items-center gap-2 px-4 py-3 border-b border-[var(--border)]">
           <GraduationCap size={15} className="text-[var(--accent)]" />
-          <span className="text-[13px] font-semibold text-[var(--text-primary)] flex-1">
+          <span className="text-[0.8125rem] font-semibold text-[var(--text-primary)] flex-1">
             {step.title}
           </span>
           <button
@@ -494,7 +517,7 @@ export default function Tutorial({
         </div>
 
         {/* Body */}
-        <div className="px-4 py-3 text-[12px] leading-relaxed text-[var(--text-secondary)] max-h-[320px] overflow-y-auto">
+        <div className="px-4 py-3 text-[0.75rem] leading-relaxed text-[var(--text-secondary)] max-h-[320px] min-h-0 overflow-y-auto">
           {step.body}
         </div>
 
