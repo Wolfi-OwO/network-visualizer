@@ -1,3 +1,10 @@
+## [v2.29.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.29.0) — 2026-12-25
+
+- Redesigned the login: a live network canvas with the sign-in panel cabled into it, randomised packet traffic with a pause button.
+- On phones the whole login fits one screen, sign-in providers included.
+- Fixed layouts across the app for phones, tablets, laptops, wide screens and TVs up to 8K.
+- Added motion to panels, menus and page entrances, respecting reduced motion.
+
 ## [v2.28.4](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.28.4) — 2026-12-23
 
 Search titles and descriptions reworded around online network planning, the signed-out heading describes the product, malformed or oversized request bodies now answer 400 or 413 instead of 500.
