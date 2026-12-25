@@ -24,6 +24,14 @@ function toTopology(doc: { toJSON(): unknown }): NetworkTopology {
 // ── Topology collection ───────────────────────────────────────────────────────
 // `persist: false` answers with the starter network without storing it: a caller that sends no cookie can never come
 // back for it, and storing one per such request would fill the database with every crawler's copy.
+// Built once: every new visitor gets the same network under a new id.
+let template: NetworkTopology | undefined;
+function starter(): NetworkTopology {
+  template ??= buildDemoTopology();
+  const now = Date.now();
+  return { ...structuredClone(template), id: uuidv4(), createdAt: now, updatedAt: now };
+}
+
 // A page asks for the list and the default network at once. Without sharing the call, a new owner gets two copies.
 const creating = new Map<string, Promise<NetworkTopology>>();
 
@@ -43,9 +51,16 @@ export function getOrCreateDefault(
 async function findOrCreate(ownerId: string, persist: boolean): Promise<NetworkTopology> {
   const existing = await findOne({ ownerId, isDefault: true });
   if (existing) return existing;
-  if (!persist) return buildDemoTopology();
-  const created = await TopologyModel.create({ ...buildDemoTopology(), ownerId, isDefault: true });
-  return toTopology(created);
+  const topology = starter();
+  if (!persist) return topology;
+  // Written straight through the driver: casting a whole network through Mongoose was the dearest part of a first visit.
+  await TopologyModel.collection.insertOne({
+    ...topology,
+    ownerId,
+    isDefault: true,
+    ...(ownerId.startsWith('guest:') && { expiresAt: guestExpiry() }),
+  });
+  return topology;
 }
 
 // Guests this process has renewed recently. Without it every request of every guest costs two extra writes.

@@ -64,6 +64,8 @@ export function forgetIdentity() {
 }
 
 api.interceptors.request.use(async (config) => {
-  if (!identified && config.url?.startsWith('/networks')) await fetchMe().catch(() => {})
+  // One retry, then the request fails. Sent without an identity it would be answered with a network that is not
+  // stored, and every change to that one would be refused.
+  if (!identified && config.url?.startsWith('/networks')) await fetchMe().catch(() => fetchMe())
   return config
 })

@@ -14,8 +14,7 @@ setDefaultResultOrder('ipv4first');
 
 await setupDBConnection(config.mongoUri, config.dbRecreate, config.mongoDbName);
 
-// 4096, not Node's default 511: a burst of arrivals overflowed the accept queue, and a dropped connection waits
-// seconds for the retry. The kernel caps it at net.core.somaxconn.
+// A longer accept queue than Node's default of 511, for bursts of arrivals. The kernel caps it at net.core.somaxconn.
 const server = app.listen(config.port, config.host, 4096, () => {
   logger.info(`NetViz backend running on http://${config.host}:${config.port} (${config.nodeEnv})`);
 });
