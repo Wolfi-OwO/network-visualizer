@@ -7,6 +7,7 @@ import { config, isOriginAllowed } from './config/index.js';
 import { requestLogger } from './middlewares/request-logger.js';
 import { notFound, errorHandler } from './middlewares/error-handler.js';
 import { authenticate, requireWrite, requireAuth } from './middlewares/auth.js';
+import { identifyGuest } from './middlewares/guest.js';
 import { audit } from './middlewares/audit.js';
 import { apiLimiter, authLimiter } from './middlewares/rate-limit.js';
 import { countRequest } from './services/metrics-service.js';
@@ -119,9 +120,11 @@ app.get('/api', (_req, res) => {
   res.json({ name: 'NetViz API', version: 1, _links: apiRootLinks() });
 });
 
-// When REQUIRE_AUTH is on, the anonymous local workspace is disabled and every
+// When REQUIRE_AUTH is on, guest mode is disabled and every
 // topology request must be authenticated.
-const networkGuards = config.requireAuth ? [requireAuth, requireWrite] : [requireWrite];
+const networkGuards = config.requireAuth
+  ? [requireAuth, requireWrite]
+  : [identifyGuest, requireWrite];
 
 app.use('/auth', authLimiter, authRouter);
 app.use('/api', apiLimiter, countRequest);

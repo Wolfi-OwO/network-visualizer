@@ -1,3 +1,4 @@
+import { expiresAtField } from './guest-expiry.js';
 import { Schema, model, type InferSchemaType } from 'mongoose';
 
 // Nodes and edges carry deeply-nested, device-specific config, so we store them
@@ -6,7 +7,7 @@ const topologySchema = new Schema(
   {
     /** Business id (uuid) exposed by the API — distinct from Mongo's _id */
     id: { type: String, required: true, unique: true, index: true },
-    /** Owner: the user id, or 'local' for the anonymous workspace */
+    /** Owner: the user id, or 'guest:<hash>' for a visitor without an account */
     ownerId: { type: String, required: true, default: 'local', index: true },
     name: { type: String, required: true },
     description: { type: String },
@@ -18,6 +19,7 @@ const topologySchema = new Schema(
     isDefault: { type: Boolean, default: false, index: true },
     createdAt: { type: Number, required: true },
     updatedAt: { type: Number, required: true },
+    expiresAt: expiresAtField,
   },
   {
     // Keep empty objects (e.g. a node's `config: {}`) instead of dropping them.
@@ -30,6 +32,7 @@ const topologySchema = new Schema(
         delete ret.__v;
         delete ret.isDefault;
         delete ret.ownerId;
+        delete ret.expiresAt;
         return ret;
       },
     },
@@ -37,5 +40,7 @@ const topologySchema = new Schema(
 );
 
 export type TopologyDocument = InferSchemaType<typeof topologySchema>;
+
+topologySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const TopologyModel = model('Topology', topologySchema);

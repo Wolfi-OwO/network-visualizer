@@ -16,7 +16,7 @@ const AuthContext = createContext<AuthContextValue>({
 })
 
 // Tracks the signed-in user (via the session cookie). Anonymous users get a
-// shared "local" workspace; signing in switches to that account's own data.
+// workspace of their own (a guest cookie); signing in switches to that account's data.
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)

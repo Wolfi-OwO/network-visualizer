@@ -35,3 +35,35 @@ export const api = createClient('/api')
 
 /** Auth endpoints live under `/auth` (outside the `/api` prefix). */
 export const authApi = createClient('/auth')
+
+// `/auth/me` is also where a visitor without an account gets their guest cookie, so no network request may go out
+// before it has answered: it would arrive as nobody and be given nothing that is kept. One call is shared while it is
+// in flight, because two of them without a cookie would hand out two identities.
+let pending: ReturnType<typeof requestMe> | null = null
+let identified = false
+
+function requestMe() {
+  return authApi.get('/me', { silent: true })
+}
+
+export function fetchMe() {
+  pending ??= requestMe()
+    .then((res) => {
+      identified = true
+      return res
+    })
+    .finally(() => {
+      pending = null
+    })
+  return pending
+}
+
+/** After signing out the browser may hold no guest cookie yet; ask again before the next network request. */
+export function forgetIdentity() {
+  identified = false
+}
+
+api.interceptors.request.use(async (config) => {
+  if (!identified && config.url?.startsWith('/networks')) await fetchMe().catch(() => {})
+  return config
+})

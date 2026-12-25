@@ -14,7 +14,7 @@ import {
   nodeWriteLinks,
   edgeWriteLinks,
 } from '../lib/hateoas.js';
-import { ownerOf } from '../middlewares/auth.js';
+import { canReturn, ownerOf } from '../middlewares/auth.js';
 import type { NetworkTopology } from '../types/index.js';
 
 // ── Lightweight schema validation for incoming topology data ──────────────────
@@ -109,18 +109,20 @@ function assertValidEdgePatch(body: unknown): void {
 }
 
 // Resolve a topology by id, treating "default" as the owner's default workspace.
-async function resolve(id: string, owner: string): Promise<NetworkTopology | null> {
+async function resolve(id: string, req: Request): Promise<NetworkTopology | null> {
+  const owner = ownerOf(req);
   return id === 'default'
-    ? networkService.getOrCreateDefault(owner)
+    ? networkService.getOrCreateDefault(owner, { persist: canReturn(req) })
     : networkService.getTopology(id, owner);
 }
 
 // ── Topology collection ───────────────────────────────────────────────────────
 export async function listTopologies(req: Request, res: Response): Promise<void> {
   const owner = ownerOf(req);
-  if ((await networkService.getAllTopologies(owner)).length === 0)
-    await networkService.getOrCreateDefault(owner);
-  const items = (await networkService.getAllTopologies(owner)).map((t) =>
+  let topologies = await networkService.getAllTopologies(owner);
+  if (topologies.length === 0)
+    topologies = [await networkService.getOrCreateDefault(owner, { persist: canReturn(req) })];
+  const items = topologies.map((t) =>
     withLinks(t, topologyLinks(t.id)),
   );
   res.json({ _links: networksCollectionLinks(), count: items.length, items });
@@ -138,7 +140,9 @@ export async function getExample(req: Request, res: Response): Promise<void> {
 }
 
 export async function getDefaultTopology(req: Request, res: Response): Promise<void> {
-  const topology = await networkService.getOrCreateDefault(ownerOf(req));
+  const topology = await networkService.getOrCreateDefault(ownerOf(req), {
+    persist: canReturn(req),
+  });
   res.json(withLinks(topology, topologyLinks(topology.id)));
 }
 
@@ -160,7 +164,7 @@ export async function getTopologyById(req: Request, res: Response): Promise<void
 
 // GET /api/networks/:id/validation — design-validation report (:id may be "default")
 export async function getValidation(req: Request, res: Response): Promise<void> {
-  const topology = await resolve(req.params.id, ownerOf(req));
+  const topology = await resolve(req.params.id, req);
   if (!topology) throw new NotFoundError('Topology not found');
   const report = validateTopology(topology);
   res.json(
@@ -174,7 +178,7 @@ export async function getValidation(req: Request, res: Response): Promise<void> 
 // GET /api/networks/:id/nodes/:nodeId/control-plane — operational state tables.
 export async function getControlPlane(req: Request, res: Response): Promise<void> {
   const { id, nodeId } = req.params;
-  const topology = await resolve(id, ownerOf(req));
+  const topology = await resolve(id, req);
   if (!topology) throw new NotFoundError('Topology not found');
   const report = controlPlaneForNode(topology, nodeId);
   if (!report) throw new NotFoundError('Node not found');
@@ -189,7 +193,7 @@ export async function getControlPlane(req: Request, res: Response): Promise<void
 
 // GET /api/networks/:id/config — Cisco-style running-config for every device.
 export async function getTopologyConfig(req: Request, res: Response): Promise<void> {
-  const topology = await resolve(req.params.id, ownerOf(req));
+  const topology = await resolve(req.params.id, req);
   if (!topology) throw new NotFoundError('Topology not found');
   res.type('text/plain').send(topologyConfigBundle(topology));
 }
@@ -197,7 +201,7 @@ export async function getTopologyConfig(req: Request, res: Response): Promise<vo
 // GET /api/networks/:id/nodes/:nodeId/config — running-config for one device.
 export async function getDeviceConfig(req: Request, res: Response): Promise<void> {
   const { id, nodeId } = req.params;
-  const topology = await resolve(id, ownerOf(req));
+  const topology = await resolve(id, req);
   if (!topology) throw new NotFoundError('Topology not found');
   const node = topology.nodes.find((n) => n.id === nodeId);
   if (!node) throw new NotFoundError('Node not found');
@@ -222,7 +226,7 @@ export async function deleteTopology(req: Request, res: Response): Promise<void>
 // ── Versions (snapshot history) ───────────────────────────────────────────────
 export async function listVersions(req: Request, res: Response): Promise<void> {
   const owner = ownerOf(req);
-  const topology = await resolve(req.params.id, owner);
+  const topology = await resolve(req.params.id, req);
   if (!topology) throw new NotFoundError('Topology not found');
   const items = await versionService.listVersions(topology.id, owner);
   res.json({
@@ -234,7 +238,7 @@ export async function listVersions(req: Request, res: Response): Promise<void> {
 
 export async function createVersion(req: Request, res: Response): Promise<void> {
   const owner = ownerOf(req);
-  const topology = await resolve(req.params.id, owner);
+  const topology = await resolve(req.params.id, req);
   if (!topology) throw new NotFoundError('Topology not found');
   const version = await versionService.createVersion(topology.id, owner, req.body?.label);
   if (!version) throw new NotFoundError('Topology not found');
@@ -248,7 +252,7 @@ export async function createVersion(req: Request, res: Response): Promise<void> 
 
 export async function getVersion(req: Request, res: Response): Promise<void> {
   const owner = ownerOf(req);
-  const topology = await resolve(req.params.id, owner);
+  const topology = await resolve(req.params.id, req);
   if (!topology) throw new NotFoundError('Topology not found');
   const snapshot = await versionService.getVersion(topology.id, req.params.versionId, owner);
   if (!snapshot) throw new NotFoundError('Version not found');
@@ -257,7 +261,7 @@ export async function getVersion(req: Request, res: Response): Promise<void> {
 
 export async function restoreVersion(req: Request, res: Response): Promise<void> {
   const owner = ownerOf(req);
-  const topology = await resolve(req.params.id, owner);
+  const topology = await resolve(req.params.id, req);
   if (!topology) throw new NotFoundError('Topology not found');
   const restored = await versionService.restoreVersion(topology.id, req.params.versionId, owner);
   if (!restored) throw new NotFoundError('Version not found');

@@ -1,12 +1,13 @@
 import { v4 as uuidv4 } from 'uuid';
 import { TopologyModel } from './models/topology.model.js';
 import { TopologyVersionModel } from './models/topology-version.model.js';
+import { guestExpiry } from './models/guest-expiry.js';
 import { buildDemoTopology } from './seed.js';
 import { stripLinks, stripLinksAll } from '../lib/hateoas.js';
 import type { NetworkTopology, NetworkNode, NetworkEdge } from '../types/index.js';
 
-// Every operation is scoped to an owner (the user id, or 'local' for the
-// anonymous workspace) so each account's topologies are stored independently.
+// Every operation is scoped to an owner (the user id, or a guest's own id) so
+// nobody sees anybody else's topologies.
 
 type TopologyDoc = Awaited<ReturnType<typeof TopologyModel.findOne>>;
 
@@ -15,11 +16,27 @@ function toTopology(doc: NonNullable<TopologyDoc>): NetworkTopology {
 }
 
 // ── Topology collection ───────────────────────────────────────────────────────
-export async function getOrCreateDefault(ownerId: string): Promise<NetworkTopology> {
+// `persist: false` answers with the starter network without storing it: a caller that sends no cookie can never come
+// back for it, and storing one per such request would fill the database with every crawler's copy.
+export async function getOrCreateDefault(
+  ownerId: string,
+  { persist = true } = {},
+): Promise<NetworkTopology> {
   const existing = await TopologyModel.findOne({ ownerId, isDefault: true });
   if (existing) return toTopology(existing);
+  if (!persist) return buildDemoTopology();
   const created = await TopologyModel.create({ ...buildDemoTopology(), ownerId, isDefault: true });
   return toTopology(created);
+}
+
+/** Keep a returning guest's data alive. Rewrites at most once a day per document. */
+export async function renewGuestData(ownerId: string): Promise<void> {
+  const expiresAt = guestExpiry();
+  const stale = { ownerId, expiresAt: { $lt: new Date(expiresAt.getTime() - 24 * 60 * 60 * 1000) } };
+  await Promise.all([
+    TopologyModel.updateMany(stale, { expiresAt }),
+    TopologyVersionModel.updateMany(stale, { expiresAt }),
+  ]);
 }
 
 export async function getAllTopologies(ownerId: string): Promise<NetworkTopology[]> {
