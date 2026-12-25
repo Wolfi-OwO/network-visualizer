@@ -20,8 +20,21 @@ async function networkOf(agent: Awaited<ReturnType<typeof visitor>>) {
       .post(`${base}/nodes`)
       .send({ type: 'pc', label: 'mine', position: { x: 0, y: 0 }, config: {} })
   ).body;
+  const peer = (
+    await agent
+      .post(`${base}/nodes`)
+      .send({ type: 'pc', label: 'peer', position: { x: 9, y: 0 }, config: {} })
+  ).body;
+  const edge = (await agent.post(`${base}/edges`).send({ source: node.id, target: peer.id })).body;
+  assert.ok(edge.id, 'no edge to protect');
   const version = (await agent.post(`${base}/versions`).send({ label: 'v' })).body;
-  return { id: net.id as string, base, node: node.id as string, version: version.id as string };
+  return {
+    id: net.id as string,
+    base,
+    node: node.id as string,
+    edge: edge.id as string,
+    version: version.id as string,
+  };
 }
 
 describe('guest isolation', () => {
@@ -36,7 +49,7 @@ describe('guest isolation', () => {
   it("answers 404 for every read and write on another guest's network", async () => {
     const alice = await visitor();
     const bob = await visitor();
-    const { base, node, version } = await networkOf(alice);
+    const { base, node, edge, version } = await networkOf(alice);
     const body = { type: 'pc', label: 'x', position: { x: 1, y: 1 }, config: {} };
 
     const attempts = [
@@ -51,6 +64,8 @@ describe('guest isolation', () => {
       bob.put(`${base}/nodes/${node}`).send({ label: 'taken over' }),
       bob.delete(`${base}/nodes/${node}`),
       bob.post(`${base}/edges`).send({ source: node, target: node }),
+      bob.put(`${base}/edges/${edge}`).send({ source: node, target: node }),
+      bob.delete(`${base}/edges/${edge}`),
       bob.post(`${base}/versions`).send({}),
       bob.post(`${base}/versions/${version}/restore`),
       bob.post(`${base}/traces`).send({ srcNodeId: node, dstNodeId: node, protocol: 'ICMP' }),
@@ -64,8 +79,28 @@ describe('guest isolation', () => {
     assert.equal(after.name, 'private net');
     assert.deepEqual(
       after.nodes.map((n: { label: string }) => n.label),
-      ['mine'],
+      ['mine', 'peer'],
     );
+    assert.deepEqual(
+      after.edges.map((e: { id: string }) => e.id),
+      [edge],
+    );
+  });
+
+  it("refuses another guest's update and delete, and leaves the network as it was", async () => {
+    const alice = await visitor();
+    const bob = await visitor();
+    const { base } = await networkOf(alice);
+    assert.equal((await bob.put(base).send({ name: 'taken over', nodes: [] })).status, 404);
+    assert.equal((await bob.delete(base)).status, 404);
+    assert.equal((await supertest(app).put(base).send({ name: 'taken over' })).status, 404);
+    assert.equal((await supertest(app).delete(base)).status, 404);
+    const after = await alice.get(base);
+    assert.equal(after.status, 200);
+    assert.equal(after.body.name, 'private net');
+    assert.equal(after.body.nodes.length, 2);
+    assert.equal((await alice.put(base).send({ name: 'renamed by owner' })).status, 200);
+    assert.equal((await alice.delete(base)).status, 204);
   });
 
   it('gives no access for a made-up or borrowed cookie value', async () => {
