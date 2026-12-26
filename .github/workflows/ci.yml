@@ -199,7 +199,7 @@ jobs:
       - name: Start Mongo and the app
         run: |
           docker network create testing
-          docker run -d --name db --network testing --tmpfs /data/db public.ecr.aws/docker/library/mongo:7
+          docker run -d --name db --network testing --tmpfs /data/db mirror.gcr.io/library/mongo:7
           for i in $(seq 1 30); do docker exec db mongosh --quiet --eval "db.adminCommand('ping').ok" && break; sleep 2; done
           docker run -d --name app --network testing -p 8080:8080 \
             -e NODE_ENV=production -e HOST=0.0.0.0 -e PORT=8080 \
