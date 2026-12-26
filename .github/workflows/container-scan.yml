@@ -34,7 +34,7 @@ jobs:
           - name: app
             prebuild: cd application/client && npm ci && npm run build
             context: application
-            file: application/Dockerfile
+            file: infrastructure/Dockerfile
     steps:
       - uses: actions/checkout@v7
 

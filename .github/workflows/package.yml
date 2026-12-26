@@ -86,7 +86,7 @@ jobs:
           IMAGE="ghcr.io/wolfi-owo/network-visualizer"
           TAGS=(-t "$IMAGE:${{ inputs.tag }}")
           [ "$PUSH_LATEST" = "true" ] && TAGS+=(-t "$IMAGE:latest")
-          docker build ./application \
+          docker build ./application -f infrastructure/Dockerfile \
             --label "org.opencontainers.image.documentation=https://github.com/Wolfi-OwO/network-visualizer#readme" \
             --build-arg APP_VERSION=${{ steps.meta.outputs.version }} \
             --build-arg VCS_REF=${{ github.sha }} \

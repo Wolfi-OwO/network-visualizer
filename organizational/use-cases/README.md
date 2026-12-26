@@ -2,8 +2,7 @@
 
 Diese Dokumentation beschreibt die zentralen Anwendungsfälle (Use Cases) von
 **NetViz**, einem Werkzeug zum Entwerfen, Visualisieren und Simulieren von
-Netzwerken im Browser. Sie ergänzt die technische [API-Referenz](../api.md) um
-eine fachliche Sicht: _wer_ nutzt das System _wofür_ und _wie_ läuft das ab.
+Netzwerken im Browser. Sie beschreibt die fachliche Sicht: _wer_ nutzt das System _wofür_ und _wie_ läuft das ab.
 
 Die einzelnen Use Cases sind nach der vorgegebenen Vorlage strukturiert
 (Beschreibung, Akteure, Vor-/Nachbedingungen, Trigger, normaler Ablauf,

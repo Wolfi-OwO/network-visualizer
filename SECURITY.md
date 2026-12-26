@@ -31,8 +31,6 @@ fixes.
 | Config validation | Production refuses to start with a missing or weak `JWT_SECRET`                                   |
 | Auditing          | Mutating actions by signed-in users are recorded with a TTL retention window                      |
 
-Details for engineers: [organizational/access-control.md](organizational/access-control.md).
-
 ## Deployment hardening checklist
 
 - Set a strong random `JWT_SECRET` (at least 32 characters) — production will

@@ -35,7 +35,7 @@ You don't have write access to `Wolfi-OwO/network-visualizer` directly, so the
 first step is to make your own copy — a **fork** — under your GitHub account.
 Open the repository and click **Fork** in the top-right corner.
 
-![The NetViz repository page with the Fork button highlighted in the top-right corner](docs/screenshots/contributing/01-fork-repo.png)
+![The NetViz repository page with the Fork button highlighted in the top-right corner](organizational/screenshots/contributing/01-fork-repo.png)
 
 GitHub will ask you to sign in if you aren't already, then show a "Create a
 new fork" screen. Leave the defaults (you can keep the same repository name)
@@ -47,7 +47,7 @@ that you own and can push to freely.
 
 On **your fork**, click the green **Code** button and copy the HTTPS URL.
 
-![The Code button dropdown open, showing the Clone panel with the HTTPS repository URL and a copy button](docs/screenshots/contributing/02-clone-dropdown.png)
+![The Code button dropdown open, showing the Clone panel with the HTTPS repository URL and a copy button](organizational/screenshots/contributing/02-clone-dropdown.png)
 
 Then, in a terminal:
 
@@ -69,7 +69,7 @@ Never commit directly to `main` — create a branch for your change. GitHub's
 branch switcher (click the **main** dropdown on the repo page) shows you
 what branches already exist and lets you search or create one:
 
-![The branch switcher dropdown open on the repo page, showing the "Find a branch" search box and the existing branches](docs/screenshots/contributing/03-branch-dropdown.png)
+![The branch switcher dropdown open on the repo page, showing the "Find a branch" search box and the existing branches](organizational/screenshots/contributing/03-branch-dropdown.png)
 
 You'll actually create the branch locally with Git, not through this dropdown.
 Name it `<type>/<short-description>` to match the project's
@@ -111,12 +111,12 @@ request. You can get there from the banner GitHub shows right after a push,
 from the **Pull requests** tab, or by browsing to `.../compare` on the
 upstream repo (`base: main` <- `compare: <your-branch>`):
 
-![The Compare changes page with base and compare branch selectors and a Create pull request button](docs/screenshots/contributing/05-compare-page.png)
+![The Compare changes page with base and compare branch selectors and a Create pull request button](organizational/screenshots/contributing/05-compare-page.png)
 
 The **Pull requests** tab lists every open and past PR, and has its own
 **New pull request** button if you'd rather start from there:
 
-![The Pull requests tab listing past pull requests, with the green New pull request button in the top-right](docs/screenshots/contributing/06-pr-list.png)
+![The Pull requests tab listing past pull requests, with the green New pull request button in the top-right](organizational/screenshots/contributing/06-pr-list.png)
 
 Click **Create pull request** (or **Compare & pull request**) to continue.
 
@@ -127,12 +127,12 @@ Opening a PR pre-fills the description from
 is a real, merged NetViz pull request showing the template filled in — use it
 as a model for the level of detail expected:
 
-![A real merged NetViz pull request showing the filled-in template: what changed, type of change, and checklist](docs/screenshots/contributing/07-pr-template.png)
+![A real merged NetViz pull request showing the filled-in template: what changed, type of change, and checklist](organizational/screenshots/contributing/07-pr-template.png)
 
 The **Files changed** tab is where reviewers read your diff line by line —
 this is also where you'll see comments if a reviewer asks for changes:
 
-![The Files changed tab showing a line-by-line diff of a pull request](docs/screenshots/contributing/08-pr-files-changed.png)
+![The Files changed tab showing a line-by-line diff of a pull request](organizational/screenshots/contributing/08-pr-files-changed.png)
 
 See [The PR template](#the-pr-template) below for what belongs in each
 section.
@@ -143,7 +143,7 @@ As soon as the PR is open, GitHub Actions runs lint, build, and tests
 automatically. You can watch every run (yours and everyone else's) under the
 **Actions** tab — all green means you're good to go:
 
-![The Actions tab showing a list of workflow runs, all with green checkmarks](docs/screenshots/contributing/09-actions-green.png)
+![The Actions tab showing a list of workflow runs, all with green checkmarks](organizational/screenshots/contributing/09-actions-green.png)
 
 If a check fails, click into it to see the log, fix the issue locally, and
 push again — the PR updates automatically. Once CI is green and a maintainer
@@ -152,7 +152,7 @@ approves, your branch gets merged into `main` and your contribution is live.
 ## Getting set up
 
 Prerequisites: Node.js >= 20, npm, and a local MongoDB
-(`docker compose up mongo` works). Then:
+(`docker compose -f infrastructure/docker-compose.yml up mongo` works). Then:
 
 ```bash
 cd application         && npm install     # backend
@@ -160,7 +160,7 @@ cd application/client  && npm install     # frontend
 ```
 
 Run both dev servers (backend on :8080, frontend on :5173) as described in
-the [root README](ReadMe.md#run-in-development).
+the [root README](README.md#getting-started).
 
 ## Project conventions
 
@@ -189,13 +189,12 @@ the [root README](ReadMe.md#run-in-development).
 
   Squash-merge titles become the commit on `main`, so **the PR title is what gets
   read** — make it a valid Conventional Commit. Branch names follow the same
-  `type/short-description` shape, e.g. `feat/packet-filters`. See
-  [docs/releasing.md](docs/releasing.md).
+  `type/short-description` shape, e.g. `feat/packet-filters`.
 
 - **Never hand-edit a version number.** `package.json`, `package-lock.json` and
-  `version.txt` are all written from the tag when a release is published
-  (`scripts/set-version.mjs`). CI fails the build if they disagree
-  (`node scripts/check-version-sync.mjs`).
+  the other version files are all written from the tag when a release is published
+  (`organizational/scripts/set-version.mjs`). CI fails the build if they disagree
+  (`node organizational/scripts/check-version-sync.mjs`).
 
 ## Quality gates
 
@@ -226,7 +225,7 @@ Quick checklist once you've read the
 1. Fork and create a feature branch from `main`.
 2. Keep the change focused; unrelated refactors go in separate PRs.
 3. Update documentation that your change makes stale (READMEs,
-   [docs/api.md](docs/api.md), `.env.example`, [CHANGELOG.md](CHANGELOG.md)).
+   `.env.example`, [CHANGELOG.md](CHANGELOG.md)).
 4. Push your branch and open a PR against `main`. Fill in every section of
    the PR template and link related issues (`Fixes #123`).
 5. CI must be green before review.

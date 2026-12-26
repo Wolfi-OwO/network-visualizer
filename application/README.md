@@ -69,7 +69,6 @@ needed — register `<public URL>/auth/<provider>/callback` with the provider.
 
 ## API
 
-The full endpoint reference lives in [`docs/api.md`](../docs/api.md).
 `GET /api` is the hypermedia entry point (HATEOAS `_links` on every
 representation); health probes are `/api/live` and `/api/ready`; sign-in flows
 live under `/auth`.
@@ -86,4 +85,4 @@ docker run -p 8080:8080 --env-file .env netviz
 ```
 
 Or run the full stack (MongoDB + backend) from the repo root with
-`docker compose up --build`.
+`docker compose -f ../infrastructure/docker-compose.yml up --build`.

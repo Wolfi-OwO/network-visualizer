@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Writes one version into every file that records it.
 //
-//   node scripts/set-version.mjs 2.5.0
+//   node organizational/scripts/set-version.mjs 2.5.0
 //
-// This is the write side of scripts/check-version-sync.mjs — the two share the same
-// list of targets, and the same source of truth (version.txt). Publishing a GitHub
+// This is the write side of organizational/scripts/check-version-sync.mjs — the two share the same
+// list of targets, and the same source of truth (application/package.json). Publishing a GitHub
 // Release runs this (see .github/workflows/release.yml), so the version in the repo is
 // derived from the tag you released, never typed by hand. That is the bug this repo
 // actually hit: tag v2.3.0 while application/package.json still said 1.0.0, invisible
@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const abs = (p) => join(root, p)
 const readJson = (p) => JSON.parse(readFileSync(abs(p), 'utf8'))
 const writeJson = (p, data) => writeFileSync(abs(p), `${JSON.stringify(data, null, 2)}\n`)
@@ -25,7 +25,7 @@ const writeJson = (p, data) => writeFileSync(abs(p), `${JSON.stringify(data, nul
 const version = process.argv[2]
 
 if (!version) {
-  console.error('usage: node scripts/set-version.mjs <x.y.z>')
+  console.error('usage: node organizational/scripts/set-version.mjs <x.y.z>')
   process.exit(1)
 }
 if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
@@ -41,13 +41,6 @@ const PACKAGES = [
 ]
 
 const changed = []
-
-// version.txt is the source of truth check-version-sync.mjs compares against.
-const VERSION_TXT = 'version.txt'
-if (readFileSync(abs(VERSION_TXT), 'utf8').trim() !== version) {
-  changed.push(`${VERSION_TXT} -> ${version}`)
-  writeFileSync(abs(VERSION_TXT), `${version}\n`)
-}
 
 for (const file of PACKAGES) {
   const pkg = readJson(file)
