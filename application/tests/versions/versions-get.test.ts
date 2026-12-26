@@ -1,6 +1,8 @@
 /// <reference types="mocha" />
 import { app, request, assert, createTopology, addNode } from './common.ts';
 import { TopologyVersionModel } from '../../src/db/models/topology-version.model.js';
+import { GUEST_TOKEN } from '../common.js';
+import { guestOwner } from '../../src/middlewares/guest.js';
 
 describe('versions: GET', () => {
   it('lists versions and fetches a single snapshot', async () => {
@@ -33,7 +35,7 @@ describe('versions: GET', () => {
     const tainted = await TopologyVersionModel.create({
       id: 'tainted-version',
       topologyId: id,
-      ownerId: 'local',
+      ownerId: guestOwner(GUEST_TOKEN),
       version: 999,
       label: 'tainted',
       name: 'RestoreG',

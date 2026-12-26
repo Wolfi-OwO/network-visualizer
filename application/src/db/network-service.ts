@@ -1,35 +1,91 @@
 import { v4 as uuidv4 } from 'uuid';
 import { TopologyModel } from './models/topology.model.js';
 import { TopologyVersionModel } from './models/topology-version.model.js';
+import { guestExpiry } from './models/guest-expiry.js';
 import { buildDemoTopology } from './seed.js';
 import { stripLinks, stripLinksAll } from '../lib/hateoas.js';
 import type { NetworkTopology, NetworkNode, NetworkEdge } from '../types/index.js';
 
-// Every operation is scoped to an owner (the user id, or 'local' for the
-// anonymous workspace) so each account's topologies are stored independently.
+// Every operation is scoped to an owner (the user id, or a guest's own id) so
+// nobody sees anybody else's topologies.
 
-type TopologyDoc = Awaited<ReturnType<typeof TopologyModel.findOne>>;
+// Networks are read as plain objects and changed with single atomic updates. Hydrating a whole document for every
+// request was most of the server's CPU under load, and read-modify-save lost one of two simultaneous edits.
+const HIDDEN = '-_id -__v -isDefault -ownerId -expiresAt';
 
-function toTopology(doc: NonNullable<TopologyDoc>): NetworkTopology {
-  return doc.toJSON() as unknown as NetworkTopology;
+async function findOne(filter: Record<string, unknown>): Promise<NetworkTopology | null> {
+  return (await TopologyModel.findOne(filter).select(HIDDEN).lean()) as unknown as NetworkTopology | null;
+}
+
+function toTopology(doc: { toJSON(): unknown }): NetworkTopology {
+  return doc.toJSON() as NetworkTopology;
 }
 
 // ── Topology collection ───────────────────────────────────────────────────────
-export async function getOrCreateDefault(ownerId: string): Promise<NetworkTopology> {
-  const existing = await TopologyModel.findOne({ ownerId, isDefault: true });
-  if (existing) return toTopology(existing);
-  const created = await TopologyModel.create({ ...buildDemoTopology(), ownerId, isDefault: true });
-  return toTopology(created);
+// `persist: false` answers with the starter network without storing it: a caller that sends no cookie can never come
+// back for it, and storing one per such request would fill the database with every crawler's copy.
+// Built once: every new visitor gets the same network under a new id.
+let template: NetworkTopology | undefined;
+function starter(): NetworkTopology {
+  template ??= buildDemoTopology();
+  const now = Date.now();
+  return { ...structuredClone(template), id: uuidv4(), createdAt: now, updatedAt: now };
+}
+
+// A page asks for the list and the default network at once. Without sharing the call, a new owner gets two copies.
+const creating = new Map<string, Promise<NetworkTopology>>();
+
+export function getOrCreateDefault(
+  ownerId: string,
+  { persist = true } = {},
+): Promise<NetworkTopology> {
+  if (!persist) return findOrCreate(ownerId, false);
+  let call = creating.get(ownerId);
+  if (!call) {
+    call = findOrCreate(ownerId, true).finally(() => creating.delete(ownerId));
+    creating.set(ownerId, call);
+  }
+  return call;
+}
+
+async function findOrCreate(ownerId: string, persist: boolean): Promise<NetworkTopology> {
+  const existing = await findOne({ ownerId, isDefault: true });
+  if (existing) return existing;
+  const topology = starter();
+  if (!persist) return topology;
+  // Written straight through the driver: casting a whole network through Mongoose was the dearest part of a first visit.
+  await TopologyModel.collection.insertOne({
+    ...topology,
+    ownerId,
+    isDefault: true,
+    ...(ownerId.startsWith('guest:') && { expiresAt: guestExpiry() }),
+  });
+  return topology;
+}
+
+// Guests this process has renewed recently. Without it every request of every guest costs two extra writes.
+const renewed = new Set<string>();
+setInterval(() => renewed.clear(), 12 * 60 * 60 * 1000).unref();
+
+/** Keep a returning guest's data alive. Asks the database at most twice a day per guest. */
+export async function renewGuestData(ownerId: string): Promise<void> {
+  if (renewed.has(ownerId)) return;
+  const expiresAt = guestExpiry();
+  const stale = { ownerId, expiresAt: { $lt: new Date(expiresAt.getTime() - 24 * 60 * 60 * 1000) } };
+  await Promise.all([
+    TopologyModel.updateMany(stale, { expiresAt }),
+    TopologyVersionModel.updateMany(stale, { expiresAt }),
+  ]);
+  renewed.add(ownerId);
 }
 
 export async function getAllTopologies(ownerId: string): Promise<NetworkTopology[]> {
-  const docs = await TopologyModel.find({ ownerId }).sort({ createdAt: 1 });
-  return docs.map(toTopology);
+  const docs = await TopologyModel.find({ ownerId }).sort({ createdAt: 1 }).select(HIDDEN).lean();
+  return docs as unknown as NetworkTopology[];
 }
 
 export async function getTopology(id: string, ownerId: string): Promise<NetworkTopology | null> {
-  const doc = await TopologyModel.findOne({ id, ownerId });
-  return doc ? toTopology(doc) : null;
+  return findOne({ id, ownerId });
 }
 
 export async function createTopology(
@@ -56,26 +112,24 @@ export async function updateTopology(
   updates: Partial<NetworkTopology>,
   ownerId: string,
 ): Promise<NetworkTopology | null> {
-  const doc = await TopologyModel.findOne({ id, ownerId });
-  if (!doc) return null;
-  if (updates.name !== undefined) doc.name = updates.name;
-  if (updates.description !== undefined) doc.description = updates.description;
-  if (updates.difficulty !== undefined) doc.difficulty = updates.difficulty;
+  const set: Record<string, unknown> = { updatedAt: Date.now() };
+  if (updates.name !== undefined) set.name = updates.name;
+  if (updates.description !== undefined) set.description = updates.description;
+  if (updates.difficulty !== undefined) set.difficulty = updates.difficulty;
   // Nodes/edges are Schema.Types.Mixed (topology.model.ts) — saved as-is, so
   // any `_links` a caller round-tripped from a GET (or restored from an old
   // snapshot saved before this guard existed) is stripped right here at the
   // write boundary, not trusted to every caller (handlers, restoreVersion, …).
-  if (updates.nodes !== undefined) {
-    doc.nodes = stripLinksAll(updates.nodes as unknown[]) as NetworkTopology['nodes'];
-    doc.markModified('nodes');
-  }
-  if (updates.edges !== undefined) {
-    doc.edges = stripLinksAll(updates.edges as unknown[]) as NetworkTopology['edges'];
-    doc.markModified('edges');
-  }
-  doc.updatedAt = Date.now();
-  await doc.save();
-  return toTopology(doc);
+  if (updates.nodes !== undefined) set.nodes = stripLinksAll(updates.nodes as unknown[]);
+  if (updates.edges !== undefined) set.edges = stripLinksAll(updates.edges as unknown[]);
+  const doc = await TopologyModel.findOneAndUpdate(
+    { id, ownerId },
+    { $set: set },
+    { returnDocument: 'after', runValidators: true },
+  )
+    .select(HIDDEN)
+    .lean();
+  return doc as unknown as NetworkTopology | null;
 }
 
 export async function deleteTopology(id: string, ownerId: string): Promise<boolean> {
@@ -100,38 +154,52 @@ export async function deleteAllTopologies(ownerId: string): Promise<void> {
   ]);
 }
 
-// ── Nodes ─────────────────────────────────────────────────────────────────────
-export async function addNode(
+// ── Nodes and edges ───────────────────────────────────────────────────────────
+type List = 'nodes' | 'edges';
+
+async function addItem<T extends object>(
+  list: List,
   topologyId: string,
-  node: Omit<NetworkNode, 'id'>,
+  item: T,
   ownerId: string,
-): Promise<NetworkNode | null> {
-  const doc = await TopologyModel.findOne({ id: topologyId, ownerId });
-  if (!doc) return null;
-  const newNode: NetworkNode = { ...stripLinks(node), id: uuidv4() };
-  (doc.nodes as NetworkNode[]).push(newNode);
-  doc.markModified('nodes');
-  doc.updatedAt = Date.now();
-  await doc.save();
-  return newNode;
+): Promise<(T & { id: string }) | null> {
+  const added = { ...stripLinks(item), id: uuidv4() } as T & { id: string };
+  const res = await TopologyModel.updateOne(
+    { id: topologyId, ownerId },
+    { $push: { [list]: added }, $set: { updatedAt: Date.now() } },
+  );
+  return res.matchedCount ? added : null;
 }
 
-export async function updateNode(
+async function updateItem<T extends { id: string }>(
+  list: List,
+  topologyId: string,
+  itemId: string,
+  updates: Partial<T>,
+  ownerId: string,
+): Promise<T | null> {
+  const doc = await TopologyModel.findOne({ id: topologyId, ownerId }).select(list).lean();
+  const current = (doc?.[list] as T[] | undefined)?.find((i) => i.id === itemId);
+  if (!current) return null;
+  const merged = { ...current, ...stripLinks(updates), id: itemId };
+  const res = await TopologyModel.updateOne(
+    { id: topologyId, ownerId, [`${list}.id`]: itemId },
+    { $set: { [`${list}.$`]: merged, updatedAt: Date.now() } },
+  );
+  return res.matchedCount ? merged : null;
+}
+
+export function addNode(topologyId: string, node: Omit<NetworkNode, 'id'>, ownerId: string) {
+  return addItem('nodes', topologyId, node, ownerId) as Promise<NetworkNode | null>;
+}
+
+export function updateNode(
   topologyId: string,
   nodeId: string,
   updates: Partial<NetworkNode>,
   ownerId: string,
-): Promise<NetworkNode | null> {
-  const doc = await TopologyModel.findOne({ id: topologyId, ownerId });
-  if (!doc) return null;
-  const nodes = doc.nodes as NetworkNode[];
-  const idx = nodes.findIndex((n) => n.id === nodeId);
-  if (idx === -1) return null;
-  nodes[idx] = { ...nodes[idx], ...stripLinks(updates), id: nodeId };
-  doc.markModified('nodes');
-  doc.updatedAt = Date.now();
-  await doc.save();
-  return nodes[idx];
+) {
+  return updateItem<NetworkNode>('nodes', topologyId, nodeId, updates, ownerId);
 }
 
 export async function deleteNode(
@@ -139,52 +207,27 @@ export async function deleteNode(
   nodeId: string,
   ownerId: string,
 ): Promise<boolean> {
-  const doc = await TopologyModel.findOne({ id: topologyId, ownerId });
-  if (!doc) return false;
-  const nodes = doc.nodes as NetworkNode[];
-  const edges = doc.edges as NetworkEdge[];
-  const before = nodes.length;
-  doc.nodes = nodes.filter((n) => n.id !== nodeId);
-  doc.edges = edges.filter((e) => e.source !== nodeId && e.target !== nodeId);
-  doc.markModified('nodes');
-  doc.markModified('edges');
-  doc.updatedAt = Date.now();
-  await doc.save();
-  return (doc.nodes as NetworkNode[]).length < before;
+  const res = await TopologyModel.updateOne(
+    { id: topologyId, ownerId, 'nodes.id': nodeId },
+    {
+      $pull: { nodes: { id: nodeId }, edges: { $or: [{ source: nodeId }, { target: nodeId }] } },
+      $set: { updatedAt: Date.now() },
+    },
+  );
+  return res.matchedCount > 0;
 }
 
-// ── Edges ─────────────────────────────────────────────────────────────────────
-export async function addEdge(
-  topologyId: string,
-  edge: Omit<NetworkEdge, 'id'>,
-  ownerId: string,
-): Promise<NetworkEdge | null> {
-  const doc = await TopologyModel.findOne({ id: topologyId, ownerId });
-  if (!doc) return null;
-  const newEdge: NetworkEdge = { ...stripLinks(edge), id: uuidv4() };
-  (doc.edges as NetworkEdge[]).push(newEdge);
-  doc.markModified('edges');
-  doc.updatedAt = Date.now();
-  await doc.save();
-  return newEdge;
+export function addEdge(topologyId: string, edge: Omit<NetworkEdge, 'id'>, ownerId: string) {
+  return addItem('edges', topologyId, edge, ownerId) as Promise<NetworkEdge | null>;
 }
 
-export async function updateEdge(
+export function updateEdge(
   topologyId: string,
   edgeId: string,
   updates: Partial<NetworkEdge>,
   ownerId: string,
-): Promise<NetworkEdge | null> {
-  const doc = await TopologyModel.findOne({ id: topologyId, ownerId });
-  if (!doc) return null;
-  const edges = doc.edges as NetworkEdge[];
-  const idx = edges.findIndex((e) => e.id === edgeId);
-  if (idx === -1) return null;
-  edges[idx] = { ...edges[idx], ...stripLinks(updates), id: edgeId };
-  doc.markModified('edges');
-  doc.updatedAt = Date.now();
-  await doc.save();
-  return edges[idx];
+) {
+  return updateItem<NetworkEdge>('edges', topologyId, edgeId, updates, ownerId);
 }
 
 export async function deleteEdge(
@@ -192,13 +235,9 @@ export async function deleteEdge(
   edgeId: string,
   ownerId: string,
 ): Promise<boolean> {
-  const doc = await TopologyModel.findOne({ id: topologyId, ownerId });
-  if (!doc) return false;
-  const edges = doc.edges as NetworkEdge[];
-  const before = edges.length;
-  doc.edges = edges.filter((e) => e.id !== edgeId);
-  doc.markModified('edges');
-  doc.updatedAt = Date.now();
-  await doc.save();
-  return (doc.edges as NetworkEdge[]).length < before;
+  const res = await TopologyModel.updateOne(
+    { id: topologyId, ownerId, 'edges.id': edgeId },
+    { $pull: { edges: { id: edgeId } }, $set: { updatedAt: Date.now() } },
+  );
+  return res.matchedCount > 0;
 }

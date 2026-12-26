@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import * as sim from '../services/packet-simulator.js';
+import { watchPackets } from '../services/packet-stream.js';
 import { BadRequestError, NotFoundError } from '../lib/errors.js';
 import { withLinks, packetLinks, packetsCollectionLinks } from '../lib/hateoas.js';
 
@@ -36,17 +37,10 @@ export function streamPackets(req: Request, res: Response): void {
   res.write('retry: 2000\n: connected\n\n');
   const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), 15_000);
 
-  let lastId = 0;
-  const tick = () => {
-    const packets = sim.getPackets(lastId, 50);
-    if (packets.length > 0) {
-      lastId = packets[packets.length - 1].id;
-      res.write(`data: ${JSON.stringify(packets)}\n\n`);
-    }
-  };
-  const interval = setInterval(tick, 300);
+  const stop = watchPackets(res, req.query.summary === '1');
+
   req.on('close', () => {
-    clearInterval(interval);
+    stop();
     clearInterval(heartbeat);
   });
 }

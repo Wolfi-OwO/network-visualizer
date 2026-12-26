@@ -17,6 +17,8 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
+      /** Set by identifyGuest for callers without an account. */
+      guest?: { ownerId: string; returning: boolean };
     }
   }
 }
@@ -93,7 +95,14 @@ export function requireWrite(req: Request, _res: Response, next: NextFunction): 
   next();
 }
 
-/** The data owner for this request: the user id when signed in, else a shared local workspace. */
+/** The data owner for this request: the user id when signed in, else this guest. Never a shared fallback. */
 export function ownerOf(req: Request): string {
-  return req.user?.id ?? 'local';
+  const owner = req.user?.id ?? req.guest?.ownerId;
+  if (!owner) throw new UnauthorizedError('Authentication required');
+  return owner;
+}
+
+/** Whether this caller can come back for data created on their behalf: signed in, or a guest who sent a cookie. */
+export function canReturn(req: Request): boolean {
+  return Boolean(req.user) || Boolean(req.guest?.returning);
 }

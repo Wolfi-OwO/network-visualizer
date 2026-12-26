@@ -45,6 +45,9 @@ export const config = {
   /** Require authentication for topology data (block the anonymous local workspace) */
   requireAuth: process.env.REQUIRE_AUTH === 'true',
   /** How long to keep audit-log entries (days) */
+  apiRateLimit: Number(process.env.API_RATE_LIMIT) || 1000,
+  // A guest's networks are deleted this long after their last visit.
+  guestRetentionDays: Number(process.env.GUEST_RETENTION_DAYS) || 90,
   auditRetentionDays: Number(process.env.AUDIT_RETENTION_DAYS) || 90,
   oauth: {
     google: {
