@@ -1,3 +1,13 @@
+## [v2.30.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.30.1) — 2026-12-26
+
+## What's Changed
+* pulled base images from mirror.gcr.io because ECR Public hit its data limit by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/182
+* Pulled base images from mirror.gcr.io by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/183
+* Ignored the local .caos folder by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/184
+
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.30.0...v2.30.1
+
 ## [v2.30.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.30.0) — 2026-12-26
 
 gave every guest a private workspace and made the server hold more concurrent users (#180)
