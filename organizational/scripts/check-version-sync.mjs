@@ -5,25 +5,25 @@
 // build injects the displayed version from the *tag* — the worst kind of bug.
 //
 // Publishing a release now writes every one of these files from the tag you
-// released (scripts/set-version.mjs, run by .github/workflows/release.yml), and the
+// released (organizational/scripts/set-version.mjs, run by .github/workflows/release.yml), and the
 // tag is moved onto that commit — so they agree by construction. This script is the
 // seatbelt: it fails CI if a hand-edit or a bad merge lets them drift apart again.
 //
-// version.txt is the source of truth: it is the plain-text mirror of the released
+// application/package.json is the source of truth: it holds the released
 // version, and the release pipeline re-checks it against the tag itself.
 //
-//   node scripts/check-version-sync.mjs
+//   node organizational/scripts/check-version-sync.mjs
 
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const read = (p) => readFileSync(join(root, p), 'utf8')
 const json = (p) => JSON.parse(read(p))
 
-const SOURCE_OF_TRUTH = 'version.txt'
-const expected = read(SOURCE_OF_TRUTH).trim()
+const SOURCE_OF_TRUTH = 'application/package.json'
+const expected = json(SOURCE_OF_TRUTH).version
 
 if (!expected) {
   console.error(`error: ${SOURCE_OF_TRUTH} is empty — cannot determine the expected version.`)
@@ -63,8 +63,8 @@ if (drifted.length > 0) {
   }
   console.error(
     '\nDo not fix this by hand-editing one file. Set them all at once:' +
-      `\n\n  node scripts/set-version.mjs ${expected}\n` +
-      '\n(see docs/releasing.md).',
+      `\n\n  node organizational/scripts/set-version.mjs ${expected}\n` +
+      '\n(see organizational/scripts/set-version.mjs).',
   )
   process.exit(1)
 }

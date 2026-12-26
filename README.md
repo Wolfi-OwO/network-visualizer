@@ -34,21 +34,21 @@ Build topologies with drag-and-drop, watch live packets flow hop-by-hop, inspect
 
 </div>
 
-![NetViz in action — the overview with its live capture rate, the network builder, the packet capture and the CIDR calculator](docs/demo/netviz-demo.gif)
+![NetViz in action — the overview with its live capture rate, the network builder, the packet capture and the CIDR calculator](organizational/screenshots/netviz-demo.gif)
 
-<div align="center"><sub>A 35-second tour of the live site: the overview with its live capture rate, the network builder with the sample network, the packet capture and the CIDR calculator.<br/>Also available as <a href="docs/demo/netviz-demo.mp4">full-resolution video</a> (60 fps).</sub></div>
+<div align="center"><sub>A 35-second tour of the live site: the overview with its live capture rate, the network builder with the sample network, the packet capture and the CIDR calculator.<br/>Also available as <a href="organizational/screenshots/netviz-demo.mp4">full-resolution video</a> (60 fps).</sub></div>
 
 ## Features
 
 ### Dashboard
 
-![NetViz overview — a greeting, the saved network drawn to scale, the live capture rate and the tools](docs/screenshots/page/dashboard.png)
+![NetViz overview — a greeting, the saved network drawn to scale, the live capture rate and the tools](organizational/screenshots/page/dashboard.png)
 
 - A greeting by time of day (with your first name when signed in, an anonymous note when not), the saved network drawn to scale from its own coordinates, a live capture rate fed from the packet stream, a protocol bar and quick access to every tool.
 
 ### Network Builder
 
-![Network Builder — live topology with hop-by-hop packet flow](docs/screenshots/page/network-builder.png)
+![Network Builder — live topology with hop-by-hop packet flow](organizational/screenshots/page/network-builder.png)
 
 - **Drag-and-drop canvas** (powered by React Flow) with 25+ device types across categories: routers, L2/L3 switches, firewalls, IDS/IPS, VPN gateways, load balancers, reverse proxies, API gateways, servers (DNS, DHCP, mail, file, database, VM host), NAS/storage, endpoints (PC, laptop, phone, printer, IoT) and Internet/ISP/cloud.
 - **Clean line-icon set** (no emoji), color-coded per role, with per-device **hardware/capabilities** (NIC, Wi-Fi card, CPU/RAM…).
@@ -63,36 +63,25 @@ Build topologies with drag-and-drop, watch live packets flow hop-by-hop, inspect
 
 ### Packet Capture (Wireshark-style)
 
-![Packet capture — live SSE stream, protocol filters, hex dump](docs/screenshots/page/packet-capture.png)
+![Packet capture — live SSE stream, protocol filters, hex dump](organizational/screenshots/page/packet-capture.png)
 
 - Live packet stream over **Server-Sent Events**, protocol tree, hex dump, statistics. The list is virtualised and batched, so captures of tens of thousands of packets stay smooth; scrolling up pauses auto-scroll and returning to the bottom resumes it.
 - **16+ protocols** generated realistically (HTTP, TLS, DNS, mDNS, DHCP, ARP, ICMP, TCP, UDP, STP, NTP, LLDP, SNMP, OSPF, SSDP, SIP) with **per-protocol on/off toggles**.
 
 ### CIDR Calculator
 
-![CIDR calculator — subnet math, binary view and address-space map](docs/screenshots/page/cidr-calculator.png)
+![CIDR calculator — subnet math, binary view and address-space map](organizational/screenshots/page/cidr-calculator.png)
 
 - Subnet / network / broadcast / host math, binary view, subnet splitter, and supernet (route summarization) with strict input validation.
 
 ### Accounts, roles & administration
 
-![Admin console — user & role management, audit log, system metrics](docs/screenshots/page/admin-console.png)
+![Admin console — user & role management, audit log, system metrics](organizational/screenshots/page/admin-console.png)
 
 - **Sign in with Google or Microsoft** (OAuth 2.0 with CSRF-protected state), or a password-less **dev login** for local use. Sessions are signed JWTs in an `httpOnly` cookie.
 - **Role-based access control** — `admin` / `editor` / `viewer`; the first account to sign in becomes admin. Per-user, isolated network workspaces.
 - **Admin console** for user & role management, an **audit log** of mutating actions (TTL-expired), and **system metrics**.
 - A cookie-consent banner gates non-essential cookies, and self-service GDPR export/delete lives under `/api/me` — see [PRIVACY.md](PRIVACY.md), [IMPRESSUM.md](IMPRESSUM.md) and [TERMS_OF_USE.md](TERMS_OF_USE.md).
-- Details in [organizational/](organizational/README.md).
-
-## Why it is built this way
-
-The non-obvious decisions and what they cost, recorded as ADRs in [docs/adr/](docs/adr/README.md):
-
-- [0001](docs/adr/0001-single-image-single-origin.md) — the backend serves the built SPA from the same image and origin, so there is exactly one thing to deploy and no CORS to configure between them.
-- [0002](docs/adr/0002-jwt-cookie-sessions.md) — sessions are signed JWTs in an `httpOnly` cookie with no server-side session store to keep in sync.
-- [0003](docs/adr/0003-server-sent-events-for-live-packets.md) — the live packet feed streams over Server-Sent Events, not WebSockets, because it is one-directional and SSE is plain HTTP.
-- [0004](docs/adr/0004-previews-as-zero-traffic-revisions.md) — PR previews, since replaced by the persistent staging environment (superseded).
-- [0006](docs/adr/0006-releases-are-cut-by-publishing-a-github-release.md) — publishing a GitHub Release is the only thing that ships production; it supersedes [0005](docs/adr/0005-automated-releases-with-release-please.md)'s bot-driven version bumps.
 
 ## Tech stack
 
@@ -103,14 +92,14 @@ The non-obvious decisions and what they cost, recorded as ADRs in [docs/adr/](do
 | Auth     | OAuth 2.0 (Google / Microsoft), JWT session cookies, role-based access control, rate limiting         |
 | Tooling  | ESLint, `tsc`, Mocha + Supertest + c8, GitHub Actions, Docker                                         |
 
-The HTTP API is **RESTful (Richardson Maturity Model level 3)**: plural resource URLs (`/api/networks`, `/api/packets`, `/api/capture`, `/api/cidr`), correct verbs/status codes (`201 Created` + `Location`, `204 No Content`), and **HATEOAS** `_links` on every JSON representation — except the GDPR data-export download and the plain-text device/topology config exports, which are attachments/binary-shaped responses, not hypermedia resources. `GET /api` is the hypermedia entry point. Every route also answers `HEAD` and a real `OPTIONS` (a per-route `Allow` header, or a genuine `404` for a path that doesn't exist — CORS preflight no longer swallows this). Authentication endpoints live under **`/auth`** (sign-in is a browser redirect flow, not an API resource). Liveness/readiness probes are exposed at `/api/live` and `/api/ready`. See the full [API reference](docs/api.md).
+The HTTP API is **RESTful (Richardson Maturity Model level 3)**: plural resource URLs (`/api/networks`, `/api/packets`, `/api/capture`, `/api/cidr`), correct verbs/status codes (`201 Created` + `Location`, `204 No Content`), and **HATEOAS** `_links` on every JSON representation — except the GDPR data-export download and the plain-text device/topology config exports, which are attachments/binary-shaped responses, not hypermedia resources. `GET /api` is the hypermedia entry point. Every route also answers `HEAD` and a real `OPTIONS` (a per-route `Allow` header, or a genuine `404` for a path that doesn't exist — CORS preflight no longer swallows this). Authentication endpoints live under **`/auth`** (sign-in is a browser redirect flow, not an API resource). Liveness/readiness probes are exposed at `/api/live` and `/api/ready`.
 
 ## Getting started
 
 ### Prerequisites
 
 - **Node.js ≥ 20** (CI uses Node 22) and **npm**
-- **MongoDB** — run one locally with `docker run -p 27017:27017 mongo:7` (or use the bundled `docker compose up mongo` from `application/`). Override the connection with `MONGODB_CONNECTION_STRING` (default `mongodb://localhost:27017/netviz`). The backend seeds a demo "Enterprise Network" topology on first start.
+- **MongoDB** — run one locally with `docker run -p 27017:27017 mongo:7` (or use the bundled `docker compose -f infrastructure/docker-compose.yml up mongo`). Override the connection with `MONGODB_CONNECTION_STRING` (default `mongodb://localhost:27017/netviz`). The backend seeds a demo "Enterprise Network" topology on first start.
 
 ### Run in development
 
@@ -137,9 +126,8 @@ Then open **<http://localhost:5173>**.
 ### Run the full stack with Docker Compose
 
 ```bash
-cd application
 cp .env.example .env       # adjust secrets first
-docker compose up --build
+docker compose -f infrastructure/docker-compose.yml up --build
 ```
 
 This starts MongoDB and the backend container (which also serves the built SPA) on **<http://localhost:8080>**. The `docker-compose.yml` lives in `application/`, so run Compose from there. Scripts, layout and the full configuration reference live in [application/README.md](application/README.md).
@@ -161,7 +149,7 @@ network-visualizer/
 │  │  └─ app.ts                 # express app assembly (CORS, body parsing, routes, SPA serving)
 │  ├─ server.ts                 # entrypoint (config validation, DB connect + seed, health checks)
 │  ├─ tests/                    # Mocha + Supertest suite (in-memory MongoDB)
-│  ├─ Dockerfile · docker-compose.yml · docker-compose.prod.yml · .env.example · README.md
+│  ├─ .env.example · README.md
 │  │
 │  └─ client/                   # React + Vite frontend (kebab-case, explicit import extensions)
 │     ├─ src/
@@ -171,15 +159,9 @@ network-visualizer/
 │     │  ├─ config/ · styles/ · types/
 │     ├─ vite.config.ts         # dev proxy  /api and /auth -> http://localhost:8080
 │     └─ README.md
-├─ docs/                        # API reference, architecture, releasing, troubleshooting, ADRs, use cases, screenshots
-│  ├─ adr/                      # architecture decision records (why things are the way they are)
-│  └─ use-cases/                # use-case diagrams & requirements (UML)
-├─ organizational/              # roles, admin guide, access control, account lifecycle
-│  └─ deploy/                   # production deployment runbook (VPS, GHCR, blue/green)
-├─ todo/                        # the backlog: roadmap, features, tech debt, docs gaps
-├─ scripts/                     # repo tooling (check-version-sync.mjs)
+├─ infrastructure/              # Dockerfile, compose files, deploy and staging scripts
+├─ organizational/              # use cases, screenshots, release scripts
 ├─ .github/workflows/           # lint.yml · ci.yml (build + test) · package.yml · deploy.yml · staging-main.yml · release.yml
-├─ version.txt                  # the current version — mirror of the latest release tag
 ├─ CONTRIBUTING.md · SECURITY.md · SUPPORT.md · CODE_OF_CONDUCT.md · CHANGELOG.md · LICENSE
 └─ README.md
 ```
@@ -202,13 +184,13 @@ A real run on 2026-09-27: **83 tests passing, 89.3% line coverage** (`.c8rc.json
 
 The pipeline is split into atomic workflows, each runnable on its own:
 
-| Workflow                                                               | Trigger                               | What it does                                                                                                                                                                                                                                                                                                                  |
-| ---------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`lint.yml`](.github/workflows/lint.yml)                               | push / PR                             | ESLint for server and client                                                                                                                                                                                                                                                                                                  |
-| [`ci.yml`](.github/workflows/ci.yml)                                   | push / PR / release                   | Type-check + build + backend tests (in-memory MongoDB); posts a coverage-report comment on PRs, uploads the `client-dist` artifact, and uploads coverage to Codecov. Reusable — the release pipeline runs it as its test stage                                                                                                |
-| [`package.yml`](.github/workflows/package.yml)                         | release / staging / manual           | Builds the client + Docker image, pushes it to ACR                                                                                                                                                                                                                                                                            |
-| [`deploy.yml`](.github/workflows/deploy.yml)                           | release (via `release.yml`) or manual | SSHes into the VPS with the new image tag; the box pulls it into whichever of the two blue-green slots (`netviz-blue` / `netviz-green`, defined in [application/docker-compose.prod.yml](application/docker-compose.prod.yml)) is idle, waits for it to report healthy, then swaps Caddy's upstream — also your rollback tool |
-| [`release.yml`](.github/workflows/release.yml)                         | **publishing a GitHub Release**       | **The whole release.** Sets every version file to the tag, lands that on `main` as a commit authored by you, re-points the tag at it — then runs **test -> package -> deploy production (gated)**. Pushes to `main` ship nothing; a bare tag does nothing. See [docs/releasing.md](docs/releasing.md)                         |
+| Workflow                                       | Trigger                               | What it does                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`lint.yml`](.github/workflows/lint.yml)       | push / PR                             | ESLint for server and client                                                                                                                                                                                                                                                                                                        |
+| [`ci.yml`](.github/workflows/ci.yml)           | push / PR / release                   | Type-check + build + backend tests (in-memory MongoDB); posts a coverage-report comment on PRs, uploads the `client-dist` artifact, and uploads coverage to Codecov. Reusable — the release pipeline runs it as its test stage                                                                                                      |
+| [`package.yml`](.github/workflows/package.yml) | release / staging / manual            | Builds the client + Docker image, pushes it to ACR                                                                                                                                                                                                                                                                                  |
+| [`deploy.yml`](.github/workflows/deploy.yml)   | release (via `release.yml`) or manual | SSHes into the VPS with the new image tag; the box pulls it into whichever of the two blue-green slots (`netviz-blue` / `netviz-green`, defined in [infrastructure/docker-compose.prod.yml](infrastructure/docker-compose.prod.yml)) is idle, waits for it to report healthy, then swaps Caddy's upstream — also your rollback tool |
+| [`release.yml`](.github/workflows/release.yml) | **publishing a GitHub Release**       | **The whole release.** Sets every version file to the tag, lands that on `main` as a commit authored by you, re-points the tag at it — then runs **test -> package -> deploy production (gated)**. Pushes to `main` ship nothing; a bare tag does nothing.                                                                          |
 
 ### Pull-request lifecycle
 
@@ -243,32 +225,22 @@ merge PRs to main -> nothing ships
 
 That last step is the subtle one. A tag points at a commit, and when you publish `v2.5.0` that commit still says the old version in `package.json` — nothing has bumped it yet. So the pipeline bumps first and then **moves the tag onto the bumped commit**, and everything downstream builds from the moved tag. The tag, the release and the source therefore always agree.
 
-[`scripts/set-version.mjs`](scripts/set-version.mjs) writes every version field, and the commit is **authored by you, not a bot**. CI enforces that they never drift with a **Version consistency** check ([`scripts/check-version-sync.mjs`](scripts/check-version-sync.mjs)).
+[`organizational/scripts/set-version.mjs`](organizational/scripts/set-version.mjs) writes every version field, and the commit is **authored by you, not a bot**. CI enforces that they never drift with a **Version consistency** check ([`organizational/scripts/check-version-sync.mjs`](organizational/scripts/check-version-sync.mjs)).
 
 Production is still gated by the `production` environment's **required-reviewers** rule, so a maintainer approves the promotion. `deploy.yml` then SSHes into the VPS, which pulls the new tag into the idle blue-green slot, **waits for it to report healthy, and only then swaps Caddy's upstream** — a slot that fails to boot never gets users, and the slot it replaced stays available for a one-command rollback (dispatch `deploy.yml` with an older tag). The coverage badge at the top of this README is served by Codecov, which CI uploads the lcov report to on every build.
 
-The full process — including what happens if a release half-fails, and how to roll back — is in **[docs/releasing.md](docs/releasing.md)**.
-
 ## Documentation
 
-| Document                                                           | What it covers                                                                                                                                                                               |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [docs/architecture.md](docs/architecture.md)                       | How the system fits together: layers, request lifecycle, the simulation engine, data model                                                                                                   |
-| [docs/api.md](docs/api.md)                                         | Full HTTP API reference (`/api/*` resources and `/auth/*` endpoints)                                                                                                                         |
-| [docs/releasing.md](docs/releasing.md)                             | How a release happens (automatic), how versions are decided, how to roll back                                                                                                                |
-| [docs/troubleshooting.md](docs/troubleshooting.md)                 | Common failures in dev, CI and production — and their fixes                                                                                                                                  |
-| [docs/adr/](docs/adr/README.md)                                    | Architecture decision records — _why_ the big choices were made                                                                                                                              |
-| [docs/use-cases/](docs/use-cases/README.md)                        | Use-case diagrams & descriptions (actors, flows, UML) + requirements                                                                                                                         |
-| [application/README.md](application/README.md)                     | Backend package: layout, scripts, configuration                                                                                                                                              |
-| [application/client/README.md](application/client/README.md)       | Frontend package: layout, scripts, dev proxy                                                                                                                                                 |
-| [organizational/deploy/README.md](organizational/deploy/README.md) | Production deployment runbook: GHCR image, SSH forced command, blue/green roll-out |
-| [organizational/README.md](organizational/README.md)               | Identity, roles & permissions, admin guide, account lifecycle                                                                                                                                |
-| [todo/](todo/README.md)                                            | The backlog — roadmap, planned features, known tech debt                                                                                                                                     |
-| [SECURITY.md](SECURITY.md)                                         | Security model and how to report a vulnerability                                                                                                                                             |
-| [SUPPORT.md](SUPPORT.md)                                           | Where to ask questions and how to get help                                                                                                                                                   |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                                 | Development workflow, quality gates, PR conventions                                                                                                                                          |
-| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)                           | Community standards for participating in this project                                                                                                                                        |
-| [CHANGELOG.md](CHANGELOG.md)                                       | Notable changes per release (your release notes, prepended on publish)                                                                                                                       |
+| Document                                                        | What it covers                                                         |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [organizational/use-cases/](organizational/use-cases/README.md) | Use-case diagrams & descriptions (actors, flows, UML) + requirements   |
+| [application/README.md](application/README.md)                  | Backend package: layout, scripts, configuration                        |
+| [application/client/README.md](application/client/README.md)    | Frontend package: layout, scripts, dev proxy                           |
+| [SECURITY.md](SECURITY.md)                                      | Security model and how to report a vulnerability                       |
+| [SUPPORT.md](SUPPORT.md)                                        | Where to ask questions and how to get help                             |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                              | Development workflow, quality gates, PR conventions                    |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)                        | Community standards for participating in this project                  |
+| [CHANGELOG.md](CHANGELOG.md)                                    | Notable changes per release (your release notes, prepended on publish) |
 
 ## Contributing
 

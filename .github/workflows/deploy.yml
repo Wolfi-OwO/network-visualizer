@@ -7,7 +7,7 @@ name: Deploy
 # full picture (Caddy site block, systemd unit, secrets transfer).
 #
 # There is no revision system on the VPS the way Container Apps had one, but
-# it isn't a plain pull-and-restart either: application/docker-compose.prod.yml
+# it isn't a plain pull-and-restart either: infrastructure/docker-compose.prod.yml
 # (split into netviz-blue/netviz-green in a later commit than this workflow's
 # original write-up — see cf860de) runs the two as a blue-green pair. deploy.sh
 # on the VPS is what actually performs the swap — starting the idle slot

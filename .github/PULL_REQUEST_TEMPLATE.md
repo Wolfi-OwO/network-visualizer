@@ -17,7 +17,7 @@
 - [ ] `npm run lint` and `npm run build` pass in the affected package(s)
 - [ ] Backend changes: `npm test` passes and the 90% line-coverage gate stays green
 - [ ] New behavior is covered by tests
-- [ ] Documentation updated where this change makes it stale (READMEs, `docs/api.md`, `.env.example`, `CHANGELOG.md`)
+- [ ] Documentation updated where this change makes it stale (READMEs, `.env.example`, `CHANGELOG.md`)
 - [ ] Breaking changes are called out below and in `CHANGELOG.md`
 
 ## Breaking changes / migration notes

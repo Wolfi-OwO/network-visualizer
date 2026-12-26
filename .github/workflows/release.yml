@@ -90,7 +90,7 @@ jobs:
       - name: Write the version into every file that records it
         env:
           VERSION: ${{ steps.v.outputs.version }}
-        run: node scripts/set-version.mjs "$VERSION"
+        run: node organizational/scripts/set-version.mjs "$VERSION"
 
       - name: Prepend the release notes to CHANGELOG.md
         env:
@@ -161,7 +161,7 @@ jobs:
           set -euo pipefail
           git fetch --force origin "refs/tags/${{ github.event.release.tag_name }}:refs/tags/${{ github.event.release.tag_name }}"
           git checkout --force "${{ github.event.release.tag_name }}"
-          node scripts/check-version-sync.mjs
+          node organizational/scripts/check-version-sync.mjs
 
   # ---------------------------------------------------------------------------
   # Everything below builds from the MOVED tag, i.e. the commit that carries this
