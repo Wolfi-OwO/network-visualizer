@@ -1,6 +1,8 @@
+<p align="center"><img src=".github/brand/cover.png" alt="network-visualizer" width="100%"></p>
+
 <div align="center">
 
-# NetViz — Network Visualizer & Simulator
+# <img src=".github/brand/icon.svg" width="32" height="32" alt=""> NetViz — Network Visualizer & Simulator
 
 **Design, visualize and _simulate_ real enterprise networks in your browser.**
 Build topologies with drag-and-drop, watch live packets flow hop-by-hop, inspect traffic like Wireshark, and calculate subnets — all in one tool.
