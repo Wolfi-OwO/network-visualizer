@@ -1,3 +1,7 @@
+## [v2.30.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.30.0) — 2026-12-26
+
+gave every guest a private workspace and made the server hold more concurrent users (#180)
+
 ## [v2.29.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.29.0) — 2026-12-25
 
 - Redesigned the login: a live network canvas with the sign-in panel cabled into it, randomised packet traffic with a pause button.
