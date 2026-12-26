@@ -1,3 +1,12 @@
+## [v2.30.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.30.2) — 2026-12-26
+
+## What's Changed
+* Added an icon and a cover picture by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/186
+* Restructured the repository by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/187
+
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.30.1...v2.30.2
+
 ## [v2.30.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.30.1) — 2026-12-26
 
 ## What's Changed
