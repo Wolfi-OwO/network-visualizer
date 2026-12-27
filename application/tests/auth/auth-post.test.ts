@@ -46,6 +46,15 @@ describe('auth: POST (sessions, RBAC, isolation, audit)', () => {
     assert.equal(me.body.email, 'bearer@x.io');
   });
 
+  // A query operator instead of an address matched the first local account, so "anybody" signed in as its admin.
+  it('dev-login refuses anything but text for email and name', async () => {
+    await request(app).post('/auth/dev-login').send({ email: 'first@example.com' });
+    for (const body of [{ email: { $ne: null } }, { email: ['a@b.c'] }, { email: 'a@b.c', name: 1 }]) {
+      const res = await request(app).post('/auth/dev-login').send(body);
+      assert.equal(res.status, 400, JSON.stringify(body));
+    }
+  });
+
   it('dev-login requires an email', async () => {
     assert.equal((await request(app).post('/auth/dev-login').send({})).status, 400);
   });

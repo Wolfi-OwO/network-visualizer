@@ -71,7 +71,9 @@ export function logout(_req: Request, res: Response): void {
 export async function devLogin(req: Request, res: Response): Promise<void> {
   if (!config.allowDevLogin) throw new BadRequestError('Dev login is disabled');
   const { email, name } = req.body as { email?: string; name?: string };
-  if (!email) throw new BadRequestError('email is required');
+  // The body is whatever JSON the caller sent. An object here would reach the database as a query operator.
+  if (typeof email !== 'string' || !email) throw new BadRequestError('email is required');
+  if (name !== undefined && typeof name !== 'string') throw new BadRequestError('name must be text');
   const user = await findOrCreateUser({
     provider: 'local',
     providerId: email,
