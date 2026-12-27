@@ -117,11 +117,12 @@ export function Scene3D({
       }
       window.addEventListener('pointermove', onMove, { passive: true })
 
-      const clock = new THREE.Clock()
+      const timer = new THREE.Timer()
       const render = () => {
         pointer.x += (target.x - pointer.x) * 0.06
         pointer.y += (target.y - pointer.y) * 0.06
-        handle.update(reduced ? 0 : clock.getElapsedTime(), reduced ? { x: 0, y: 0 } : pointer)
+        timer.update()
+        handle.update(reduced ? 0 : timer.getElapsed(), reduced ? { x: 0, y: 0 } : pointer)
         renderer.render(scene, camera)
       }
       const loop = () => {
