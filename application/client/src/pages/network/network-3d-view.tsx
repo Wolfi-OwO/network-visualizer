@@ -435,7 +435,7 @@ function makeBuilder(
   return ({ THREE, scene, camera, renderer }) => {
     renderer.setClearColor(0x000000, 0)
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap
 
     scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x10131a, 0.9))
     const sun = new THREE.DirectionalLight(0xffffff, 2.2)
