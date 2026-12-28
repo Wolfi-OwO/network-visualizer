@@ -1,3 +1,13 @@
+## [v2.31.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.31.0) — 2026-12-28
+
+## What's Changed
+* updated npm packages, patched the three dependency alerts and refused a non-text dev login by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/190
+* chore(deps-dev): bump vite from 8.4.5 to 8.4.6 in /application/client in the npm group across 1 directory by @dependabot[bot] in https://github.com/Wolfi-OwO/network-visualizer/pull/191
+* chore(release): 2.30.3 by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/192
+
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.30.2...v2.31.0
+
 ## [v2.30.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.30.3) — 2026-12-27
 
 ## What's Changed
