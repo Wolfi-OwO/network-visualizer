@@ -61,7 +61,7 @@ docker compose -f docker-compose.prod.yml up -d "netviz-${TARGET}"
 # didn't crash, which says nothing about whether Mongoose has connected
 # yet. Neither slot publishes a host port (Caddy is the only public
 # process on this VPS), so the probe runs inside the container's own
-# network namespace via `docker exec`, using the same Node 22 `fetch` the
+# network namespace via `docker exec`, using the same Node `fetch` the
 # image's Dockerfile HEALTHCHECK already relies on — no curl/wget
 # dependency to add to a slim image.
 #

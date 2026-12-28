@@ -1,3 +1,4 @@
+import { config, isProduction } from '../config/index.js';
 import { Request, Response } from 'express';
 import * as sim from '../services/packet-simulator.js';
 import { watchPackets } from '../services/packet-stream.js';
@@ -23,11 +24,37 @@ export function getPacketById(req: Request, res: Response): void {
 }
 
 // GET /api/packets/stream — live packet feed (Server-Sent Events).
+const openStreams = new Map<string, number>();
+let totalStreams = 0;
+
+/** Reserve a stream slot, or null when this client or the server has as many as it takes. */
+export function takeStreamSlot(
+  client: string,
+  perClient = config.maxStreamsPerClient,
+  total = config.maxStreams,
+): (() => void) | null {
+  const mine = openStreams.get(client) ?? 0;
+  if (mine >= perClient || totalStreams >= total) return null;
+  openStreams.set(client, mine + 1);
+  totalStreams++;
+  return () => {
+    const left = (openStreams.get(client) ?? 1) - 1;
+    if (left) openStreams.set(client, left);
+    else openStreams.delete(client);
+    totalStreams--;
+  };
+}
+
 export function streamPackets(req: Request, res: Response): void {
+  // A stream stays open for good, so the request rate limit alone does not bound how many one client holds.
+  const release = takeStreamSlot(req.ip ?? '', isProduction ? config.maxStreamsPerClient : Infinity);
+  if (!release) {
+    res.status(429).json({ error: 'TooManyRequestsError', message: 'Too many open streams', statusCode: 429 });
+    return;
+  }
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
-  res.setHeader('Access-Control-Allow-Origin', '*');
   // Tells nginx-style proxies not to hold the stream back; Caddy flushes on its own once there are bytes to send.
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
@@ -41,6 +68,7 @@ export function streamPackets(req: Request, res: Response): void {
 
   req.on('close', () => {
     stop();
+    release();
     clearInterval(heartbeat);
   });
 }

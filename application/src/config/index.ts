@@ -33,7 +33,7 @@ export const config = {
     .map((s) => s.trim())
     .filter(Boolean),
   /** Max accepted JSON body size */
-  jsonBodyLimit: process.env.JSON_BODY_LIMIT ?? '8mb',
+  jsonBodyLimit: process.env.JSON_BODY_LIMIT ?? '2mb',
 
   // ── Auth ─────────────────────────────────────────────────────────────────
   /** Secret used to sign session JWTs ( `||` so an empty .env value falls back) */
@@ -45,6 +45,9 @@ export const config = {
   /** Require authentication for topology data (block the anonymous local workspace) */
   requireAuth: process.env.REQUIRE_AUTH === 'true',
   /** How long to keep audit-log entries (days) */
+  createRateLimit: Number(process.env.CREATE_RATE_LIMIT) || 300,
+  maxStreamsPerClient: Number(process.env.MAX_STREAMS_PER_CLIENT) || 50,
+  maxStreams: Number(process.env.MAX_STREAMS) || 2000,
   apiRateLimit: Number(process.env.API_RATE_LIMIT) || 1000,
   // A guest's networks are deleted this long after their last visit.
   guestRetentionDays: Number(process.env.GUEST_RETENTION_DAYS) || 90,
@@ -103,7 +106,7 @@ export function enabledProviders(): string[] {
 
 /** Whether a given request Origin is allowed by CORS. */
 export function isOriginAllowed(origin: string): boolean {
-  return config.corsAllowList.length > 0
-    ? config.corsAllowList.includes(origin)
-    : config.corsOriginPattern.test(origin);
+  if (config.corsAllowList.length > 0) return config.corsAllowList.includes(origin);
+  // The localhost default is for the dev server only; a production site has no reason to trust it.
+  return !isProduction && config.corsOriginPattern.test(origin);
 }

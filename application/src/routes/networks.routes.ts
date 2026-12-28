@@ -1,3 +1,4 @@
+import { createLimiter } from '../middlewares/rate-limit.js';
 import { Router } from 'express';
 import * as handlers from '../handlers/network.handlers.js';
 import { createTrace } from '../handlers/trace.handlers.js';
@@ -7,7 +8,7 @@ const router = Router();
 
 // Topologies
 router.get('/', asyncHandler(handlers.listTopologies));
-router.post('/', asyncHandler(handlers.createTopology));
+router.post('/', createLimiter, asyncHandler(handlers.createTopology));
 router.get('/default', asyncHandler(handlers.getDefaultTopology));
 router.get('/examples', asyncHandler(handlers.listExamples));
 router.get('/examples/:key', asyncHandler(handlers.getExample));
@@ -27,9 +28,9 @@ router.get('/:id/nodes/:nodeId/config', asyncHandler(handlers.getDeviceConfig));
 
 // Version history (snapshots)
 router.get('/:id/versions', asyncHandler(handlers.listVersions));
-router.post('/:id/versions', asyncHandler(handlers.createVersion));
+router.post('/:id/versions', createLimiter, asyncHandler(handlers.createVersion));
 router.get('/:id/versions/:versionId', asyncHandler(handlers.getVersion));
-router.post('/:id/versions/:versionId/restore', asyncHandler(handlers.restoreVersion));
+router.post('/:id/versions/:versionId/restore', createLimiter, asyncHandler(handlers.restoreVersion));
 
 // Nodes (sub-resource)
 router.post('/:id/nodes', asyncHandler(handlers.addNode));

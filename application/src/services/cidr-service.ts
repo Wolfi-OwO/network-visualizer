@@ -124,6 +124,10 @@ export function parseCIDR(input: string): CIDRResult {
   };
 }
 
+// One request must not be able to ask for billions of results: a /0 split into /32 exhausted the server's memory.
+const MAX_SUBNETS = 4096;
+const MAX_SUPERNET_INPUTS = 1024;
+
 export function generateSubnets(
   network: string,
   count?: number,
@@ -132,6 +136,16 @@ export function generateSubnets(
   const base = parseCIDR(network);
   const networkInt = ipToInt(base.networkAddress);
   const currentPrefix = base.cidrPrefix;
+
+  if (count !== undefined && !(Number.isInteger(count) && count >= 1 && count <= MAX_SUBNETS)) {
+    throw new Error(`count must be a whole number from 1 to ${MAX_SUBNETS}`);
+  }
+  if (
+    prefixLength !== undefined &&
+    !(Number.isInteger(prefixLength) && prefixLength >= currentPrefix && prefixLength <= 32)
+  ) {
+    throw new Error(`prefixLength must be a whole number from ${currentPrefix} to 32`);
+  }
 
   let newPrefix: number;
   if (prefixLength !== undefined) {
@@ -146,6 +160,9 @@ export function generateSubnets(
   if (newPrefix > 32) throw new Error('Cannot subnet further — prefix too long');
 
   const subnetCount = count ?? Math.pow(2, newPrefix - currentPrefix);
+  if (subnetCount > MAX_SUBNETS) {
+    throw new Error(`That is ${subnetCount} subnets; at most ${MAX_SUBNETS} can be listed at once`);
+  }
   const subnetSize = Math.pow(2, 32 - newPrefix);
   const results: CIDRResult[] = [];
 
@@ -163,6 +180,9 @@ export function generateSubnets(
 
 export function findSupernet(networks: string[]): CIDRResult {
   if (networks.length === 0) throw new Error('No networks provided');
+  if (networks.length > MAX_SUPERNET_INPUTS) {
+    throw new Error(`At most ${MAX_SUPERNET_INPUTS} networks can be summarised at once`);
+  }
 
   const parsed = networks.map((n) => parseCIDR(n));
   const networkInts = parsed.map((p) => ipToInt(p.networkAddress));

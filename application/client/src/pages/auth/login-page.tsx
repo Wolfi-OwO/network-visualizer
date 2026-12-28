@@ -374,7 +374,9 @@ export default function LoginPage() {
   }, [user, navigate])
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('error')
-    if (fromUrl) setError(fromUrl)
+    if (fromUrl === 'google' || fromUrl === 'microsoft') {
+      setError(`Signing in with ${fromUrl === 'google' ? 'Google' : 'Microsoft'} did not work. Please try again.`)
+    }
   }, [])
 
   const devLogin = async () => {
@@ -479,7 +481,7 @@ export default function LoginPage() {
               {error && (
                 <div
                   role="alert"
-                  className="flat:col-span-2 mt-5 tight:mt-0 tight:mb-2 tight:py-1.5 px-3 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400"
+                  className="flat:col-span-2 mt-5 mb-3 flat:mb-0 tight:mt-0 tight:mb-2 tight:py-1.5 px-3 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400"
                 >
                   {error}
                 </div>

@@ -3,7 +3,8 @@ services:
   mongo:
     image: mongo
     ports:
-      - '27017:27017'
+      # Loopback only: this MongoDB has no password, and a published port is open to the whole network.
+      - '127.0.0.1:27017:27017'
     attach: false
     # No host port — Mongo is only reachable by the backend on the internal network.
     restart: unless-stopped
@@ -31,6 +32,8 @@ services:
       - 1.1.1.1
       - 8.8.8.8
     restart: unless-stopped
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
 
 volumes:
   mongo-data:

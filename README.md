@@ -98,7 +98,7 @@ The HTTP API is **RESTful (Richardson Maturity Model level 3)**: plural resource
 
 ### Prerequisites
 
-- **Node.js ≥ 20** (CI uses Node 22) and **npm**
+- **Node.js ≥ 22** (CI and the image use Node 24) and **npm**
 - **MongoDB** — run one locally with `docker run -p 27017:27017 mongo:7` (or use the bundled `docker compose -f infrastructure/docker-compose.yml up mongo`). Override the connection with `MONGODB_CONNECTION_STRING` (default `mongodb://localhost:27017/netviz`). The backend seeds a demo "Enterprise Network" topology on first start.
 
 ### Run in development

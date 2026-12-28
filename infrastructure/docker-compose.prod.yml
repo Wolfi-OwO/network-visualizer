@@ -49,6 +49,8 @@
 x-netviz: &netviz-base
   image: ${REGISTRY:-ghcr.io/wolfi-owo}/network-visualizer:${IMAGE_TAG:-v2.5.2}
   restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  cap_drop: [ALL]
   env_file:
     - .env
   # MEASURED: `docker stats --no-stream netviz` on the VPS, 2026-09-05 —

@@ -1,3 +1,4 @@
+import { sameOrigin } from './middlewares/same-origin.js';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -100,6 +101,10 @@ app.use(
   }),
 );
 
+// The limits come before anything that reads a body or looks up an account.
+app.use('/auth', authLimiter);
+app.use('/api', apiLimiter);
+app.use(sameOrigin);
 app.use(express.json({ limit: config.jsonBodyLimit })); // topologies can be large
 app.use(cookieParser());
 app.use(authenticate); // populates req.user from the session cookie, if any
@@ -126,8 +131,8 @@ const networkGuards = config.requireAuth
   ? [requireAuth, requireWrite]
   : [identifyGuest, requireWrite];
 
-app.use('/auth', authLimiter, authRouter);
-app.use('/api', apiLimiter, countRequest);
+app.use('/auth', authRouter);
+app.use('/api', countRequest);
 app.use('/api/audit', auditRouter);
 app.use('/api/metrics', metricsRouter);
 app.use('/api/users', usersRouter); // admin-only account & role management

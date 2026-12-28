@@ -3,7 +3,7 @@
 # ═══════════════════════════════════════════════════════════════════════════
 # BUILD STAGE — compiles the TypeScript backend and installs dependencies
 # ═══════════════════════════════════════════════════════════════════════════
-FROM mirror.gcr.io/library/node:22-alpine AS build
+FROM mirror.gcr.io/library/node:24-alpine AS build
 WORKDIR /app
 
 # Copy package.json + package-lock.json first so npm ci gets cached
@@ -22,7 +22,7 @@ RUN npm run build
 # ═══════════════════════════════════════════════════════════════════════════
 # RUNTIME STAGE — slim image containing only the compiled output + prod deps
 # ═══════════════════════════════════════════════════════════════════════════
-FROM mirror.gcr.io/library/node:22-alpine AS runtime
+FROM mirror.gcr.io/library/node:24-alpine AS runtime
 # The base image's own npm carries unpatched dependencies and nothing runs npm after the install below, so it is removed; OS packages are upgraded for the same reason.
 RUN apk upgrade --no-cache
 WORKDIR /app
@@ -90,7 +90,7 @@ ENV APP_VERSION=${APP_VERSION} APP_REVISION=${VCS_REF} APP_BUILD_DATE=${BUILD_DA
 ENV PORT=8080
 ENV HOST=0.0.0.0
 
-# Healthcheck — probes the terminus liveness endpoint over HTTP (Node 22 has
+# Healthcheck — probes the terminus liveness endpoint over HTTP (Node has
 # global fetch, so no extra tooling is needed). start-period covers the DB
 # connect + seed the server performs before it starts listening.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \

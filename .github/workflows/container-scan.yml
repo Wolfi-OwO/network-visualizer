@@ -43,7 +43,7 @@ jobs:
       - uses: actions/setup-node@v7
         if: matrix.prebuild
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Prepare the build context
         if: matrix.prebuild

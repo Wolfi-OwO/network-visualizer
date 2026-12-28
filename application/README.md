@@ -58,7 +58,11 @@ Highlights:
 | `JWT_SECRET` / `JWT_TTL`    | — / `7d`                           | Session signing secret (validated in prod) and TTL |
 | `ALLOW_DEV_LOGIN`           | `true` outside production          | Password-less local login                          |
 | `REQUIRE_AUTH`              | `false`                            | Disable the anonymous shared workspace             |
-| `CORS_ORIGINS`              | `localhost` / `127.0.0.1`          | Comma-separated CORS allow-list                    |
+| `CORS_ORIGINS`              | `localhost` outside production     | Comma-separated CORS allow-list                    |
+| `JSON_BODY_LIMIT`           | `2mb`                              | Largest accepted request body                      |
+| `CREATE_RATE_LIMIT`         | `300`                              | New networks/versions per client and 15 minutes    |
+| `MAX_STREAMS_PER_CLIENT`    | `50`                               | Open packet streams one address may hold           |
+| `MAX_STREAMS`               | `2000`                             | Open packet streams in total                       |
 | `GOOGLE_*` / `MICROSOFT_*`  | —                                  | OAuth provider credentials                         |
 
 OAuth redirect URIs are derived from the request, so no base-URL variable is
