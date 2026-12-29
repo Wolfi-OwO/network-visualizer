@@ -1,3 +1,4 @@
+import { SquareTerminal } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import '@xyflow/react/dist/style.css'
 import type { NetworkNode as NetNode } from '../../types/index.ts'
@@ -25,6 +26,7 @@ type InspectorProps = {
   handleEdgeDataChange: ComponentProps<typeof EdgePropertiesPanel>['onChange']
   handleDeleteEdge: ComponentProps<typeof EdgePropertiesPanel>['onDelete']
   handleNodeConfigChange: ComponentProps<typeof PropertiesPanel>['onChange']
+  onOpenTerminal: (nodeId: string) => void
   setSelectedEdgeId: (id: string | null) => void
   setSelectedNodeId: (id: string | null) => void
 }
@@ -38,6 +40,7 @@ export function BuilderInspector({
   clearTrace,
   selectedEdge,
   selectedNode,
+  onOpenTerminal,
   allNetNodes,
   nodeName,
   configureWanLink,
@@ -111,6 +114,11 @@ export function BuilderInspector({
       )}
       {!traceResult && !selectedEdge && selectedNode && (
         <ResizablePanel onBackdropClick={() => setSelectedNodeId(null)}>
+          {selectedNode.config.interfaces?.some((i) => i.ipAddress || i.ipv6) && (
+            <button type="button" className="btn-ghost mx-3 mt-2 shrink-0 justify-center" onClick={() => onOpenTerminal(selectedNode.id)}>
+              <SquareTerminal size={13} className="text-[var(--accent)]" /> Command line
+            </button>
+          )}
           <PropertiesPanel
             node={selectedNode}
             onClose={() => setSelectedNodeId(null)}

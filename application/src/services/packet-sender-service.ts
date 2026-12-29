@@ -6,6 +6,7 @@ import type {
   ServiceConfig,
   RoutingTableEntry,
 } from '../types/index.js';
+import { addressesOf, deliveryProblem, inSubnet, isDataLink, maskToPrefix, type Family } from './host-net.js';
 
 // Realistic application-layer response banner for a reached service
 function serviceBanner(svc: ServiceConfig, node: NetworkNode, dstIp: string): string {
@@ -40,6 +41,10 @@ export interface SendPacketRequest {
   srcPort?: number;
   dstPort?: number;
   ttl?: number;
+  /** IP version of the packet; 4 when absent. */
+  family?: Family;
+  /** The echo reply: firewalls are stateful and let it back without consulting the rules. */
+  reply?: boolean;
   /** Devices the client found without power (realistic difficulty): treated as switched off for this trace. */
   unpoweredNodeIds?: string[];
 }
@@ -212,6 +217,8 @@ function buildGraph(topology: NetworkTopology): Graph {
   const g: Graph = new Map();
   for (const n of topology.nodes) g.set(n.id, []);
   for (const e of topology.edges) {
+    // A power line is not a data path, and a cable set to "down" carries nothing.
+    if (!isDataLink(e)) continue;
     const latency = parseFloat(e.config.latency ?? '1') || 1;
     g.get(e.source)?.push({ edgeId: e.id, neighborId: e.target, latency });
     g.get(e.target)?.push({ edgeId: e.id, neighborId: e.source, latency });
@@ -310,8 +317,14 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
   // Resolve addresses. A host with no IP can't communicate (it must DHCP first).
   // Internet-facing nodes are treated as publicly addressed.
   const isInternet = (n: NetworkNode) => n.type === 'cloud' || n.type === 'www' || n.type === 'isp';
-  let srcIp = getNodeIp(srcNode);
-  let dstIp = getNodeIp(dstNode);
+  const family: Family = req.family ?? 4;
+  let srcIp = family === 6 ? (addressesOf(topology, srcNode, 6)[0] ?? '') : getNodeIp(srcNode);
+  let dstIp = family === 6 ? (addressesOf(topology, dstNode, 6)[0] ?? '') : getNodeIp(dstNode);
+  if (family === 6) {
+    if (!srcIp) return makeError(id, timestamp, req, `${srcNode.config.hostname ?? srcNode.label} has no IPv6 address`);
+    if (!dstIp && !isInternet(dstNode)) return makeError(id, timestamp, req, `${dstNode.config.hostname ?? dstNode.label} has no IPv6 address`);
+    dstIp ||= '2001:db8:ffff::10';
+  }
   if (!srcIp) {
     if (isInternet(srcNode)) srcIp = '198.51.100.1';
     else
@@ -358,8 +371,9 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
   const fwOnPath = pathNodes.some((n) => n.type === 'firewall');
   const srcNet = nodeNetwork(srcNode);
   const dstNet = nodeNetwork(dstNode);
+  // Two hosts on one link talk directly only if each sees the other inside its own mask.
   const crossSubnet =
-    !!srcNet && !!dstNet && !(srcNet.net === dstNet.net && srcNet.prefix === dstNet.prefix);
+    family === 4 && !!srcNet && !!dstNet && !(inSubnet(dstIp, srcIp, srcNet.prefix) && inSubnet(srcIp, dstIp, dstNet.prefix));
   const sVlan = accessVlan(srcNode),
     dVlan = accessVlan(dstNode);
   const vlanMismatch = sVlan !== undefined && dVlan !== undefined && sVlan !== dVlan;
@@ -370,12 +384,16 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
   } else if (crossSubnet && !l3OnPath) {
     segBlock = `Different IP subnets (${srcIp}/${srcNet!.prefix} <-> ${dstIp}/${dstNet!.prefix}) on a Layer-2-only path — a router is required to route between subnets`;
   }
+  // A host that cannot hand the packet over fails where it tries: the first router on the way.
+  const l3Nodes = pathNodes.slice(1, -1).filter((n) => isL3Type(n.type) || n.type === 'isp');
+  const hostProblem = segBlock || req.reply ? null : deliveryProblem(topology, srcNode, dstNode, l3Nodes, family);
+  if (hostProblem) segBlock = hostProblem.reason;
   // Block manifests at the first L2 device on the path (where the frame can't leave), else at the destination
   const segBlockIndex = (() => {
     if (!segBlock) return -1;
     for (let k = 1; k < nodePath.length; k++) {
       const t = pathNodes[k]?.type;
-      if (t === 'switch' || t === 'hub' || WIRELESS_L2.has(t)) return k;
+      if (hostProblem ? isL3Type(t) || t === 'isp' : t === 'switch' || t === 'hub' || WIRELESS_L2.has(t)) return k;
     }
     return nodePath.length - 1;
   })();
@@ -432,7 +450,7 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
       });
       blocked = true;
       blockedAt = nodeName;
-      blockedBy = vlanMismatch ? 'VLAN isolation' : 'No inter-subnet route';
+      blockedBy = hostProblem?.blockedBy ?? (vlanMismatch ? 'VLAN isolation' : 'No inter-subnet route');
       break;
     }
 
@@ -476,7 +494,7 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
     }
 
     // ── Firewall node ───────────────────────────────────────────────────────
-    if (node.type === 'firewall' && node.config.firewallRules?.length) {
+    if (node.type === 'firewall' && node.config.firewallRules?.length && !req.reply) {
       const direction = fwDirection(srcIp, dstIp);
       const match = checkFirewallRules(
         node.config.firewallRules,
@@ -515,7 +533,7 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
       // Source-NAT at the firewall if it is the Internet edge
       const nextNodeF = topology.nodes.find((n) => n.id === nodePath[i + 1]);
       let fwNat = '';
-      if (nextNodeF && isInternet(nextNodeF) && isPrivateIpAddr(srcIp) && !isPrivateIpAddr(dstIp)) {
+      if (family === 4 && nextNodeF && isInternet(nextNodeF) && isPrivateIpAddr(srcIp) && !isPrivateIpAddr(dstIp)) {
         const pub =
           node.config.interfaces
             ?.map((x) => x.ipAddress)
@@ -540,7 +558,7 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
       // The builder lets a router carry ACL rules, but only firewall nodes used to evaluate them, so a deny rule on a
       // router never blocked anything. A router follows the same first-match order; unlike a firewall it has no implicit
       // deny, because a router with one "block A to B" rule must keep forwarding everything else.
-      if (!isDestination && node.config.firewallRules?.length) {
+      if (!isDestination && node.config.firewallRules?.length && !req.reply) {
         const direction = fwDirection(srcIp, dstIp);
         const aclMatch = checkFirewallRules(
           node.config.firewallRules,
@@ -573,11 +591,21 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
         }
       }
 
-      const hasTable = (node.config.routingTable?.length ?? 0) > 0;
-      const route = pickRoute(node.config.routingTable, dstIp); // longest-prefix match
+      // IPv6 routing is taken as learned (as with OSPFv3): a router only needs an IPv6 address to forward.
+      const hasTable = family === 4 && (node.config.routingTable?.length ?? 0) > 0;
+      const route = family === 4 ? pickRoute(node.config.routingTable, dstIp) : undefined; // longest-prefix match
+      // A network on one of the router's own interfaces is reachable without a table entry.
+      const connected = family === 4 && node.config.interfaces?.some((f) => f.ipAddress && inSubnet(dstIp, f.ipAddress, maskToPrefix(f.subnetMask)));
+      if (family === 6 && !node.config.interfaces?.some((f) => f.ipv6)) {
+        hops.push({ step: i, nodeId: node.id, nodeName, nodeType: node.type, action: 'no_route', detail: `${nodeName} has no IPv6 address, so it does not route IPv6`, latencyMs: hopLatency, edgeId });
+        blocked = true;
+        blockedAt = nodeName;
+        blockedBy = 'No IPv6 on router';
+        break;
+      }
 
       // With a routing table configured, enforce it — no matching entry = drop
-      if (hasTable && !route && !isDestination) {
+      if (hasTable && !route && !connected && !isDestination) {
         hops.push({
           step: i,
           nodeId: node.id,
@@ -602,7 +630,8 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
         nextNodeR &&
         isInternet(nextNodeR) &&
         isPrivateIpAddr(srcIp) &&
-        !isPrivateIpAddr(dstIp)
+        !isPrivateIpAddr(dstIp) &&
+        family === 4
       ) {
         const publicIp =
           node.config.interfaces

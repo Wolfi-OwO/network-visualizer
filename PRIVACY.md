@@ -159,6 +159,8 @@ Ein Teil dieser Rechte lässt sich bereits selbst ausüben, ohne Anfrage per Ema
 - `session` — JWT-Token (httpOnly, Secure, SameSite=Strict)
 - `XSRF-TOKEN` — CSRF-Schutz
 - `netviz_guest` — ordnet Besuchern ohne Konto ihre eigenen Netzwerke zu (httpOnly, SameSite=Lax). Gespeichert wird nur ein Hash der Kennung. Cookie und Gast-Netzwerke werden 90 Tage nach dem letzten Besuch gelöscht; die Löschung des Cookies beendet den Zugriff sofort.
+- **Speicher im Browser** (ohne Personenbezug am Server): Arbeitskopie des Netzwerks, gelöste Reparatur-Aufgaben und, als installierbare App, die Programmdateien im Service-Worker-Cache. Antworten der API werden dort nicht gespeichert.
+- **Teilen-Links** enthalten das ganze Netzwerk im Adressteil nach dem `#`. Dieser Teil wird nicht an den Server gesendet und dort nicht gespeichert; wer den Link hat, sieht alle Namen und Adressen darin.
 
 ### Optional (mit Zustimmung)
 

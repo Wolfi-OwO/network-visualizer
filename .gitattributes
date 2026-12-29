@@ -6,3 +6,7 @@
 # here shipped a 130-byte text file as og-image.png and every shared link previewed blank.
 application/client/public/og-image.png -filter -diff -merge binary
 application/client/public/apple-touch-icon.png -filter -diff -merge binary
+# Same for the app icons of the web app manifest: a pointer file cannot be installed to a home screen.
+application/client/public/icon-192.png -filter -diff -merge binary
+application/client/public/icon-512.png -filter -diff -merge binary
+application/client/public/icon-maskable-512.png -filter -diff -merge binary

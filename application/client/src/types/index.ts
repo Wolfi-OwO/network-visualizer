@@ -173,6 +173,9 @@ export interface NetworkInterface {
   ipAddress?: string
   subnetMask?: string
   cidr?: string
+  /** IPv6 address with prefix length; hosts without one form it from a router's prefix. */
+  ipv6?: string
+  ipv6Gateway?: string
   macAddress?: string
   status: 'up' | 'down'
   speed?: string

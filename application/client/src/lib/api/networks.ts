@@ -33,6 +33,7 @@ export interface ControlPlaneReport {
   type: string
   hostname: string
   arp?: { ip: string; mac: string; iface: string; type: string }[]
+  ndp?: { ip: string; mac: string; iface: string; type: string }[]
   macTable?: { vlan: number; mac: string; port: string; type: string }[]
   dhcpLeases?: { ip: string; mac: string; hostname: string; state: string; lease: string }[]
   ospfNeighbors?: { neighborId: string; state: string; address: string; iface: string }[]

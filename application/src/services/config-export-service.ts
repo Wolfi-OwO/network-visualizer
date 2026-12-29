@@ -56,6 +56,7 @@ export function deviceRunningConfig(topo: NetworkTopology, node: NetworkNode): s
         ` ip address ${i.ipAddress} ${p !== null ? prefixToMask(p) : (i.subnetMask ?? '255.255.255.0')}`,
       );
     }
+    if (i.ipv6 && !isSwitch) L.push(` ipv6 address ${i.ipv6}`);
     L.push(i.status === 'down' ? ' shutdown' : ' no shutdown');
     L.push('!');
   }

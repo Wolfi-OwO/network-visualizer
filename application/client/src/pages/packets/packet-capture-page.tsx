@@ -2,6 +2,7 @@ import { useMedia } from '../../hooks/use-media.ts'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { Play, Square, Trash2, Download, BarChart2, AlignLeft, Code, X } from 'lucide-react'
 import type { Packet, PacketStats } from '../../types/index.ts'
+import { downloadFile, downloadPcap } from '../../lib/pcap.ts'
 import { packets as packetsApi, capture as captureApi } from '../../lib/api/index.ts'
 import FilterBar from './filter-bar.tsx'
 import ProtocolFilter, { PROTOCOLS } from './protocol-filter.tsx'
@@ -99,14 +100,14 @@ export default function PacketCapturePage() {
   }, [])
 
   const exportPcap = useCallback(() => {
-    const data = JSON.stringify(packetList, null, 2)
-    const blob = new Blob([data], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `capture_${Date.now()}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadPcap(
+      `netviz-capture-${Date.now()}.pcap`,
+      packetList.map((p) => ({ bytes: p.rawBytes, time: p.timestamp })),
+    )
+  }, [packetList])
+
+  const exportJson = useCallback(() => {
+    downloadFile(`netviz-capture-${Date.now()}.json`, JSON.stringify(packetList, null, 2), 'application/json')
   }, [packetList])
 
   // Auto-start capturing on first mount so the user immediately sees all traffic
@@ -202,8 +203,16 @@ export default function PacketCapturePage() {
         <button onClick={clearCapture} className="btn-ghost">
           <Trash2 size={11} /> Clear
         </button>
-        <button onClick={exportPcap} className="btn-ghost" disabled={packetList.length === 0}>
-          <Download size={11} /> Export
+        <button
+          onClick={exportPcap}
+          className="btn-ghost"
+          disabled={packetList.length === 0}
+          title="Download the capture for Wireshark"
+        >
+          <Download size={11} /> .pcap
+        </button>
+        <button onClick={exportJson} className="btn-ghost" disabled={packetList.length === 0}>
+          <Download size={11} /> JSON
         </button>
 
         <div className="flex-1" />

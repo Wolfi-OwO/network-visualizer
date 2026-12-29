@@ -869,3 +869,27 @@ main:focus {
     min-width: 2.25rem;
   }
 }
+
+/* Port LEDs: the pass/fail mark of the tickets, the same light a switch port shows. */
+.led {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 2px;
+}
+
+.terminal-in {
+  animation: terminal-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes terminal-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal-in {
+    animation: none;
+  }
+}

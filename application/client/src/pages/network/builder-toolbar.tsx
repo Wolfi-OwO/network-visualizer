@@ -19,7 +19,7 @@ import {
   MoreHorizontal,
   SlidersHorizontal,
   Box,
-  Zap,
+  Zap, Wrench, Share2,
 } from 'lucide-react'
 import { useMedia } from '../../hooks/use-media.ts'
 import type { NetworkTopology, NetworkNode as NetNode } from '../../types/index.ts'
@@ -62,6 +62,8 @@ type ToolbarProps = {
   setShowVersions: Dispatch<SetStateAction<boolean>>
   setShowTutorial: Dispatch<SetStateAction<boolean>>
   setShowExamples: Dispatch<SetStateAction<boolean>>
+  onOpenTickets: () => void
+  onShare: () => void
 }
 
 /** The builder's top bar: history, live mode, traffic mix, analyzer, save and the "More" menu. */
@@ -98,6 +100,8 @@ export function BuilderToolbar({
   setShowVersions,
   setShowTutorial,
   setShowExamples,
+  onOpenTickets,
+  onShare,
 }: ToolbarProps) {
   const {
     enabledProtocols,
@@ -286,6 +290,12 @@ export function BuilderToolbar({
           </button>
         )}
         <div data-tour="toolbar" className="flex items-center gap-2">
+          <button type="button" className="btn-ghost max-lg:!hidden" onClick={onOpenTickets}>
+            <Wrench size={13} className="text-[var(--yellow)]" /> Fix a network
+          </button>
+          <button type="button" className="btn-ghost max-lg:!hidden" onClick={onShare}>
+            <Share2 size={13} className="text-[var(--accent-2)]" /> Share
+          </button>
           <SaveButton
             state={saveState}
             onClick={handleSave}
@@ -381,6 +391,22 @@ export function BuilderToolbar({
                     label="Tutorial"
                     onClick={() => {
                       setShowTutorial(true)
+                      setMenuOpen(false)
+                    }}
+                  />
+                  <MenuItem
+                    icon={Wrench}
+                    label="Fix a network"
+                    onClick={() => {
+                      onOpenTickets()
+                      setMenuOpen(false)
+                    }}
+                  />
+                  <MenuItem
+                    icon={Share2}
+                    label="Share link"
+                    onClick={() => {
+                      onShare()
                       setMenuOpen(false)
                     }}
                   />
