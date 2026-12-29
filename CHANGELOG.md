@@ -1,3 +1,11 @@
+## [v2.32.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.32.0) — 2026-12-29
+
+## What's Changed
+* closed the gaps a security review found, updated dependencies and moved to Node 24 by @Wolfi-OwO in https://github.com/Wolfi-OwO/network-visualizer/pull/194
+
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.31.0...v2.32.0
+
 ## [v2.31.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.31.0) — 2026-12-28
 
 ## What's Changed
