@@ -1,3 +1,5 @@
+import { BadRequestError } from '../lib/errors.js';
+import { LIMITS, assertListWithinLimits, assertText } from '../lib/limits.js';
 import { v4 as uuidv4 } from 'uuid';
 import { TopologyModel } from './models/topology.model.js';
 import { TopologyVersionModel } from './models/topology-version.model.js';
@@ -93,6 +95,11 @@ export async function createTopology(
   description: string | undefined,
   ownerId: string,
 ): Promise<NetworkTopology> {
+  assertText('name', name, LIMITS.nameLength);
+  assertText('description', description, LIMITS.descriptionLength);
+  if ((await TopologyModel.countDocuments({ ownerId })) >= LIMITS.networksPerOwner) {
+    throw new BadRequestError(`At most ${LIMITS.networksPerOwner} networks, delete one first`);
+  }
   const now = Date.now();
   const doc = await TopologyModel.create({
     id: uuidv4(),
@@ -112,6 +119,10 @@ export async function updateTopology(
   updates: Partial<NetworkTopology>,
   ownerId: string,
 ): Promise<NetworkTopology | null> {
+  assertText('name', updates.name, LIMITS.nameLength);
+  assertText('description', updates.description, LIMITS.descriptionLength);
+  if (updates.nodes !== undefined) assertListWithinLimits('nodes', updates.nodes);
+  if (updates.edges !== undefined) assertListWithinLimits('edges', updates.edges);
   const set: Record<string, unknown> = { updatedAt: Date.now() };
   if (updates.name !== undefined) set.name = updates.name;
   if (updates.description !== undefined) set.description = updates.description;
@@ -164,6 +175,9 @@ async function addItem<T extends object>(
   ownerId: string,
 ): Promise<(T & { id: string }) | null> {
   const added = { ...stripLinks(item), id: uuidv4() } as T & { id: string };
+  const doc = await TopologyModel.findOne({ id: topologyId, ownerId }).select(list).lean();
+  if (!doc) return null;
+  assertListWithinLimits(list, [...((doc[list] as unknown[] | undefined) ?? []), added]);
   const res = await TopologyModel.updateOne(
     { id: topologyId, ownerId },
     { $push: { [list]: added }, $set: { updatedAt: Date.now() } },
@@ -182,6 +196,10 @@ async function updateItem<T extends { id: string }>(
   const current = (doc?.[list] as T[] | undefined)?.find((i) => i.id === itemId);
   if (!current) return null;
   const merged = { ...current, ...stripLinks(updates), id: itemId };
+  assertListWithinLimits(
+    list,
+    (doc![list] as T[]).map((i) => (i.id === itemId ? merged : i)),
+  );
   const res = await TopologyModel.updateOne(
     { id: topologyId, ownerId, [`${list}.id`]: itemId },
     { $set: { [`${list}.$`]: merged, updatedAt: Date.now() } },

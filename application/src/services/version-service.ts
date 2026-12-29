@@ -1,3 +1,4 @@
+import { LIMITS, assertText } from '../lib/limits.js';
 import { v4 as uuidv4 } from 'uuid';
 import { TopologyVersionModel } from '../db/models/topology-version.model.js';
 import * as networkService from '../db/network-service.js';
@@ -21,6 +22,7 @@ export async function createVersion(
 ): Promise<VersionSummary | null> {
   const topo = await networkService.getTopology(topologyId, ownerId);
   if (!topo) return null;
+  assertText('label', label, LIMITS.nameLength);
   const last = await TopologyVersionModel.findOne({ topologyId, ownerId }).sort({ version: -1 });
   const version = (last?.version ?? 0) + 1;
   const doc = await TopologyVersionModel.create({
@@ -33,6 +35,12 @@ export async function createVersion(
     nodes: topo.nodes,
     edges: topo.edges,
     createdAt: Date.now(),
+  });
+  // Keeps the newest ones instead of refusing: restore takes an automatic snapshot and must not fail on a full list.
+  await TopologyVersionModel.deleteMany({
+    topologyId,
+    ownerId,
+    version: { $lte: version - LIMITS.versionsPerNetwork },
   });
   return summarize(doc);
 }

@@ -150,7 +150,8 @@ async function handleCallback(
     const reason = err instanceof Error ? err.message : 'sign-in failed';
     const detail = describeCause(err);
     logger.error(`${provider} OAuth callback failed: ${reason}${detail}`, err);
-    res.redirect(`/login?error=${encodeURIComponent(`${provider}: ${reason}${detail}`)}`);
+    // The cause stays in the log. The page shows its own text, so a crafted link cannot put words on the sign-in page.
+    res.redirect(`/login?error=${provider}`);
   }
 }
 

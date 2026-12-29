@@ -6,6 +6,8 @@ services:
     image: ghcr.io/wolfi-owo/network-visualizer:${STAGING_TAG:?set by deploy.sh}
     restart: unless-stopped
     mem_limit: 256m
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0

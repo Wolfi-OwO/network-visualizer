@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { config } from '../config/index.js';
 
 // Rate limiting only applies in production (avoids tripping during tests/dev,
@@ -25,4 +25,13 @@ export const authLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => skip() || req.path === '/me',
+});
+
+/** Creating stored data. A cookieless caller is a new owner each time, so the per-owner quota alone does not bound it. */
+export const createLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: config.createRateLimit,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip,
 });

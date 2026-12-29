@@ -1,7 +1,7 @@
 // Local load check: N concurrent visitors, each with their own guest cookie, editing their own network and keeping a
 // packet stream open the way the dashboard does. Fails on any error, any foreign network seen, or a slow p95.
 //
-//   API_RATE_LIMIT=10000000 NODE_ENV=production npm start        # in one shell
+//   API_RATE_LIMIT=10000000 CREATE_RATE_LIMIT=10000000 MAX_STREAMS_PER_CLIENT=100000 NODE_ENV=production npm start        # in one shell
 //   node scripts/load-check.mjs http://localhost:8080 50 500 1000 # in another
 //
 // Local targets only: this is deliberately heavy and writes data.

@@ -65,9 +65,15 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
   }
   const token = (req.cookies?.[SESSION_COOKIE] as string | undefined) ?? bearer(req);
   const payload = token ? verifySession(token) : null;
-  if (payload)
-    req.user = { id: payload.sub, email: payload.email, name: payload.name, role: payload.role };
-  next();
+  if (!payload) return next();
+  // The token only says who signed in. Role and existence come from the database, so a demotion or a deleted
+  // account takes effect at once and not when the token runs out a week later.
+  UserModel.findOne({ id: payload.sub })
+    .lean()
+    .then((user) => {
+      if (user) req.user = { id: user.id, email: user.email, name: user.name, role: user.role };
+      next();
+    }, next);
 }
 
 /** Require an authenticated user. */
