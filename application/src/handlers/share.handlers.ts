@@ -6,6 +6,9 @@ import { readTopology } from './simulate.handlers.js';
 
 const DEFAULT_DAYS = 90;
 const MAX_DAYS = 3650;
+// Without an account only the guest cookie can delete a link, and that lapses after 90 days. A longer link would
+// outlive every way of taking it back.
+const GUEST_MAX_DAYS = 90;
 
 /** A missing value takes the default; only an explicit null means "never". */
 function readExpiry(value: unknown): number | null {
@@ -21,12 +24,16 @@ const links = (id: string) => ({ self: { href: `/api/shares/${id}` }, collection
 export async function createShare(req: Request, res: Response): Promise<void> {
   const { nodes, edges } = readTopology(req.body);
   const body = req.body as { name?: unknown; difficulty?: unknown; expiresInDays?: unknown };
+  const expiry = readExpiry(body.expiresInDays);
+  if (!req.user && (expiry === null || expiry > GUEST_MAX_DAYS)) {
+    throw new BadRequestError(`Without an account a link lasts at most ${GUEST_MAX_DAYS} days. Sign in for longer.`);
+  }
   const share = await shares.createShare(ownerOf(req), {
     name: (typeof body.name === 'string' && body.name.trim().slice(0, 80)) || 'Shared network',
     difficulty: body.difficulty === 'realistic' ? 'realistic' : 'standard',
     nodes,
     edges,
-  }, readExpiry(body.expiresInDays));
+  }, expiry);
   res.status(201).location(`/api/shares/${share.id}`).json({ ...share, _links: links(share.id) });
 }
 

@@ -1,5 +1,5 @@
 /// <reference types="mocha" />
-import { app, request, assert } from './common.ts';
+import { app, request, assert, loginAgent } from './common.ts';
 import { ShareModel } from '../../src/db/models/share.model.js';
 import { buildChallenge, CHALLENGES } from '../../src/db/challenges.js';
 import { checkChallenge } from '../../src/services/challenge-service.js';
@@ -137,8 +137,16 @@ describe('share links', () => {
     assert.equal((await request(app).get(`/api/shares/${made.body.id}`)).status, 404);
   });
 
-  it('expires after the chosen number of days, or never', async () => {
-    const owner = request.agent(app);
+  it('limits a guest to a date within 90 days', async () => {
+    const guest = request.agent(app);
+    const body = await network();
+    assert.equal((await guest.post('/api/shares').send({ ...body, expiresInDays: 90 })).status, 201);
+    for (const long of [null, 91, 365])
+      assert.equal((await guest.post('/api/shares').send({ ...body, expiresInDays: long })).status, 400, String(long));
+  });
+
+  it('expires after the chosen number of days, or never for an account', async () => {
+    const owner = await loginAgent('sharer@netviz.local');
     const body = await network();
     const day = 24 * 60 * 60 * 1000;
     const week = await owner.post('/api/shares').send({ ...body, expiresInDays: 7 });

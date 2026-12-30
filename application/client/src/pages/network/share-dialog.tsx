@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Copy, Link2, Trash2 } from 'lucide-react'
 import { shares, type ShareLink } from '../../lib/api/shares.ts'
 import { shareUrl, storedUrl, type SharedNetwork } from '../../lib/share.ts'
+import { useAuth } from '../../context/auth-context.tsx'
 import Dialog from './dialog.tsx'
 
 const touch = '[@media(pointer:coarse)]:min-h-11'
@@ -18,6 +19,9 @@ const serverMessage = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } }).response?.data?.message ?? fallback
 
 export default function ShareDialog({ network, onClose }: { network: SharedNetwork; onClose: () => void }) {
+  const { user } = useAuth()
+  // The server enforces the same limit for links made without an account.
+  const lifetimes = user ? LIFETIMES : LIFETIMES.filter(([value]) => value !== null && value <= 90)
   const [url, setUrl] = useState('')
   const [opened] = useState(() => Date.now())
   const [days, setDays] = useState<number | null>(30)
@@ -120,7 +124,7 @@ export default function ShareDialog({ network, onClose }: { network: SharedNetwo
           <fieldset className="mb-3">
             <legend className="mb-1.5 text-xs text-[var(--text-secondary)]">Short link expires after</legend>
             <div className="flex flex-wrap gap-1.5">
-              {LIFETIMES.map(([value, label]) => (
+              {lifetimes.map(([value, label]) => (
                 <label
                   key={label}
                   className={`flex min-h-8 cursor-pointer items-center rounded-[4px] border px-2.5 text-xs transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--accent)] ${touch} ${
@@ -136,6 +140,7 @@ export default function ShareDialog({ network, onClose }: { network: SharedNetwo
             </div>
             <p className="mt-1.5 text-xs text-[var(--text-muted)]">
               {days === null ? 'Stays until you delete it.' : `Expires ${day(opened + days * 86_400_000)}.`}
+              {!user && ' Sign in for longer links.'}
             </p>
           </fieldset>
           <button type="button" className={`btn-primary ${touch}`} onClick={createShort} disabled={busy}>
