@@ -1,3 +1,15 @@
+## [v2.35.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.35.0) — 2026-12-30
+
+## What's new
+
+* New home page: the next repair ticket is shown large, with a picture of the broken network.
+* Leaderboard: repair tickets are timed from the first time you open them, and that first fix is ranked. You only appear if you type a name.
+* My network has its own page. Run one command on Windows, macOS or Linux, paste the result and get your home network as a diagram. I have not tried the Windows and macOS commands on those systems.
+* Pages keep their layout while they load, so signed-in users no longer see the signed-out page first.
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.34.1...v2.35.0
+
+
 ## [v2.34.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.34.1) — 2026-12-30
 
 ## Fixed
