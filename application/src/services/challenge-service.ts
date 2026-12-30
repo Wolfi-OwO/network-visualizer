@@ -14,7 +14,16 @@ export interface GoalResult {
 
 const summary = ({ key, name, level, story, goals }: Challenge) => ({ key, name, level, story, goals: goals.map((g) => g.text) });
 
-export const listChallenges = () => CHALLENGES.map(summary);
+/** Positions and device types only, for the thumbnail: nothing in it shows where the fault is. */
+function shape(key: string) {
+  const { nodes, edges } = buildChallenge(key)!;
+  return {
+    nodes: nodes.map((n) => ({ id: n.id, type: n.type, x: n.position.x, y: n.position.y })),
+    edges: edges.map((e) => [e.source, e.target]),
+  };
+}
+
+export const listChallenges = () => CHALLENGES.map((c) => ({ ...summary(c), shape: shape(c.key) }));
 
 export function getChallenge(key: string) {
   const challenge = CHALLENGES.find((c) => c.key === key);

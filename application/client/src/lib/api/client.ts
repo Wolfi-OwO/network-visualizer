@@ -43,7 +43,8 @@ let pending: ReturnType<typeof requestMe> | null = null
 let identified = false
 
 function requestMe() {
-  return authApi.get('/me', { silent: true })
+  // The app waits for this answer before it paints, so it must not wait forever.
+  return authApi.get('/me', { silent: true, timeout: 10_000 })
 }
 
 export function fetchMe() {

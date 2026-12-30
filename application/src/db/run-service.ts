@@ -5,13 +5,15 @@ import { guestExpiry } from './models/guest-expiry.js';
 export const BOARD_SIZE = 10;
 const onBoard = { name: { $exists: true }, ms: { $exists: true }, hidden: { $ne: true } };
 
-/** Starts the clock the first time; later calls change nothing. */
-export async function startRun(ownerId: string, key: string): Promise<void> {
+/** Starts the clock the first time; later calls change nothing. Returns where the clock stands. */
+export async function startRun(ownerId: string, key: string) {
   await RunModel.updateOne(
     { ownerId, key },
     { $setOnInsert: { id: randomBytes(9).toString('base64url'), startedAt: Date.now(), expiresAt: expiry(ownerId) } },
     { upsert: true, setDefaultsOnInsert: false },
   );
+  const run = (await RunModel.findOne({ ownerId, key }).lean())!;
+  return { elapsedMs: Date.now() - run.startedAt, ms: run.ms ?? null };
 }
 
 const expiry = (ownerId: string) => (ownerId.startsWith('guest:') ? guestExpiry() : undefined);

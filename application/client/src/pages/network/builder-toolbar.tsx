@@ -118,7 +118,8 @@ export function BuilderToolbar({
 
   return (
     <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--glass-bg)] border-b border-[var(--glass-border)] shrink-0">
-      <div className="flex items-center gap-2 min-w-0">
+      {/* A line of its own on phones: a long status arriving later must not push the buttons down. */}
+      <div className="flex h-4 items-center gap-2 min-w-0 max-sm:w-full">
         <h1 className="text-xs font-semibold text-[var(--text-primary)] truncate">
           {topology?.name ?? 'Network Builder'}
         </h1>

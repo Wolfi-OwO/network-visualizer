@@ -72,8 +72,8 @@ export function getChallenges(_req: Request, res: Response): void {
 export async function createRun(req: Request, res: Response): Promise<void> {
   const challenge = getChallenge(String(req.params.key));
   if (!challenge) throw new NotFoundError('Challenge not found');
-  await startRun(ownerOf(req), challenge.key);
-  res.status(201).json(challenge);
+  const run = await startRun(ownerOf(req), challenge.key);
+  res.status(201).json({ ...challenge, run });
 }
 
 // POST /api/challenges/:key/checks — does this network meet the goals?
