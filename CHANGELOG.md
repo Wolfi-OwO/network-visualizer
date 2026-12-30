@@ -1,3 +1,12 @@
+## [v2.34.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.34.1) — 2026-12-30
+
+## Fixed
+
+* Draw my network now says that the Windows command is for PowerShell. It does not work in the old Command Prompt.
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.34.0...v2.34.1
+
+
 ## [v2.34.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.34.0) — 2026-12-30
 
 ## What's new
