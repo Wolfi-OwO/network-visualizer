@@ -6,13 +6,13 @@ import TicketCard from './ticket-card.tsx'
 export default function TicketGrid({ tickets, board }: { tickets: ChallengeInfo[] | null; board: Board | null }) {
   const mine = new Map(board?.me.solved.map((s) => [s.key, s.ms]))
   const next = tickets?.find((t) => !mine.has(t.key))?.key
-  const grid = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3'
+  const grid = 'grid gap-2 sm:grid-cols-2 xl:grid-cols-3'
 
   if (!tickets || !board) {
     return (
       <div className={grid} aria-busy="true">
         {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="h-[18.5rem] rounded-lg" />
+          <Skeleton key={i} className="h-[4.75rem] rounded-lg" />
         ))}
       </div>
     )

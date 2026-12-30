@@ -11,6 +11,7 @@ import { Skeleton } from '../../components/skeleton.tsx'
 import { useBoard } from '../../components/board/use-board.ts'
 import Leaderboard from '../../components/board/leaderboard.tsx'
 import TicketGrid from '../../components/board/ticket-grid.tsx'
+import FeaturedTicket from '../../components/board/featured-ticket.tsx'
 
 // three.js stays out of the dashboard bundle until the card is on screen.
 const Network3DView = lazy(() => import('../network/network-3d-view.tsx'))
@@ -335,7 +336,7 @@ export default function DashboardPage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="stagger mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8 3xl:min-h-full 3xl:max-w-none 3xl:px-12">
-        <header className="flex flex-col gap-3 border-b border-[var(--border)] pb-6">
+        <header className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
             <span>{user ? today : `${greetingFor(now.getHours())} · ${today}`}</span>
             <span className="flex items-center gap-1.5">
@@ -378,9 +379,6 @@ export default function DashboardPage() {
               'NetViz, an online network planner and visualizer'
             )}
           </h1>
-          <p className="max-w-[60ch] text-[0.875rem] leading-relaxed text-[var(--text-secondary)]">
-            Fix a broken network against the clock, draw your own, and watch what is on the wire.
-          </p>
           <div className="flex min-h-[2.75rem] flex-wrap content-start items-center gap-x-2 gap-y-1 text-[0.75rem] text-[var(--text-muted)] sm:min-h-6">
             {identifying ? (
               <Skeleton className="h-4 w-64" />
@@ -397,32 +395,37 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <section aria-labelledby="fix-heading" className="lg:col-span-8 3xl:col-span-9">
-            <div className="mb-3 flex items-end justify-between gap-3">
-              <div>
-                <h2 id="fix-heading" className="flex items-center gap-2 text-[1.125rem] font-semibold text-[var(--text-primary)]">
-                  <Wrench size={18} className="text-[var(--accent)]" aria-hidden="true" /> Fix a network
-                </h2>
-                <p className="text-xs text-[var(--text-secondary)]">Each one has one fault. Your first fix is timed.</p>
-              </div>
-              <Link to="/leaderboard" className="btn-ghost shrink-0">
-                <Trophy size={13} aria-hidden="true" /> Leaderboard
-              </Link>
+        <section aria-labelledby="fix-heading">
+          <div className="mb-3 flex items-end justify-between gap-3">
+            <div>
+              <h2 id="fix-heading" className="flex items-center gap-2 text-[1.125rem] font-semibold text-[var(--text-primary)]">
+                <Wrench size={18} className="text-[var(--accent)]" aria-hidden="true" /> Fix a network
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">Each one has one fault. Your first fix is timed.</p>
             </div>
+            <Link to="/leaderboard" className="btn-ghost shrink-0">
+              <Trophy size={13} aria-hidden="true" /> Leaderboard
+            </Link>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-12">
+            <div className="lg:col-span-8 3xl:col-span-9">
+              <FeaturedTicket tickets={tickets} board={board} />
+            </div>
+            <aside aria-labelledby="board-heading" className="rounded-xl border border-[var(--border)] bg-[var(--bg-900)] p-4 lg:col-span-4 3xl:col-span-3">
+              <h3 id="board-heading" className="mb-2 flex items-center gap-2 text-[0.875rem] font-semibold text-[var(--text-primary)]">
+                <Trophy size={16} className="text-[var(--accent)]" aria-hidden="true" /> Fastest repairs
+              </h3>
+              {boardFailed ? (
+                <p role="alert" className="text-xs text-[var(--red)]">The leaderboard could not be loaded.</p>
+              ) : (
+                <Leaderboard tickets={tickets} board={board} onChange={reload} rows={8} />
+              )}
+            </aside>
+          </div>
+          <div className="mt-3">
             <TicketGrid tickets={tickets} board={board} />
-          </section>
-          <section aria-labelledby="board-heading" className="rounded-lg border border-[var(--border)] bg-[var(--bg-900)] p-4 lg:col-span-4 lg:self-start 3xl:col-span-3">
-            <h2 id="board-heading" className="mb-2 flex items-center gap-2 text-[0.875rem] font-semibold text-[var(--text-primary)]">
-              <Trophy size={16} className="text-[var(--accent)]" aria-hidden="true" /> Fastest repairs
-            </h2>
-            {boardFailed ? (
-              <p role="alert" className="text-xs text-[var(--red)]">The leaderboard could not be loaded.</p>
-            ) : (
-              <Leaderboard tickets={tickets} board={board} onChange={reload} />
-            )}
-          </section>
-        </div>
+          </div>
+        </section>
 
         <GettingStarted tourSeen={tourSeen} builtOwn={local !== null} />
 

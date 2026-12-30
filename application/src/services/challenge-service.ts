@@ -14,16 +14,18 @@ export interface GoalResult {
 
 const summary = ({ key, name, level, story, goals }: Challenge) => ({ key, name, level, story, goals: goals.map((g) => g.text) });
 
-/** Positions and device types only, for the thumbnail: nothing in it shows where the fault is. */
-function shape(key: string) {
+/** What the diagram on the card needs. It shows the symptom the goals already state, never where the fault is. */
+function shape({ key, goals }: Challenge) {
+  const failing = goals.find((g) => !g.blocked)!;
   const { nodes, edges } = buildChallenge(key)!;
   return {
-    nodes: nodes.map((n) => ({ id: n.id, type: n.type, x: n.position.x, y: n.position.y })),
+    nodes: nodes.map((n) => ({ id: n.id, type: n.type, label: n.label, x: n.position.x, y: n.position.y })),
+    failing: [failing.from, failing.to],
     edges: edges.map((e) => [e.source, e.target]),
   };
 }
 
-export const listChallenges = () => CHALLENGES.map((c) => ({ ...summary(c), shape: shape(c.key) }));
+export const listChallenges = () => CHALLENGES.map((c) => ({ ...summary(c), shape: shape(c) }));
 
 export function getChallenge(key: string) {
   const challenge = CHALLENGES.find((c) => c.key === key);

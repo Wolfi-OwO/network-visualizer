@@ -35,7 +35,11 @@ export interface ChallengeInfo {
   level: 'Easy' | 'Medium' | 'Hard'
   story: string
   goals: string[]
-  shape?: { nodes: { id: string; type: string; x: number; y: number }[]; edges: [string, string][] }
+  shape?: {
+    nodes: { id: string; type: string; label: string; x: number; y: number }[]
+    edges: [string, string][]
+    failing: [string, string]
+  }
 }
 
 export interface Entry {
