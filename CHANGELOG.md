@@ -1,3 +1,12 @@
+## [v2.34.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.34.0) — 2026-12-30
+
+## What's new
+
+* Draw my network: run `arp` or `ip neigh` on your computer, paste the output and get your network as a diagram. The text is read in your browser. It cannot tell what kind of device an address is or how devices are cabled, and it only sees devices your computer has talked to.
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.33.0...v2.34.0
+
+
 ## [v2.33.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.33.0) — 2026-12-30
 
 ## What's new
