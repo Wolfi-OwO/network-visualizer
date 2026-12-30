@@ -5,6 +5,10 @@ export interface NetworkInterface {
   ipAddress?: string;
   subnetMask?: string;
   cidr?: string;
+  /** IPv6 address with prefix length, e.g. 2001:db8:1::10/64. Hosts without one form it from a router's prefix. */
+  ipv6?: string;
+  /** Manual IPv6 default gateway; with SLAAC the router's link-local address is used instead. */
+  ipv6Gateway?: string;
   macAddress?: string;
   status: 'up' | 'down';
   speed?: string;

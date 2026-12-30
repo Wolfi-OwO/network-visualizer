@@ -8,6 +8,7 @@ import { AuthProvider } from './context/auth-context.tsx'
 import HttpErrorGate from './components/core/http-error-gate.tsx'
 import { SkipLink } from './components/core/skip-link.tsx'
 import ConsentBanner from './components/core/consent-banner.tsx'
+import UpdateBanner from './components/core/update-banner.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -17,6 +18,7 @@ createRoot(document.getElementById('root')!).render(
         <RouterProvider router={router} />
         <HttpErrorGate />
         <ConsentBanner />
+        <UpdateBanner />
       </ToastProvider>
     </AuthProvider>
   </StrictMode>,

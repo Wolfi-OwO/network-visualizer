@@ -4,6 +4,7 @@ import type {
   NetworkEdge,
   NetworkInterface,
 } from '../types/index.js';
+import { ipv6Of, segmentOf } from './host-net.js';
 import { ipToInt, prefixOf, inSubnet, isPrivate } from '../lib/ip.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,6 +73,8 @@ export interface ControlPlaneReport {
   type: string;
   hostname: string;
   arp?: ArpEntry[];
+  /** IPv6 neighbor table: what neighbor discovery finds on the device's own link. */
+  ndp?: ArpEntry[];
   macTable?: MacEntry[];
   dhcpLeases?: LeaseEntry[];
   ospfNeighbors?: OspfNeighbor[];
@@ -122,6 +125,15 @@ function neighborsOf(
 }
 
 // ── ARP table (any device that has an IP) ────────────────────────────────────
+function buildNdp(topo: NetworkTopology, node: NetworkNode): ArpEntry[] {
+  const iface = ifaces(node)[0]?.name ?? 'eth0';
+  return segmentOf(topo, node.id).flatMap((other) => {
+    const { address, linkLocal } = ipv6Of(topo, other);
+    const mac = firstMac(other);
+    return mac ? [address, linkLocal].flatMap((ip) => (ip ? [{ ip, mac, iface, type: 'dynamic' as const }] : [])) : [];
+  });
+}
+
 function buildArp(topo: NetworkTopology, node: NetworkNode): ArpEntry[] {
   const mine = ipv4Ifaces(node);
   if (mine.length === 0) return [];
@@ -386,6 +398,8 @@ export function controlPlaneForNode(
   const gws = gatewayIps(topo);
 
   if (ipv4Ifaces(node).length > 0) report.arp = buildArp(topo, node);
+  // Only where IPv6 is in use; every card has a link-local address, so the table would otherwise show up everywhere.
+  if (ipv6Of(topo, node).address) report.ndp = buildNdp(topo, node);
   if (L2_TYPES.has(node.type)) {
     report.macTable = buildMacTable(topo, node, byId);
     report.stp = buildStp(topo, node, byId);

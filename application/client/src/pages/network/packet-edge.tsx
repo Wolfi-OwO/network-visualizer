@@ -304,7 +304,7 @@ export function PacketEdge({
             style={{
               position: 'absolute',
               transform: `translate(-50%,-50%) translate(${labelX}px,${labelY}px)`,
-              fontSize: 10,
+              fontSize: 11,
               color: stroke,
               pointerEvents: 'none',
               background: '#151816cc',
@@ -326,7 +326,7 @@ export function PacketEdge({
             style={{
               position: 'absolute',
               transform: `translate(-50%,-50%) translate(${labelX}px,${labelY}px)`,
-              fontSize: 10,
+              fontSize: 11,
               color: '#a29f94',
               pointerEvents: 'none',
               background: '#151816cc',

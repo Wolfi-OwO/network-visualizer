@@ -39,9 +39,18 @@ import type {
 } from '../../types/index.ts'
 import type { ExampleInfo, TraceResult } from '../../lib/api/index.ts'
 import ExamplesDialog from './examples-dialog.tsx'
+import ChallengesDialog from './challenges-dialog.tsx'
+import ShareDialog from './share-dialog.tsx'
+import SandboxBar from './sandbox-bar.tsx'
+import TerminalPanel, { type Session } from './terminal-panel.tsx'
+import { useSandbox, type Sandbox } from './use-sandbox.ts'
+import { markSolved } from './solved-challenges.ts'
+import { simulate, type CheckResult, type ShellFlight } from '../../lib/api/simulate.ts'
+import { checkShared, isShareHash, readShare, STORED_PREFIX } from '../../lib/share.ts'
+import { shares } from '../../lib/api/shares.ts'
 import { network as networkApi } from '../../lib/api/index.ts'
 import { nodeTypes, type NetworkNodeData, type NodeHighlight } from './custom-nodes.tsx'
-import { isDhcpClient, meta } from './device-catalog.tsx'
+import { DEVICE_META, isDhcpClient, meta } from './device-catalog.tsx'
 import { edgeTypes, type PacketEdgeData, type PacketEdgeState } from './packet-edge.tsx'
 import { PacketFlightLayer, type Flight } from './packet-flight-layer.tsx'
 import NodePalette from './node-palette.tsx'
@@ -106,6 +115,9 @@ function stripRuntime(config: NetworkNodeConfig): NetworkNodeConfig {
 }
 
 // Bumped to v2 so autosaves of the previous starting network no longer override the new default one.
+const NO_AMBIENT: Record<string, boolean> = {}
+/** The ticket being worked on, per tab. */
+const TICKET_KEY = 'netviz.ticket'
 const AUTOSAVE_KEY = 'netviz.topology.autosave.v2'
 // How long "Saved" stays on the button before it goes back to "Save".
 const SAVED_FLASH_MS = 1800
@@ -281,6 +293,8 @@ export default function NetworkBuilderPage() {
   // visibly speed up / slow down the instant the speed or a link's latency
   // changes — and stick to the wire while panning/zooming.
   const flightsRef = useRef<Flight[]>([])
+  const sandboxRef = useRef<Sandbox | null>(null)
+  const difficultyRef = useRef<'standard' | 'realistic'>('standard')
   const [flightVersion, bumpFlights] = useReducer((x: number) => (x + 1) & 0xffff, 0)
   const rafRef = useRef<number | null>(null)
   const lastFrameRef = useRef(0)
@@ -590,40 +604,53 @@ export default function NetworkBuilderPage() {
     }
   }
 
+  const [loaded, setLoaded] = useState(false)
+  const frameNetworkRef = useRef<(duration: number) => void>(() => {})
+
   // Load topology on mount — prefer an autosaved working copy, else the sample
   useEffect(() => {
     let cancelled = false
     // One retry: the first request after a deploy or a sleeping backend often fails and the second succeeds.
+    /** The working copy kept in this browser, if there is one. It needs no server, so it also works offline. */
+    const restoreAutosave = () => {
+      try {
+        const saved = localStorage.getItem(AUTOSAVE_KEY)
+        if (saved) {
+          const t = JSON.parse(saved) as { nodes?: NetNode[]; edges?: NetEdge[] }
+          if (t.nodes?.length) {
+            setNodes(t.nodes.map(toFlowNode))
+            setEdges(toFlowEdges(t.edges))
+            bumpNodeCounter(t.nodes)
+            notify('Restored your autosaved network')
+            setTimeout(() => clearStatus(), 2500)
+            return true
+          }
+        }
+      } catch {
+        /* ignore corrupt autosave */
+      }
+      return false
+    }
     const fetchDefault = () => networkApi.getDefault().catch(() => networkApi.getDefault())
     fetchDefault()
       .then(({ data }) => {
         if (cancelled) return
         setTopology(data)
-        let restored = false
-        try {
-          const saved = localStorage.getItem(AUTOSAVE_KEY)
-          if (saved) {
-            const t = JSON.parse(saved) as { nodes?: NetNode[]; edges?: NetEdge[] }
-            if (t.nodes?.length) {
-              setNodes(t.nodes.map(toFlowNode))
-              setEdges(toFlowEdges(t.edges))
-              bumpNodeCounter(t.nodes)
-              restored = true
-              notify('Restored your autosaved network')
-              setTimeout(() => clearStatus(), 2500)
-            }
-          }
-        } catch {
-          /* ignore corrupt autosave */
-        }
+        const restored = restoreAutosave()
         if (!restored) {
           setNodes(data.nodes.map(toFlowNode))
           setEdges(toFlowEdges(data.edges))
           bumpNodeCounter(data.nodes)
         }
+        setLoaded(true)
       })
       .catch((err: unknown) => {
         if (cancelled) return
+        if (restoreAutosave()) {
+          notify('Offline: showing the copy saved in this browser', 'warn')
+          setLoaded(true)
+          return
+        }
         // An exception from the code above is a bug, not an outage: say which, so it is not mistaken for the server.
         const fromServer = typeof err === 'object' && err !== null && 'isAxiosError' in err
         notify(
@@ -642,7 +669,7 @@ export default function NetworkBuilderPage() {
   // Open the tutorial automatically on the very first visit
   useEffect(() => {
     try {
-      if (!localStorage.getItem(TUTORIAL_SEEN_KEY)) setShowTutorial(true)
+      if (!localStorage.getItem(TUTORIAL_SEEN_KEY) && !isShareHash(window.location.hash)) setShowTutorial(true)
     } catch {
       /* localStorage unavailable */
     }
@@ -680,7 +707,7 @@ export default function NetworkBuilderPage() {
   const syncNodeConfig = useCallback(
     (nodeId: string, config: NetworkNodeConfig) => {
       const tp = topologyRef.current
-      if (!tp) return
+      if (!tp || sandboxRef.current) return
       networkApi.updateNode(tp.id, nodeId, { config }).catch((err: unknown) => {
         const status = (err as { response?: { status?: number } })?.response?.status
         if (status === 404) {
@@ -700,6 +727,103 @@ export default function NetworkBuilderPage() {
     },
     [setNodes, setEdges, setSelectedNodeId, setSelectedEdgeId],
   )
+
+  // ── Borrowed networks (tickets, shared links) ────────────────────────────
+  const takeOwn = useCallback(() => {
+    const snapshot = serializeTopology()
+    try {
+      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot))
+    } catch {
+      /* storage blocked: the copy in memory still comes back on leave */
+    }
+    // Undo must not reach across from the borrowed network into the own one.
+    historyRef.current = { past: [], future: [] }
+    return { snapshot, difficulty: difficultyRef.current }
+  }, [serializeTopology])
+  const restoreOwn = useCallback(
+    (own: { snapshot: TopoSnapshot; difficulty: 'standard' | 'realistic' }) => {
+      applyTopology(own.snapshot)
+      setDifficultyState(own.difficulty)
+      historyRef.current = { past: [], future: [] }
+      setHistTick((t) => t + 1)
+    },
+    [applyTopology, setHistTick],
+  )
+  const { sandbox, enter, leave, keep } = useSandbox(sandboxRef, takeOwn, restoreOwn)
+  useEffect(() => {
+    difficultyRef.current = difficulty
+  }, [difficulty])
+
+  // A shared link opens once the own network is on the canvas, so leaving it has something to return to.
+  useEffect(() => {
+    const open = () => {
+      const hash = window.location.hash
+      if (!isShareHash(hash)) return
+      const known = (type: string) => Object.hasOwn(DEVICE_META, type)
+      const read = hash.startsWith(STORED_PREFIX)
+        ? shares.get(hash.slice(STORED_PREFIX.length)).then(({ data }) => checkShared(data, known))
+        : readShare(hash, known)
+      read
+        .then((shared) => {
+          enter({ kind: 'shared', name: shared.name })
+          applyTopology(shared)
+          setDifficultyState(shared.difficulty)
+          bumpNodeCounter(shared.nodes)
+          history.replaceState(history.state, '', window.location.pathname)
+          setTimeout(() => frameNetworkRef.current(500), 80)
+        })
+        .catch((err: { response?: { status?: number }; request?: unknown }) => {
+          const gone = err.response?.status === 404
+          const offline = !err.response && err.request
+          notify(
+            gone
+              ? 'This link was deleted or has expired'
+              : offline || err.response
+                ? 'The shared network could not be loaded. Check the connection and open the link again'
+                : 'This link is damaged or incomplete, so no network could be opened',
+            'error',
+          )
+        })
+    }
+    if (!loaded) return
+    // The canvas state is applied a tick after the load; the snapshot taken on enter must contain it.
+    const resumeTicket = () => {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(TICKET_KEY) ?? 'null') as
+          | { sandbox: Extract<Sandbox, { kind: 'challenge' }>; nodes: NetNode[]; edges: NetEdge[] }
+          | null
+        if (!saved || sandboxRef.current || isShareHash(window.location.hash)) return
+        enter(saved.sandbox)
+        applyTopology(saved)
+        bumpNodeCounter(saved.nodes)
+      } catch {
+        /* a damaged entry just means no ticket to resume */
+      }
+    }
+    const timer = setTimeout(() => {
+      resumeTicket()
+      open()
+    }, 100)
+    window.addEventListener('hashchange', open)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('hashchange', open)
+    }
+  }, [loaded, enter, applyTopology, notify])
+
+  useEffect(() => {
+    if (sandbox?.kind === 'shared') sessionStorage.removeItem(TICKET_KEY)
+    if (sandbox?.kind !== 'challenge') return
+    // Written a moment late: right after entering, the canvas still shows the own network.
+    const timer = setTimeout(() => {
+      try {
+        sessionStorage.setItem(TICKET_KEY, JSON.stringify({ sandbox, ...serializeTopology() }))
+      } catch {
+        /* storage full or blocked: the ticket just will not survive a reload */
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [sandbox, nodes, edges, serializeTopology])
 
   // Capture the CURRENT state before a user-initiated structural change
   const pushHistory = useCallback(() => {
@@ -807,14 +931,14 @@ export default function NetworkBuilderPage() {
   useEffect(() => {
     const iv = setInterval(() => {
       try {
-        if (nodesRef.current.length)
+        if (nodesRef.current.length && !sandboxRef.current)
           localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeTopology()))
       } catch {
         /* quota / unavailable */
       }
     }, 4000)
     return () => clearInterval(iv)
-  }, [serializeTopology])
+  }, [serializeTopology, sandboxRef])
 
   // ── Animation engine (recursive setTimeout for variable speed) ─────────────
 
@@ -1884,6 +2008,21 @@ export default function NetworkBuilderPage() {
     [traceResult, clearTrace, setSelectedEdgeId, setSelectedNodeId],
   )
 
+  // React Flow selects a focused device on Enter but never calls onNodeClick, so the settings stayed shut.
+  const onCanvasKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      const node = e.target as HTMLElement
+      const id = node.dataset.id
+      if ((e.key !== 'Enter' && e.key !== ' ') || !id || !node.classList.contains('react-flow__node')) return
+      if (traceResult) clearTrace()
+      setSelectedEdgeId(null)
+      setSelectedNodeId(id)
+      // The settings come after the whole canvas in tab order; take the focus there.
+      setTimeout(() => document.querySelector<HTMLElement>('[data-inspector] button, [data-inspector] input')?.focus(), 80)
+    },
+    [traceResult, clearTrace, setSelectedEdgeId, setSelectedNodeId],
+  )
+
   const onEdgeClick = useCallback(
     (_: React.MouseEvent, edge: Edge) => {
       if (traceResult) clearTrace()
@@ -2099,6 +2238,10 @@ export default function NetworkBuilderPage() {
   // server's anonymous workspace is one shared "local" owner and a visitor's network is nobody else's business.
   const handleSave = useCallback(async () => {
     if (saveState === 'saving') return
+    if (sandboxRef.current) {
+      notify('This network is borrowed. Choose "Keep as mine" first, or leave it.', 'warn')
+      return
+    }
     if (user && !topology) return
     setSaving(true)
     setSaveState('saving')
@@ -2193,6 +2336,114 @@ export default function NetworkBuilderPage() {
   }, [setNodes, setEdges, clearTrace, pushHistory, setSelectedNodeId, setSelectedEdgeId, notify])
 
   const [showExamples, setShowExamples] = useState(false)
+  const [showTickets, setShowTickets] = useState(false)
+  const [showShare, setShowShare] = useState(false)
+  const [terminalId, setTerminalId] = useState<string | null>(null)
+  const sessions = useRef(new Map<string, Session>())
+  const [checking, setChecking] = useState(false)
+  const [checkResult, setCheckResult] = useState<CheckResult | null>(null)
+  useEffect(() => {
+    frameNetworkRef.current = frameNetwork
+  }, [frameNetwork])
+
+  // The network as it stands on the canvas, for the stateless simulation endpoints.
+  const networkPayload = useCallback(
+    () => ({
+      nodes: serializeTopology().nodes,
+      edges: serializeTopology().edges,
+      unpoweredNodeIds: nodesRef.current.filter((n) => (n.data as NetworkNodeData).config.gridOff).map((n) => n.id),
+    }),
+    [serializeTopology],
+  )
+
+  const animateShell = useCallback(
+    (flight: ShellFlight) =>
+      new Promise<void>((resolve) => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return resolve()
+        const color = !flight.ok || flight.kind === 'error' ? '#ef6b5f' : flight.kind === 'arp' ? '#e0b040' : flight.kind === 'reply' ? '#5ec27f' : '#7fd1ae'
+        // A paused canvas would never finish the packet; the terminal must not hang on it.
+        const fallback = setTimeout(resolve, 6000)
+        const done = () => {
+          clearTimeout(fallback)
+          resolve()
+        }
+        spawnAgent(flight.path, flight.edgePath, color, flight.label, undefined, done, done)
+        const launched = flightsRef.current.at(-1)
+        if (launched) launched.family = undefined
+      }),
+    [spawnAgent],
+  )
+
+  const openTerminal = useCallback(
+    (nodeId: string) => {
+      clearTrace()
+      setSelectedNodeId(null)
+      setSelectedEdgeId(null)
+      setTerminalId(nodeId)
+      // Frame the device and its neighbourhood in the part of the canvas the terminal leaves free.
+      const near = new Set([nodeId])
+      for (let hop = 0; hop < 3; hop++) {
+        for (const e of edgesRef.current) {
+          if (near.has(e.source)) near.add(e.target)
+          else if (near.has(e.target)) near.add(e.source)
+        }
+      }
+      void flowRef.current?.fitView({ nodes: [...near].map((id) => ({ id })), padding: window.matchMedia('(max-height: 500px)').matches
+          ? { left: '2%', right: '62%', y: '6%' }
+          : { top: '12%', bottom: '50%', x: '4%' }, maxZoom: 1, duration: 300 })
+    },
+    [clearTrace, setSelectedNodeId, setSelectedEdgeId],
+  )
+
+  const openTicket = useCallback(
+    (key: string) => {
+      simulate
+        .challenge(key)
+        .then(({ data }) => {
+          clearTrace()
+          setTerminalId(null)
+          sessions.current.clear()
+          setCheckResult(null)
+          setShowTickets(false)
+          enter({ kind: 'challenge', key, name: data.name, story: data.story, goals: data.goals as unknown as string[] })
+          applyTopology(data)
+          setDifficultyState('standard')
+          bumpNodeCounter(data.nodes)
+          // Below the ticket card, not behind it.
+          setTimeout(() => void flowRef.current?.fitView({ padding: { top: '38%', bottom: '6%', x: '4%' }, maxZoom: 1, duration: 500 }), 120)
+        })
+        .catch(() => notify('The ticket could not be loaded', 'error'))
+    },
+    [clearTrace, enter, applyTopology, notify],
+  )
+
+  const checkTicket = useCallback(() => {
+    const current = sandboxRef.current
+    if (current?.kind !== 'challenge') return
+    setChecking(true)
+    simulate
+      .check(current.key, networkPayload())
+      .then(({ data }) => {
+        setCheckResult(data)
+        if (data.solved) markSolved(current.key)
+      })
+      .catch(() => notify('The check could not run', 'error'))
+      .finally(() => setChecking(false))
+  }, [networkPayload, notify])
+
+  const closeSandbox = useCallback(
+    (how: () => void) => {
+      clearTrace()
+      setTerminalId(null)
+      sessions.current.clear()
+      setCheckResult(null)
+      setSelectedNodeId(null)
+      setSelectedEdgeId(null)
+      how()
+      setTimeout(() => frameNetworkRef.current(500), 80)
+    },
+    [clearTrace, setSelectedNodeId, setSelectedEdgeId],
+  )
   // Replaces the canvas with a ready-made network; pushHistory first so Undo brings the previous one back.
   const handleLoadExample = useCallback(
     (example: ExampleInfo) => {
@@ -2288,12 +2539,15 @@ export default function NetworkBuilderPage() {
           setShowVersions={setShowVersions}
           setShowTutorial={setShowTutorial}
           setShowExamples={setShowExamples}
+          onOpenTickets={() => setShowTickets(true)}
+          onShare={() => setShowShare(true)}
         />
 
         {/* Packet Sender toolbar */}
         <PacketSender
           nodes={allNetNodes}
           topologyId={topology?.id}
+          unsaved={!!sandbox}
           currentEdges={edges}
           forceOpen={showTutorial || guidedActive}
           onTraceResult={handleTraceResult}
@@ -2388,6 +2642,7 @@ export default function NetworkBuilderPage() {
               onEdgesDelete={onElementsDeleted}
               onNodeDragStart={onNodeDragStart}
               onNodeClick={onNodeClick}
+              onKeyDown={onCanvasKeyDown}
               onEdgeClick={onEdgeClick}
               onPaneClick={onPaneClick}
               onDrop={onDrop}
@@ -2431,7 +2686,7 @@ export default function NetworkBuilderPage() {
               <PacketFlightLayer
                 flights={flightsRef.current}
                 version={flightVersion}
-                enabled={enabledProtocols}
+                enabled={terminalId ? NO_AMBIENT : enabledProtocols}
               />
             </ReactFlow>
 
@@ -2450,7 +2705,7 @@ export default function NetworkBuilderPage() {
             />
 
             {/* Design-validation "problems" panel */}
-            {showValidation && (
+            {showValidation && !sandbox && (
               <ValidationPanel
                 topologyId={topology?.id}
                 onClose={() => setShowValidation(false)}
@@ -2467,7 +2722,7 @@ export default function NetworkBuilderPage() {
             )}
 
             {/* Per-device control-plane / operational state */}
-            {showState && (
+            {showState && !sandbox && (
               <DeviceStatePanel
                 topologyId={topology?.id}
                 nodeId={selectedNodeId}
@@ -2479,8 +2734,51 @@ export default function NetworkBuilderPage() {
               <ExamplesDialog onLoad={handleLoadExample} onClose={() => setShowExamples(false)} />
             )}
 
+            {sandbox && (
+              <SandboxBar
+                key={sandbox.kind === 'challenge' ? sandbox.key : 'shared'}
+                sandbox={sandbox}
+                checking={checking}
+                compact={!!terminalId}
+                result={checkResult}
+                onCheck={checkTicket}
+                onRestart={() => sandbox.kind === 'challenge' && openTicket(sandbox.key)}
+                onKeep={() => {
+                  sessionStorage.removeItem(TICKET_KEY)
+                  closeSandbox(keep)
+                }}
+                onLeave={() => {
+                  sessionStorage.removeItem(TICKET_KEY)
+                  closeSandbox(leave)
+                }}
+              />
+            )}
+            {showTickets && <ChallengesDialog onOpen={openTicket} onClose={() => setShowTickets(false)} />}
+            {showShare && (
+              <ShareDialog
+                network={{
+                  name: sandbox?.name ?? topology?.name ?? 'Shared network',
+                  difficulty,
+                  ...serializeTopology(),
+                }}
+                onClose={() => setShowShare(false)}
+              />
+            )}
+            {terminalId && allNetNodes.some((n) => n.id === terminalId) && (
+              <TerminalPanel
+                nodeId={terminalId}
+                name={nodeName(terminalId)}
+                windows={['pc', 'laptop', 'server'].includes(allNetNodes.find((n) => n.id === terminalId)!.type)}
+                targets={allNetNodes.filter((n) => n.id !== terminalId && n.config.interfaces?.some((i) => i.ipAddress)).map((n) => n.config.hostname ?? n.label)}
+                sessions={sessions}
+                getNetwork={networkPayload}
+                animate={animateShell}
+                onClose={() => setTerminalId(null)}
+              />
+            )}
+
             {/* Snapshot history */}
-            {showVersions && (
+            {showVersions && !sandbox && (
               <VersionsPanel
                 topologyId={topology?.id}
                 onClose={() => setShowVersions(false)}
@@ -2498,6 +2796,7 @@ export default function NetworkBuilderPage() {
           </div>
 
           <BuilderInspector
+            onOpenTerminal={openTerminal}
             analyzer={analyzer}
             applyFreeze={applyFreeze}
             traceResult={traceResult}

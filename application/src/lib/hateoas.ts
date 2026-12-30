@@ -47,6 +47,7 @@ export function apiRootLinks(): Links {
     info: { href: `${API_BASE}/info` },
     networks: { href: `${API_BASE}/networks` },
     packets: { href: `${API_BASE}/packets` },
+    shares: { href: `${API_BASE}/shares` },
     capture: { href: `${API_BASE}/capture` },
     cidr: { href: `${API_BASE}/cidr` },
     auth: { href: '/auth/me' },

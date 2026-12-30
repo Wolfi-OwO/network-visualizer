@@ -65,6 +65,13 @@ export default function ResizablePanel({ children, onBackdropClick }: ResizableP
       />
       <div
         // A bottom sheet on phones: it keeps part of the canvas in view and sits where the thumb is.
+        data-inspector
+        // Escape closes the panel and hands the focus back to the device it belongs to.
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return
+          onBackdropClick?.()
+          document.querySelector<HTMLElement>('.react-flow__node.selected')?.focus()
+        }}
         className="panel-in max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-[72dvh] max-md:overflow-hidden max-md:rounded-t-2xl max-md:border-t max-md:border-[var(--border-strong)] md:relative shrink-0 md:h-full md:w-[var(--panel-w)]"
         style={{ ['--panel-w' as string]: `min(${width}px, calc(100% - 1rem))` }}
       >

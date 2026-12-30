@@ -152,7 +152,7 @@ function Traffic({ hop, linked, skip }: { hop: Hop; linked: boolean; skip?: stri
     >
       <circle r="9" fill={f.color} opacity="0.18" />
       <circle r="3.5" fill={f.color} />
-      <text y="-11" textAnchor="middle" fontSize="10" fill={f.color} className="font-mono">
+      <text y="-11" textAnchor="middle" fontSize="11" fill={f.color} className="font-mono">
         {f.name}
       </text>
     </g>
@@ -198,7 +198,7 @@ function Device({ node, order }: { node: Point; order: number }) {
         >
           {node.label}
         </text>
-        <text x="45" y="33" fontSize="10" fill="var(--text-muted)" className="nv-sub font-mono">
+        <text x="45" y="33" fontSize="11" fill="var(--text-muted)" className="nv-sub font-mono">
           {node.sub}
         </text>
         <circle cx={HALF_W * 2 - 9} cy="9" r="2.5" fill="var(--live)" />
@@ -230,7 +230,7 @@ function NetworkCanvas({ linked }: { linked: boolean }) {
             stroke="var(--accent-2)"
             strokeOpacity="0.22"
           />
-          <text x="314" y={v.y + 18} fontSize="10" fill="var(--accent-2)" className="font-mono">
+          <text x="314" y={v.y + 18} fontSize="11" fill="var(--accent-2)" className="font-mono">
             {v.name}
           </text>
         </g>
@@ -334,7 +334,7 @@ function PhoneCanvas({ linked }: { linked: boolean }) {
               <text
                 y="33"
                 textAnchor="middle"
-                fontSize="10.5"
+                fontSize="11"
                 fill="var(--text-secondary)"
                 stroke="var(--bg-950)"
                 strokeWidth="5"

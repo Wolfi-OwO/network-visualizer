@@ -101,6 +101,9 @@ function ResultRow({
   )
 }
 
+/** Shown when a request got no answer at all. */
+const UNREACHABLE = 'Could not reach the server. Check your connection and try again.'
+
 export default function CIDRCalculatorPage() {
   const [state, dispatch] = useReducer(cidrReducer, initialCidrState)
   const {
@@ -130,8 +133,8 @@ export default function CIDRCalculatorPage() {
         dispatch({ type: 'set', key: 'result', value: data })
       } catch (e: unknown) {
         const msg =
-          (e as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-          'Invalid CIDR notation'
+          (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+          UNREACHABLE
         dispatch({ type: 'set', key: 'error', value: msg })
       } finally {
         dispatch({ type: 'set', key: 'loading', value: false })
@@ -154,7 +157,8 @@ export default function CIDRCalculatorPage() {
       dispatch({ type: 'patch', values: { subnets: data.items, showSubnets: true } })
     } catch (e: unknown) {
       const msg =
-        (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed'
+        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        UNREACHABLE
       dispatch({ type: 'set', key: 'error', value: msg })
     } finally {
       dispatch({ type: 'set', key: 'subnetLoading', value: false })
@@ -168,7 +172,8 @@ export default function CIDRCalculatorPage() {
       dispatch({ type: 'set', key: 'supernetResult', value: data })
     } catch (e: unknown) {
       const msg =
-        (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed'
+        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        UNREACHABLE
       dispatch({ type: 'set', key: 'error', value: msg })
     }
   }, [supernetInputs])
@@ -184,7 +189,7 @@ export default function CIDRCalculatorPage() {
         </span>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 3xl:flex 3xl:items-start 3xl:gap-10 3xl:space-y-0">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 3xl:mx-auto 3xl:flex 3xl:w-full 3xl:max-w-[110rem] 3xl:items-start 3xl:gap-10 3xl:space-y-0">
         <div className="min-w-0 space-y-4 3xl:flex-1">
           {/* Input section */}
           <div className="card p-4 space-y-3">

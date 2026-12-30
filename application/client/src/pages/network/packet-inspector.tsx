@@ -95,7 +95,7 @@ export default function PacketInspector({
           className={[
             'flex items-center gap-1 px-2 py-1 rounded text-xs font-medium transition-colors',
             frozen
-              ? 'bg-[var(--green)] text-white'
+              ? 'bg-[var(--green)] text-[var(--bg-950)]'
               : 'bg-[var(--bg-800)] text-[var(--text-muted)] hover:text-[var(--text-primary)]',
           ].join(' ')}
         >

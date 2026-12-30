@@ -4,6 +4,7 @@ import { Send, ChevronDown, Zap, Gauge, Pause, Play, ArrowRight } from 'lucide-r
 import type { NetworkNode, NetworkEdge } from '../../types/index.ts'
 import type { Edge } from '@xyflow/react'
 import type { TraceResult } from '../../lib/api/index.ts'
+import { simulate } from '../../lib/api/simulate.ts'
 import type { PacketEdgeData } from './packet-edge.tsx'
 import { send as sendApi, network as networkApi } from '../../lib/api/index.ts'
 import SelectMenu from '../../components/core/select-menu.tsx'
@@ -32,6 +33,8 @@ const SPEED_PRESETS = [
 interface PacketSenderProps {
   nodes: NetworkNode[]
   topologyId?: string
+  /** A borrowed network (ticket, shared link): trace it as it stands and save nothing. */
+  unsaved?: boolean
   currentEdges: Edge<PacketEdgeData>[]
   forceOpen?: boolean
   onTraceResult: (result: TraceResult) => void
@@ -52,6 +55,7 @@ function stripGridOff<T extends { gridOff?: boolean }>(config: T): T {
 export default function PacketSender({
   nodes,
   topologyId,
+  unsaved,
   currentEdges,
   forceOpen = false,
   onTraceResult,
@@ -86,7 +90,7 @@ export default function PacketSender({
 
     try {
       // Sync current local topology to backend before tracing so new nodes are visible
-      if (topologyId) {
+      if (topologyId && !unsaved) {
         const netNodes = nodes.map((n) => ({
           id: n.id,
           type: n.type,
@@ -105,19 +109,25 @@ export default function PacketSender({
         await networkApi.update(topologyId, { nodes: netNodes, edges: netEdges })
       }
 
-      const { data } = await sendApi.trace({
+      const request = {
         srcNodeId: srcId,
         dstNodeId: dstId,
         protocol,
         dstPort: dstPort ? parseInt(dstPort) : undefined,
         ttl: parseInt(ttl) || 64,
         unpoweredNodeIds: nodes.filter((n) => n.config.gridOff).map((n) => n.id),
-        topologyId,
-      })
+      }
+      const { data } = unsaved
+        ? await simulate.trace({
+            ...request,
+            nodes: nodes.map((n) => ({ ...n, config: stripGridOff(n.config) })),
+            edges: currentEdges.map(toNetEdge),
+          })
+        : await sendApi.trace({ ...request, topologyId })
       onTraceResult(data)
     } catch (e: unknown) {
       const msg =
-        (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Trace failed'
+        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Trace failed'
       setError(msg)
     } finally {
       setLoading(false)

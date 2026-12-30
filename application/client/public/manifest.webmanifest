@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "NetViz network simulator",
+  "short_name": "NetViz",
+  "description": "Build a network, send packets through it and repair broken ones.",
+  "start_url": "/network",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f1110",
+  "theme_color": "#0b0d0e",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

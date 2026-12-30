@@ -80,6 +80,7 @@ export default function DeviceStatePanel({
   const empty =
     report &&
     !report.arp &&
+    !report.ndp &&
     !report.macTable &&
     !report.dhcpLeases &&
     !report.ospfNeighbors &&
@@ -195,6 +196,29 @@ export default function DeviceStatePanel({
                   <th className={th}>Type</th>
                 </tr>
                 {report.arp.map((a, i) => (
+                  <tr key={i}>
+                    <td className={td}>{a.ip}</td>
+                    <td className={td}>{a.mac}</td>
+                    <td className={td}>{a.iface}</td>
+                    <td className={td}>{a.type}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Section>
+        )}
+
+        {report?.ndp && report.ndp.length > 0 && (
+          <Section title="IPv6 neighbors" cmd="show ipv6 neighbors">
+            <table>
+              <tbody>
+                <tr>
+                  <th className={th}>Address</th>
+                  <th className={th}>MAC</th>
+                  <th className={th}>Interface</th>
+                  <th className={th}>Type</th>
+                </tr>
+                {report.ndp.map((a, i) => (
                   <tr key={i}>
                     <td className={td}>{a.ip}</td>
                     <td className={td}>{a.mac}</td>

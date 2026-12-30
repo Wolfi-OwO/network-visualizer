@@ -4,6 +4,17 @@ import type { RoutingTableEntry, NetworkInterface } from '../../types/index.ts'
 
 import { Field, TinyInput } from './panel-fields.tsx'
 
+// The mask and the prefix length say the same thing, and the engine reads the prefix first, so editing one
+// has to rewrite the other or the edit is silently ignored.
+const prefixOfMask = (mask: string): number | null => {
+  const parts = mask.split('.').map(Number)
+  if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) return null
+  const bits = parts.map((p) => p.toString(2).padStart(8, '0')).join('')
+  return /^1*0*$/.test(bits) ? bits.indexOf('0') === -1 ? 32 : bits.indexOf('0') : null
+}
+const maskOfPrefix = (n: number): string =>
+  [0, 8, 16, 24].map((s) => (n >= s + 8 ? 255 : n <= s ? 0 : 256 - 2 ** (8 - (n - s)))).join('.')
+
 // ── Interface row ────────────────────────────────────────────────────────────
 export function InterfaceRow({
   iface,
@@ -16,6 +27,15 @@ export function InterfaceRow({
 }) {
   const [open, setOpen] = useState(false)
   const upd = (k: keyof NetworkInterface, v: string) => onUpdate({ ...iface, [k]: v })
+  const setMask = (mask: string) => {
+    const n = prefixOfMask(mask)
+    onUpdate({ ...iface, subnetMask: mask, cidr: n === null ? undefined : `/${n}` })
+  }
+  const setCidr = (cidr: string) => {
+    const n = Number(cidr.replace('/', ''))
+    const valid = cidr.replace('/', '') !== '' && Number.isInteger(n) && n >= 0 && n <= 32
+    onUpdate({ ...iface, cidr, ...(valid ? { subnetMask: maskOfPrefix(n) } : {}) })
+  }
 
   return (
     <div className="card p-0 overflow-hidden">
@@ -66,15 +86,29 @@ export function InterfaceRow({
             <Field compact label="Mask">
               <TinyInput
                 value={iface.subnetMask ?? ''}
-                onChange={(v) => upd('subnetMask', v)}
+                onChange={setMask}
                 placeholder="255.255.255.0"
               />
             </Field>
             <Field compact label="CIDR">
               <TinyInput
                 value={iface.cidr ?? ''}
-                onChange={(v) => upd('cidr', v)}
+                onChange={setCidr}
                 placeholder="/24"
+              />
+            </Field>
+            <Field compact label="IPv6">
+              <TinyInput
+                value={iface.ipv6 ?? ''}
+                onChange={(v) => upd('ipv6', v.trim())}
+                placeholder="2001:db8:1::1/64"
+              />
+            </Field>
+            <Field compact label="GW v6">
+              <TinyInput
+                value={iface.ipv6Gateway ?? ''}
+                onChange={(v) => upd('ipv6Gateway', v.trim())}
+                placeholder="from router"
               />
             </Field>
             <Field compact label="Speed">

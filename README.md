@@ -60,11 +60,17 @@ Build topologies with drag-and-drop, watch live packets flow hop-by-hop, inspect
 - **Send-a-packet trace**: hop-by-hop path with routing (longest-prefix match), **firewall ACLs** (ingress/egress + implicit deny), **NAT** at the Internet edge, **TTL**, **VLAN isolation** and **subnet segmentation** enforcement, plus clear block reasons.
 - **Resizable inspector**, **Undo/Redo** (`Ctrl+Z` / `Ctrl+Shift+Z`) and **autosave** to local storage.
 - **Guided build tutorial** that teaches the whole workflow step-by-step.
+- **Device command line** — `ping`, `tracert`, `ipconfig`, `arp -a` and `ndp -a` on a PC, server or router, with the packets moving on the canvas and the session downloadable as `.pcap`.
+- **Fix-the-network tickets** — six broken networks (subnet mask, gateway, duplicate address, firewall rule, route, IPv6), checked automatically.
+- **Share by link** — a short link to a copy stored on the server (deletable; you pick when it expires: up to 90 days without an account, longer or never when signed in), or a long link that carries the network itself and stores nothing. No account needed to open either.
+- **IPv6** next to IPv4: link-local and router-advertised (SLAAC) addresses, neighbor discovery, `ping -6`. IPv6 routes between routers are assumed to be learned dynamically.
+- **Installable (PWA)**: the app opens offline and offers a reload when a new version is out.
 
 ### Packet Capture (Wireshark-style)
 
 ![Packet capture — live SSE stream, protocol filters, hex dump](organizational/screenshots/page/packet-capture.png)
 
+- Download any capture as **`.pcap`** and open it in Wireshark.
 - Live packet stream over **Server-Sent Events**, protocol tree, hex dump, statistics. The list is virtualised and batched, so captures of tens of thousands of packets stay smooth; scrolling up pauses auto-scroll and returning to the bottom resumes it.
 - **16+ protocols** generated realistically (HTTP, TLS, DNS, mDNS, DHCP, ARP, ICMP, TCP, UDP, STP, NTP, LLDP, SNMP, OSPF, SSDP, SIP) with **per-protocol on/off toggles**.
 
