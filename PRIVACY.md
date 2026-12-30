@@ -161,6 +161,7 @@ Ein Teil dieser Rechte lässt sich bereits selbst ausüben, ohne Anfrage per Ema
 - `netviz_guest` — ordnet Besuchern ohne Konto ihre eigenen Netzwerke zu (httpOnly, SameSite=Lax). Gespeichert wird nur ein Hash der Kennung. Cookie und Gast-Netzwerke werden 90 Tage nach dem letzten Besuch gelöscht; die Löschung des Cookies beendet den Zugriff sofort.
 - **Speicher im Browser** (ohne Personenbezug am Server): Arbeitskopie des Netzwerks, gelöste Reparatur-Aufgaben und, als installierbare App, die Programmdateien im Service-Worker-Cache. Antworten der API werden dort nicht gespeichert.
 - **Teilen-Links** enthalten das ganze Netzwerk im Adressteil nach dem `#`. Dieser Teil wird nicht an den Server gesendet und dort nicht gespeichert; wer den Link hat, sieht alle Namen und Adressen darin.
+- **Kurze Teilen-Links** entstehen nur auf Knopfdruck: Eine Kopie des Netzwerks (mit allen Namen und Adressen darin) wird auf dem Server gespeichert, dem Konto bzw. Gast-Cookie zugeordnet, und ist für jede Person mit dem Link lesbar. Sie wird 90 Tage nach dem letzten Aufruf gelöscht, lässt sich im Teilen-Dialog jederzeit löschen, ist im Datenexport enthalten und wird mit dem Konto gelöscht.
 
 ### Optional (mit Zustimmung)
 

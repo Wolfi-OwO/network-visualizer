@@ -46,7 +46,8 @@ import TerminalPanel, { type Session } from './terminal-panel.tsx'
 import { useSandbox, type Sandbox } from './use-sandbox.ts'
 import { markSolved } from './solved-challenges.ts'
 import { simulate, type CheckResult, type ShellFlight } from '../../lib/api/simulate.ts'
-import { readShare, SHARE_PREFIX } from '../../lib/share.ts'
+import { checkShared, isShareHash, readShare, STORED_PREFIX } from '../../lib/share.ts'
+import { shares } from '../../lib/api/shares.ts'
 import { network as networkApi } from '../../lib/api/index.ts'
 import { nodeTypes, type NetworkNodeData, type NodeHighlight } from './custom-nodes.tsx'
 import { DEVICE_META, isDhcpClient, meta } from './device-catalog.tsx'
@@ -666,7 +667,7 @@ export default function NetworkBuilderPage() {
   // Open the tutorial automatically on the very first visit
   useEffect(() => {
     try {
-      if (!localStorage.getItem(TUTORIAL_SEEN_KEY) && !window.location.hash.startsWith(SHARE_PREFIX)) setShowTutorial(true)
+      if (!localStorage.getItem(TUTORIAL_SEEN_KEY) && !isShareHash(window.location.hash)) setShowTutorial(true)
     } catch {
       /* localStorage unavailable */
     }
@@ -755,8 +756,12 @@ export default function NetworkBuilderPage() {
   useEffect(() => {
     const open = () => {
       const hash = window.location.hash
-      if (!hash.startsWith(SHARE_PREFIX)) return
-      readShare(hash, (type) => Object.hasOwn(DEVICE_META, type))
+      if (!isShareHash(hash)) return
+      const known = (type: string) => Object.hasOwn(DEVICE_META, type)
+      const read = hash.startsWith(STORED_PREFIX)
+        ? shares.get(hash.slice(STORED_PREFIX.length)).then(({ data }) => checkShared(data, known))
+        : readShare(hash, known)
+      read
         .then((shared) => {
           enter({ kind: 'shared', name: shared.name })
           applyTopology(shared)
@@ -765,7 +770,18 @@ export default function NetworkBuilderPage() {
           history.replaceState(history.state, '', window.location.pathname)
           setTimeout(() => frameNetworkRef.current(500), 80)
         })
-        .catch(() => notify('This link is damaged or incomplete, so no network could be opened', 'error'))
+        .catch((err: { response?: { status?: number }; request?: unknown }) => {
+          const gone = err.response?.status === 404
+          const offline = !err.response && err.request
+          notify(
+            gone
+              ? 'This link was deleted or has expired'
+              : offline || err.response
+                ? 'The shared network could not be loaded. Check the connection and open the link again'
+                : 'This link is damaged or incomplete, so no network could be opened',
+            'error',
+          )
+        })
     }
     if (!loaded) return
     // The canvas state is applied a tick after the load; the snapshot taken on enter must contain it.

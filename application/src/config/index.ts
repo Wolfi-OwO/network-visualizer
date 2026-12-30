@@ -50,6 +50,8 @@ export const config = {
   maxStreams: Number(process.env.MAX_STREAMS) || 2000,
   apiRateLimit: Number(process.env.API_RATE_LIMIT) || 1000,
   // A guest's networks are deleted this long after their last visit.
+  /** A share link nobody opens for this long is deleted. */
+  shareRetentionDays: Number(process.env.SHARE_RETENTION_DAYS) || 90,
   guestRetentionDays: Number(process.env.GUEST_RETENTION_DAYS) || 90,
   auditRetentionDays: Number(process.env.AUDIT_RETENTION_DAYS) || 90,
   oauth: {

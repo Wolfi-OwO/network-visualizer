@@ -1,30 +1,82 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy } from 'lucide-react'
-import { shareUrl, type SharedNetwork } from '../../lib/share.ts'
+import { Check, Copy, Link2, Trash2 } from 'lucide-react'
+import { shares, type ShareLink } from '../../lib/api/shares.ts'
+import { shareUrl, storedUrl, type SharedNetwork } from '../../lib/share.ts'
 import Dialog from './dialog.tsx'
+
+const touch = '[@media(pointer:coarse)]:min-h-11'
+const day = (at: string | number) => new Date(at).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' })
+const serverMessage = (err: unknown, fallback: string) =>
+  (err as { response?: { data?: { message?: string } } }).response?.data?.message ?? fallback
 
 export default function ShareDialog({ network, onClose }: { network: SharedNetwork; onClose: () => void }) {
   const [url, setUrl] = useState('')
-  const [state, setState] = useState<'idle' | 'copied' | 'manual' | 'failed'>('idle')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [links, setLinks] = useState<ShareLink[]>([])
+  const [confirming, setConfirming] = useState('')
 
   useEffect(() => {
     let live = true
-    shareUrl(network)
-      .then((u) => live && setUrl(u))
-      .catch(() => live && setState('failed'))
+    shares
+      .list()
+      .then(({ data }) => live && setLinks(data.items))
+      // Without the list the dialog still makes links, so this stays quiet.
+      .catch(() => {})
     return () => {
       live = false
     }
-    // The link is a snapshot of the canvas at the moment the dialog opened.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const copy = async () => {
+  const show = (next: string) => {
+    setUrl(next)
+    setCopied(false)
+    setNote('')
+  }
+
+  const createShort = async () => {
+    setBusy(true)
+    setNote('')
     try {
-      await navigator.clipboard.writeText(url)
-      setState('copied')
+      const { data } = await shares.create(network)
+      show(storedUrl(data.id))
+      setLinks((all) => [data, ...all])
+    } catch (err) {
+      setNote(serverMessage(err, 'No short link was made. Check the connection, or use a link that stores nothing.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const createLong = async () => {
+    try {
+      const long = await shareUrl(network)
+      show(long)
+      if (long.length > 8000) setNote(`${long.length.toLocaleString('en')} characters. Some chat apps cut links this long.`)
     } catch {
-      setState('manual')
+      setNote('This browser cannot build that link. Use a short link instead.')
+    }
+  }
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+    } catch {
+      setUrl(text)
+      setNote('Copying was blocked. Select the link and copy it by hand.')
+    }
+  }
+
+  const remove = async (id: string) => {
+    if (confirming !== id) return setConfirming(id)
+    try {
+      await shares.remove(id)
+      setLinks((all) => all.filter((l) => l.id !== id))
+      if (url === storedUrl(id)) show('')
+    } catch (err) {
+      setNote(serverMessage(err, 'The link was not deleted. Try again.'))
     }
   }
 
@@ -32,25 +84,60 @@ export default function ShareDialog({ network, onClose }: { network: SharedNetwo
     <Dialog
       title="Share this network"
       onClose={onClose}
-      intro="The whole network is packed into the link. Anyone who has it can open it without an account, and nothing is stored on the server. It includes every address and name on the canvas."
+      intro="Anyone with the link can open a copy of the canvas as it is now, without an account. It includes every address and name."
     >
-      {state === 'failed' ? (
-        <p className="text-xs text-[var(--red)]">This browser cannot build the link. Update it and try again.</p>
+      {url ? (
+        <div className="flex gap-2">
+          <input className={`input min-w-0 flex-1 font-mono text-xs ${touch}`} readOnly value={url} aria-label="Link to this network" onFocus={(e) => e.target.select()} />
+          <button type="button" className={`btn-primary shrink-0 ${touch}`} onClick={() => copy(url)}>
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+            {copied ? 'Copied' : 'Copy link'}
+          </button>
+        </div>
       ) : (
         <>
-          <div className="flex gap-2">
-            <input className="input min-w-0 flex-1 font-mono text-xs" readOnly value={url} aria-label="Link to this network" onFocus={(e) => e.target.select()} />
-            <button type="button" className="btn-primary shrink-0" onClick={copy} disabled={!url}>
-              {state === 'copied' ? <Check size={13} /> : <Copy size={13} />}
-              {state === 'copied' ? 'Copied' : 'Copy link'}
+          <button type="button" className={`btn-primary ${touch}`} onClick={createShort} disabled={busy}>
+            <Link2 size={13} />
+            {busy ? 'Saving…' : 'Create short link'}
+          </button>
+          <p className="mt-2 text-xs text-[var(--text-muted)]">
+            The copy is saved on the server and deleted after 90 days without a visit.{' '}
+            <button type="button" className={`underline underline-offset-2 hover:text-[var(--text-primary)] ${touch}`} onClick={createLong}>
+              Make a long link that stores nothing
             </button>
-          </div>
-          <p className="mt-2 text-xs text-[var(--text-muted)]" role="status">
-            {state === 'manual' && 'Copying was blocked. Select the link and copy it by hand. '}
-            {url && `${url.length.toLocaleString('en')} characters.`}
-            {url.length > 8000 && ' Some chat apps cut links this long; send it by mail or as a file.'}
           </p>
         </>
+      )}
+      <p className="mt-2 text-xs text-[var(--yellow)] empty:hidden" role="status">
+        {note}
+      </p>
+
+      {links.length > 0 && (
+        <section className="mt-4 border-t border-[var(--border)] pt-3">
+          <h3 className="mb-1 text-xs font-semibold text-[var(--text-primary)]">Your short links</h3>
+          <ul className="max-h-48 overflow-auto">
+            {links.map((l) => (
+              <li key={l.id} className="flex items-center gap-2 py-1 text-xs">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[var(--text-primary)]">{l.name}</span>
+                  <span className="block text-[var(--text-muted)] tabular-nums">Made {day(l.createdAt)}</span>
+                </span>
+                <button type="button" className={`btn-ghost shrink-0 ${touch}`} onClick={() => copy(storedUrl(l.id)).then(() => show(storedUrl(l.id)))} aria-label={`Copy the link to ${l.name}`}>
+                  <Copy size={13} />
+                </button>
+                <button
+                  type="button"
+                  className={`btn-ghost shrink-0 ${touch} ${confirming === l.id ? 'text-[var(--red)]' : ''}`}
+                  onClick={() => remove(l.id)}
+                  onBlur={() => setConfirming('')}
+                  aria-label={confirming === l.id ? `Confirm deleting the link to ${l.name}` : `Delete the link to ${l.name}`}
+                >
+                  {confirming === l.id ? 'Delete?' : <Trash2 size={13} />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </Dialog>
   )

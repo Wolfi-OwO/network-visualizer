@@ -26,6 +26,7 @@ import { APP_ROUTES } from './seo/pages.js';
 import cidrRouter from './routes/cidr.routes.js';
 import packetsRouter from './routes/packets.routes.js';
 import captureRouter from './routes/capture.routes.js';
+import sharesRouter from './routes/share.routes.js';
 import { challengesRouter, simulateRouter } from './routes/simulate.routes.js';
 
 // The built SPA is served from <cwd>/client/dist. In dev the cwd is the
@@ -143,6 +144,7 @@ app.use('/api/cidr', cidrRouter);
 app.use('/api/packets', packetsRouter);
 app.use('/api/capture', captureRouter);
 // Stateless and public: a shared link or a challenge needs no account.
+app.use('/api/shares', sharesRouter);
 app.use('/api/simulate', simulateRouter);
 app.use('/api/challenges', challengesRouter);
 

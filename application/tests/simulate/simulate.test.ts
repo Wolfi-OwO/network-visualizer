@@ -97,3 +97,50 @@ describe('simulate: API without an account', () => {
     }
   });
 });
+
+describe('simulate: unsaved traces', () => {
+  it('traces a network that exists only in the request', async () => {
+    const { body } = await request(app).get('/api/challenges/mask');
+    const network = { nodes: body.nodes, edges: body.edges };
+    const res = await request(app)
+      .post('/api/simulate/traces')
+      .send({ ...network, srcNodeId: 'pc1', dstNodeId: 'pc2', protocol: 'icmp' });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.success, true);
+  });
+});
+
+describe('share links', () => {
+  const network = async () => {
+    const { body } = await request(app).get('/api/challenges/mask');
+    return { name: 'Office', nodes: body.nodes, edges: body.edges };
+  };
+
+  it('stores a network anyone can open, and only its owner can list or delete', async () => {
+    const owner = request.agent(app);
+    const made = await owner.post('/api/shares').send(await network());
+    assert.equal(made.status, 201);
+    assert.match(made.body.id, /^[\w-]{12}$/);
+
+    const opened = await request(app).get(`/api/shares/${made.body.id}`);
+    assert.equal(opened.status, 200);
+    assert.equal(opened.body.name, 'Office');
+    assert.equal(opened.body.nodes.length, (await network()).nodes.length);
+    assert.equal(opened.body.ownerId, undefined);
+
+    assert.equal((await owner.get('/api/shares')).body.items.length, 1);
+    const stranger = request.agent(app);
+    assert.equal((await stranger.get('/api/shares')).body.items.length, 0);
+    assert.equal((await stranger.delete(`/api/shares/${made.body.id}`)).status, 404);
+    assert.equal((await owner.delete(`/api/shares/${made.body.id}`)).status, 204);
+    assert.equal((await request(app).get(`/api/shares/${made.body.id}`)).status, 404);
+  });
+
+  it('refuses a malformed network and a twenty-first link', async () => {
+    const owner = request.agent(app);
+    assert.equal((await owner.post('/api/shares').send({ nodes: 'x' })).status, 400);
+    const body = await network();
+    for (let i = 0; i < 20; i++) assert.equal((await owner.post('/api/shares').send(body)).status, 201);
+    assert.equal((await owner.post('/api/shares').send(body)).status, 409);
+  });
+});

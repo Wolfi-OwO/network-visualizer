@@ -13,7 +13,7 @@ const record = (v: unknown): v is Record<string, unknown> => typeof v === 'objec
 const listOf = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(record));
 
 /** Accepts only the shape the engine walks, so a hand-written request gets a 400 and not a crash. */
-function readTopology(body: unknown): NetworkTopology {
+export function readTopology(body: unknown): NetworkTopology {
   if (!record(body) || !Array.isArray(body.nodes) || !Array.isArray(body.edges)) throw new BadRequestError('nodes and edges are required');
   assertListWithinLimits('nodes', body.nodes);
   assertListWithinLimits('edges', body.edges);
