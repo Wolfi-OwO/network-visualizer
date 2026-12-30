@@ -10,8 +10,8 @@ const shareSchema = new Schema(
     nodes: { type: [Schema.Types.Mixed], default: [] },
     edges: { type: [Schema.Types.Mixed], default: [] },
     createdAt: { type: Number, required: true },
-    // Every link expires, an account's too: nobody remembers a public copy they made last year.
-    expiresAt: { type: Date, required: true },
+    // Chosen by whoever made the link. Absent means never: the TTL index skips documents without the field.
+    expiresAt: { type: Date },
   },
   { minimize: false },
 );

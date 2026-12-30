@@ -1,5 +1,6 @@
 /// <reference types="mocha" />
 import { app, request, assert } from './common.ts';
+import { ShareModel } from '../../src/db/models/share.model.js';
 import { buildChallenge, CHALLENGES } from '../../src/db/challenges.js';
 import { checkChallenge } from '../../src/services/challenge-service.js';
 import { runCommand } from '../../src/services/shell-service.js';
@@ -134,6 +135,25 @@ describe('share links', () => {
     assert.equal((await stranger.delete(`/api/shares/${made.body.id}`)).status, 404);
     assert.equal((await owner.delete(`/api/shares/${made.body.id}`)).status, 204);
     assert.equal((await request(app).get(`/api/shares/${made.body.id}`)).status, 404);
+  });
+
+  it('expires after the chosen number of days, or never', async () => {
+    const owner = request.agent(app);
+    const body = await network();
+    const day = 24 * 60 * 60 * 1000;
+    const week = await owner.post('/api/shares').send({ ...body, expiresInDays: 7 });
+    assert.ok(Math.abs(new Date(week.body.expiresAt).getTime() - Date.now() - 7 * day) < 60_000);
+    const never = await owner.post('/api/shares').send({ ...body, expiresInDays: null });
+    assert.equal(never.status, 201);
+    assert.equal(never.body.expiresAt, undefined);
+    assert.equal((await request(app).get(`/api/shares/${never.body.id}`)).status, 200);
+    for (const bad of [0, -1, 1.5, 3651, '7'])
+      assert.equal((await owner.post('/api/shares').send({ ...body, expiresInDays: bad })).status, 400, String(bad));
+
+    // Past its date a link is gone at once, not only when the database sweeps it.
+    await ShareModel.updateOne({ id: week.body.id }, { expiresAt: new Date(Date.now() - 1000) });
+    assert.equal((await request(app).get(`/api/shares/${week.body.id}`)).status, 404);
+    assert.equal((await owner.get('/api/shares')).body.items.length, 1);
   });
 
   it('refuses a malformed network and a twenty-first link', async () => {
