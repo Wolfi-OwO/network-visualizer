@@ -4,7 +4,7 @@ import { readOwnNetwork, type OwnNetwork } from '../../lib/own-network.ts'
 import Dialog from './dialog.tsx'
 
 const SYSTEMS = [
-  { name: 'Windows', command: 'ipconfig; arp -a' },
+  { name: 'PowerShell', command: 'ipconfig; arp -a' },
   { name: 'Linux', command: 'ip addr; ip route; ip neigh' },
   { name: 'macOS', command: 'ifconfig; netstat -rn -f inet; arp -a' },
 ]
@@ -41,7 +41,7 @@ export default function OwnNetworkDialog({
         {SYSTEMS.map((s) => (
           <li key={s.name} className="flex items-center gap-2">
             <Monitor size={14} className="shrink-0 text-[var(--accent-2)]" aria-hidden="true" />
-            <span className="w-16 shrink-0 text-xs text-[var(--text-secondary)]">{s.name}</span>
+            <span className="w-20 shrink-0 text-xs text-[var(--text-secondary)]">{s.name}</span>
             <code className="min-w-0 flex-1 break-words font-mono text-xs text-[var(--text-primary)]">
               {s.command}
             </code>
