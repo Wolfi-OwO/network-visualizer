@@ -7,6 +7,7 @@ import { guestExpiry } from './models/guest-expiry.js';
 import { buildDemoTopology } from './seed.js';
 import { stripLinks, stripLinksAll } from '../lib/hateoas.js';
 import type { NetworkTopology, NetworkNode, NetworkEdge } from '../types/index.js';
+import { RunModel } from './models/run.model.js';
 
 // Every operation is scoped to an owner (the user id, or a guest's own id) so
 // nobody sees anybody else's topologies.
@@ -77,6 +78,7 @@ export async function renewGuestData(ownerId: string): Promise<void> {
   await Promise.all([
     TopologyModel.updateMany(stale, { expiresAt }),
     TopologyVersionModel.updateMany(stale, { expiresAt }),
+    RunModel.updateMany(stale, { expiresAt }),
   ]);
   renewed.add(ownerId);
 }

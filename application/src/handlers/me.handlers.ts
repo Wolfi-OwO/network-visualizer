@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { getUserById, eraseUserAndOwnedData } from '../services/auth-service.js';
 import { getAllTopologies, getAllVersions } from '../db/network-service.js';
 import { exportShares } from '../db/share-service.js';
+import { exportRuns } from '../db/run-service.js';
 import { AuditModel } from '../db/models/audit.model.js';
 import { SESSION_COOKIE } from '../lib/jwt.js';
 import { NotFoundError, UnauthorizedError } from '../lib/errors.js';
@@ -17,10 +18,11 @@ export async function exportMe(req: Request, res: Response): Promise<void> {
   const profile = await getUserById(userId);
   if (!profile) throw new NotFoundError('User not found');
 
-  const [topologies, versions, shares, auditEntries] = await Promise.all([
+  const [topologies, versions, shares, repairs, auditEntries] = await Promise.all([
     getAllTopologies(userId),
     getAllVersions(userId),
     exportShares(userId),
+    exportRuns(userId),
     AuditModel.find({ userId }).sort({ at: -1 }).lean(),
   ]);
 
@@ -31,6 +33,7 @@ export async function exportMe(req: Request, res: Response): Promise<void> {
     networks: topologies,
     networkVersions: versions,
     sharedLinks: shares,
+    repairTimes: repairs,
     auditLog: auditEntries.map((entry) => ({
       action: entry.action,
       method: entry.method,

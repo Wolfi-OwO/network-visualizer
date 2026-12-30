@@ -47,9 +47,20 @@ function checkGoal(topology: NetworkTopology, goal: Goal, unpowered: string[]): 
   return reached ? { text: goal.text, passed: true } : { text: goal.text, passed: false, detail };
 }
 
+/**
+ * Every ticket is a settings fault. A repair that swaps devices or cables (two PCs wired straight together pass most
+ * goals) may count as solved, but not for the leaderboard.
+ */
+function sameWiring(key: string, topology: NetworkTopology): boolean {
+  const original = buildChallenge(key)!;
+  const shape = (t: Pick<NetworkTopology, 'nodes' | 'edges'>) =>
+    [...t.nodes.map((n) => `${n.id}:${n.type}`), ...t.edges.map((e) => [e.source, e.target].sort().join('>'))].sort().join('|');
+  return shape(topology) === shape(original);
+}
+
 export function checkChallenge(key: string, topology: NetworkTopology, unpowered: string[] = []) {
   const challenge = CHALLENGES.find((c) => c.key === key);
   if (!challenge) return null;
   const goals = challenge.goals.map((g) => checkGoal(topology, g, unpowered));
-  return { solved: goals.every((g) => g.passed), goals };
+  return { solved: goals.every((g) => g.passed), goals, sameWiring: sameWiring(key, topology) };
 }

@@ -82,11 +82,11 @@ describe('simulate: API without an account', () => {
   it('lists the challenges, loads one and checks it', async () => {
     const list = await request(app).get('/api/challenges');
     assert.equal(list.body.items.length, CHALLENGES.length);
-    const one = await request(app).get('/api/challenges/mask');
+    const one = await request(app).post('/api/challenges/mask/runs');
     const res = await request(app).post('/api/challenges/mask/checks').send({ nodes: one.body.nodes, edges: one.body.edges });
     assert.equal(res.status, 201);
     assert.equal(res.body.solved, false);
-    assert.equal((await request(app).get('/api/challenges/nope')).status, 404);
+    assert.equal((await request(app).post('/api/challenges/nope/runs')).status, 404);
   });
 
   it('runs a command and refuses a malformed network', async () => {
@@ -101,7 +101,7 @@ describe('simulate: API without an account', () => {
 
 describe('simulate: unsaved traces', () => {
   it('traces a network that exists only in the request', async () => {
-    const { body } = await request(app).get('/api/challenges/mask');
+    const { body } = await request(app).post('/api/challenges/mask/runs');
     const network = { nodes: body.nodes, edges: body.edges };
     const res = await request(app)
       .post('/api/simulate/traces')
@@ -113,7 +113,7 @@ describe('simulate: unsaved traces', () => {
 
 describe('share links', () => {
   const network = async () => {
-    const { body } = await request(app).get('/api/challenges/mask');
+    const { body } = await request(app).post('/api/challenges/mask/runs');
     return { name: 'Office', nodes: body.nodes, edges: body.edges };
   };
 
@@ -175,7 +175,7 @@ describe('share links', () => {
 
 describe('simulate: unsupported switches', () => {
   it('names the switch instead of looking up its value as a host', async () => {
-    const { body } = await request(app).get('/api/challenges/mask');
+    const { body } = await request(app).post('/api/challenges/mask/runs');
     const res = await request(app)
       .post('/api/simulate/commands')
       .send({ nodes: body.nodes, edges: body.edges, nodeId: 'pc1', line: 'ping -n 3 PC-2' });
