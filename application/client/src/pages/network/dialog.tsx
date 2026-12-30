@@ -14,7 +14,7 @@ export default function Dialog({ title, intro, onClose, children }: { title: str
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close.current()
       if (e.key !== 'Tab' || !box.current) return
-      const items = box.current.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href]')
+      const items = box.current.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, a[href]')
       const first = items[0]
       const last = items[items.length - 1]
       if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) {

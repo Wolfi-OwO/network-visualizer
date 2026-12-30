@@ -3,7 +3,7 @@ import type { MutableRefObject } from 'react'
 
 export type Sandbox =
   | { kind: 'challenge'; key: string; name: string; story: string; goals: string[] }
-  | { kind: 'shared'; name: string }
+  | { kind: 'shared'; name: string; note?: string }
 
 /**
  * A borrowed network on the canvas (a ticket or a shared link). While one is open nothing may write the canvas
