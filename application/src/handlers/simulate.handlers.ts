@@ -8,6 +8,8 @@ import { assertListWithinLimits } from '../lib/limits.js';
 import { runCommand, type Neighbor } from '../services/shell-service.js';
 import { tracePacket, type SendPacketRequest } from '../services/packet-sender-service.js';
 import { checkChallenge, getChallenge, listChallenges } from '../services/challenge-service.js';
+import { ownerOf } from '../middlewares/auth.js';
+import { finishRun, startRun } from '../db/run-service.js';
 
 const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const listOf = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(record));
@@ -65,17 +67,21 @@ export function getChallenges(_req: Request, res: Response): void {
   res.json({ items: listChallenges() });
 }
 
-// GET /api/challenges/:key — the broken network to load.
-export function getChallengeByKey(req: Request, res: Response): void {
+// POST /api/challenges/:key/runs — the broken network to load. Asking for it starts the clock, which is why there is
+// no plain GET: a network you can read before the clock runs makes every time on the board worthless.
+export async function createRun(req: Request, res: Response): Promise<void> {
   const challenge = getChallenge(String(req.params.key));
   if (!challenge) throw new NotFoundError('Challenge not found');
-  res.json(challenge);
+  const run = await startRun(ownerOf(req), challenge.key);
+  res.status(201).json({ ...challenge, run });
 }
 
 // POST /api/challenges/:key/checks — does this network meet the goals?
-export function createCheck(req: Request, res: Response): void {
+export async function createCheck(req: Request, res: Response): Promise<void> {
+  const key = String(req.params.key);
   const topology = readTopology(req.body);
-  const result = guarded(() => checkChallenge(String(req.params.key), topology, strings(req.body.unpoweredNodeIds)));
+  const result = guarded(() => checkChallenge(key, topology, strings(req.body.unpoweredNodeIds)));
   if (!result) throw new NotFoundError('Challenge not found');
-  res.status(201).json(result);
+  const run = result.solved && result.sameWiring ? await finishRun(ownerOf(req), key) : undefined;
+  res.status(201).json({ ...result, run });
 }

@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/auth-context.tsx'
 import { type SaveState } from './save-button.tsx'
 import {
@@ -27,7 +28,7 @@ import {
   ConnectionMode,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { PanelLeft } from 'lucide-react'
+import { PanelLeft, Loader2 } from 'lucide-react'
 import type {
   NetworkTopology,
   NetworkNode as NetNode,
@@ -43,7 +44,7 @@ import ChallengesDialog from './challenges-dialog.tsx'
 import ShareDialog from './share-dialog.tsx'
 import SandboxBar from './sandbox-bar.tsx'
 import TerminalPanel, { type Session } from './terminal-panel.tsx'
-import OwnNetworkDialog from './own-network-dialog.tsx'
+import { readHandoff } from '../../lib/my-network.ts'
 import { useSandbox, type Sandbox } from './use-sandbox.ts'
 import { markSolved } from './solved-challenges.ts'
 import { simulate, type CheckResult, type ShellFlight } from '../../lib/api/simulate.ts'
@@ -140,6 +141,7 @@ const SMALL_SCREEN = '(max-width: 767px), (max-height: 500px)'
 export default function NetworkBuilderPage() {
   const [builder, dispatch] = useReducer(builderReducer, initialBuilderState)
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveRef = useRef<() => Promise<void>>(async () => {})
@@ -606,6 +608,8 @@ export default function NetworkBuilderPage() {
   }
 
   const [loaded, setLoaded] = useState(false)
+  // Also true when loading failed: the loading cover must not stay over an error message.
+  const [settled, setSettled] = useState(false)
   const frameNetworkRef = useRef<(duration: number) => void>(() => {})
 
   // Load topology on mount — prefer an autosaved working copy, else the sample
@@ -662,6 +666,7 @@ export default function NetworkBuilderPage() {
         )
         console.error('topology load failed', err)
       })
+      .finally(() => !cancelled && setSettled(true))
     return () => {
       cancelled = true
     }
@@ -2338,7 +2343,6 @@ export default function NetworkBuilderPage() {
 
   const [showExamples, setShowExamples] = useState(false)
   const [showTickets, setShowTickets] = useState(false)
-  const [showOwn, setShowOwn] = useState(false)
   const [showShare, setShowShare] = useState(false)
   const [terminalId, setTerminalId] = useState<string | null>(null)
   const sessions = useRef(new Map<string, Session>())
@@ -2400,14 +2404,17 @@ export default function NetworkBuilderPage() {
   const openTicket = useCallback(
     (key: string) => {
       simulate
-        .challenge(key)
+        .openChallenge(key)
         .then(({ data }) => {
           clearTrace()
           setTerminalId(null)
           sessions.current.clear()
           setCheckResult(null)
           setShowTickets(false)
-          enter({ kind: 'challenge', key, name: data.name, story: data.story, goals: data.goals as unknown as string[] })
+          enter({
+            kind: 'challenge', key, name: data.name, story: data.story, goals: data.goals as unknown as string[],
+            startedAt: Date.now() - data.run.elapsedMs, solvedMs: data.run.ms ?? undefined,
+          })
           applyTopology(data)
           setDifficultyState('standard')
           bumpNodeCounter(data.nodes)
@@ -2418,6 +2425,27 @@ export default function NetworkBuilderPage() {
     },
     [clearTrace, enter, applyTopology, notify],
   )
+
+  // Arriving from the home page or "My network". Waits until a ticket kept over a reload has been restored.
+  useEffect(() => {
+    if (!loaded) return
+    const timer = setTimeout(() => {
+      const wanted = new URLSearchParams(window.location.search).get('ticket')
+      if (wanted) {
+        history.replaceState(history.state, '', window.location.pathname)
+        const current = sandboxRef.current
+        if (current?.kind !== 'challenge' || current.key !== wanted) openTicket(wanted)
+        return
+      }
+      const own = readHandoff()
+      if (!own) return
+      enter({ kind: 'shared', name: 'My network', note: 'From your home network page. Your own canvas is untouched.' })
+      applyTopology(own)
+      bumpNodeCounter(own.nodes)
+      setTimeout(() => frameNetworkRef.current(500), 80)
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [loaded, openTicket, enter, applyTopology, sandboxRef])
 
   const checkTicket = useCallback(() => {
     const current = sandboxRef.current
@@ -2542,7 +2570,7 @@ export default function NetworkBuilderPage() {
           setShowTutorial={setShowTutorial}
           setShowExamples={setShowExamples}
           onOpenTickets={() => setShowTickets(true)}
-          onOpenOwnNetwork={() => setShowOwn(true)}
+          onOpenOwnNetwork={() => navigate('/my-network')}
           onShare={() => setShowShare(true)}
         />
 
@@ -2737,6 +2765,15 @@ export default function NetworkBuilderPage() {
               <ExamplesDialog onLoad={handleLoadExample} onClose={() => setShowExamples(false)} />
             )}
 
+            {!settled && (
+              <div role="status" className="absolute inset-0 z-40 grid place-items-center bg-[var(--bg-950)]">
+                <span className="flex items-center gap-2 font-mono text-xs text-[var(--text-muted)]">
+                  <Loader2 size={16} className="animate-spin text-[var(--accent)] motion-reduce:animate-none" aria-hidden="true" />
+                  Loading your network
+                </span>
+              </div>
+            )}
+
             {sandbox && (
               <SandboxBar
                 key={sandbox.kind === 'challenge' ? sandbox.key : 'shared'}
@@ -2753,19 +2790,6 @@ export default function NetworkBuilderPage() {
                 onLeave={() => {
                   sessionStorage.removeItem(TICKET_KEY)
                   closeSandbox(leave)
-                }}
-              />
-            )}
-            {showOwn && (
-              <OwnNetworkDialog
-                onClose={() => setShowOwn(false)}
-                onOpen={(own) => {
-                  setShowOwn(false)
-                  const left = own.otherSubnets ? ` ${own.otherSubnets} addresses from other subnets were left out.` : ''
-                  enter({ kind: 'shared', name: 'My network', note: `Drawn from your paste: ${own.neighbors} other devices. Your own canvas is untouched.${left}` })
-                  applyTopology(own)
-                  bumpNodeCounter(own.nodes)
-                  setTimeout(() => frameNetworkRef.current(500), 80)
                 }}
               />
             )}

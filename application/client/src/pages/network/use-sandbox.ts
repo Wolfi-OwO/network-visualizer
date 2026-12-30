@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 
 export type Sandbox =
-  | { kind: 'challenge'; key: string; name: string; story: string; goals: string[] }
+  | { kind: 'challenge'; startedAt?: number; solvedMs?: number; key: string; name: string; story: string; goals: string[] }
   | { kind: 'shared'; name: string; note?: string }
 
 /**

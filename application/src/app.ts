@@ -28,6 +28,7 @@ import packetsRouter from './routes/packets.routes.js';
 import captureRouter from './routes/capture.routes.js';
 import sharesRouter from './routes/share.routes.js';
 import { challengesRouter, simulateRouter } from './routes/simulate.routes.js';
+import leaderboardRouter from './routes/leaderboard.routes.js';
 
 // The built SPA is served from <cwd>/client/dist. In dev the cwd is the
 // `application/` package; in the Docker image it is /app (where the CI-built
@@ -147,6 +148,7 @@ app.use('/api/capture', captureRouter);
 app.use('/api/shares', sharesRouter);
 app.use('/api/simulate', simulateRouter);
 app.use('/api/challenges', challengesRouter);
+app.use('/api/leaderboard', leaderboardRouter);
 
 // RFC 9116. A dot-directory is skipped by express.static, so this one file is served by hand.
 app.get('/.well-known/security.txt', apiLimiter, (_req, res, next) => {

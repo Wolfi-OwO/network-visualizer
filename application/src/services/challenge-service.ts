@@ -14,7 +14,16 @@ export interface GoalResult {
 
 const summary = ({ key, name, level, story, goals }: Challenge) => ({ key, name, level, story, goals: goals.map((g) => g.text) });
 
-export const listChallenges = () => CHALLENGES.map(summary);
+/** Positions and device types only, for the thumbnail: nothing in it shows where the fault is. */
+function shape(key: string) {
+  const { nodes, edges } = buildChallenge(key)!;
+  return {
+    nodes: nodes.map((n) => ({ id: n.id, type: n.type, x: n.position.x, y: n.position.y })),
+    edges: edges.map((e) => [e.source, e.target]),
+  };
+}
+
+export const listChallenges = () => CHALLENGES.map((c) => ({ ...summary(c), shape: shape(c.key) }));
 
 export function getChallenge(key: string) {
   const challenge = CHALLENGES.find((c) => c.key === key);
@@ -47,9 +56,20 @@ function checkGoal(topology: NetworkTopology, goal: Goal, unpowered: string[]): 
   return reached ? { text: goal.text, passed: true } : { text: goal.text, passed: false, detail };
 }
 
+/**
+ * Every ticket is a settings fault. A repair that swaps devices or cables (two PCs wired straight together pass most
+ * goals) may count as solved, but not for the leaderboard.
+ */
+function sameWiring(key: string, topology: NetworkTopology): boolean {
+  const original = buildChallenge(key)!;
+  const shape = (t: Pick<NetworkTopology, 'nodes' | 'edges'>) =>
+    [...t.nodes.map((n) => `${n.id}:${n.type}`), ...t.edges.map((e) => [e.source, e.target].sort().join('>'))].sort().join('|');
+  return shape(topology) === shape(original);
+}
+
 export function checkChallenge(key: string, topology: NetworkTopology, unpowered: string[] = []) {
   const challenge = CHALLENGES.find((c) => c.key === key);
   if (!challenge) return null;
   const goals = challenge.goals.map((g) => checkGoal(topology, g, unpowered));
-  return { solved: goals.every((g) => g.passed), goals };
+  return { solved: goals.every((g) => g.passed), goals, sameWiring: sameWiring(key, topology) };
 }

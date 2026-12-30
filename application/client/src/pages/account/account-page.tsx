@@ -3,16 +3,27 @@ import { Download, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { account } from '../../lib/api/index.ts'
 import { useAuth } from '../../context/auth-context.tsx'
+import { Skeleton } from '../../components/skeleton.tsx'
 
 // Art. 12(2) DSGVO: exercising the access, portability and erasure rights has to
 // be easy. Both actions were already implemented server-side; this is the only
 // place a user can reach them without reading the source.
 export default function AccountPage() {
-  const { user, signOut } = useAuth()
+  const { user, signOut, loading } = useAuth()
   const navigate = useNavigate()
   const [busy, setBusy] = useState<'export' | 'erase' | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  if (loading) {
+    return (
+      <div className="max-w-2xl space-y-3 p-6" aria-busy="true">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-32 w-full" />
+      </div>
+    )
+  }
 
   if (!user) {
     return (

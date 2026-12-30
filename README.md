@@ -63,7 +63,8 @@ Build topologies with drag-and-drop, watch live packets flow hop-by-hop, inspect
 - **Device command line** — `ping`, `tracert`, `ipconfig`, `arp -a` and `ndp -a` on a PC, server or router, with the packets moving on the canvas and the session downloadable as `.pcap`.
 - **Fix-the-network tickets** — six broken networks (subnet mask, gateway, duplicate address, firewall rule, route, IPv6), checked automatically.
 - **Share by link** — a short link to a copy stored on the server (deletable; you pick when it expires: up to 90 days without an account, longer or never when signed in), or a long link that carries the network itself and stores nothing. No account needed to open either.
-- **Draw my network** — paste what `ipconfig` (PowerShell)/`ip neigh`/`arp -a` print on your computer and get it as a diagram. The text is read in the browser. It cannot tell what kind of device an address is, how devices are cabled, or see other subnets and devices your computer has not talked to.
+- **My network** — run one command on Windows, macOS or Linux (it pings your /24 first), paste the output and get your home network as a diagram. You can name the devices and say what they are. The text is read in the browser. It cannot see device types, cabling, Wi-Fi or other subnets.
+- **Leaderboard** — repair tickets are timed from the first time you open them; only that first fix is ranked. Guests and signed-in users appear only if they type a name.
 - **IPv6** next to IPv4: link-local and router-advertised (SLAAC) addresses, neighbor discovery, `ping -6`. IPv6 routes between routers are assumed to be learned dynamically.
 - **Installable (PWA)**: the app opens offline and offers a reload when a new version is out.
 

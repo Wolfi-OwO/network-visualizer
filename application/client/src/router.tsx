@@ -7,6 +7,8 @@ import DashboardPage from './pages/dashboard/dashboard-page.tsx'
 import PacketCapturePage from './pages/packets/packet-capture-page.tsx'
 import NetworkBuilderPage from './pages/network/network-builder-page.tsx'
 import CIDRCalculatorPage from './pages/cidr/cidr-calculator-page.tsx'
+import MyNetworkPage from './pages/my-network/my-network-page.tsx'
+import LeaderboardPage from './pages/leaderboard-page.tsx'
 import AdminPage from './pages/admin/admin-page.tsx'
 import LoginPage from './pages/auth/login-page.tsx'
 import LegalPage from './pages/legal/legal-page.tsx'
@@ -47,6 +49,8 @@ export const router = createBrowserRouter([
           { path: 'packets', element: <PacketCapturePage /> },
           { path: 'network', element: <NetworkBuilderPage /> },
           { path: 'cidr', element: <CIDRCalculatorPage /> },
+          { path: 'my-network', element: <MyNetworkPage /> },
+          { path: 'leaderboard', element: <LeaderboardPage /> },
           { path: 'account', element: <AccountPage /> },
           legalRoute('privacy', () => import('virtual:legal/privacy')),
           legalRoute('impressum', () => import('virtual:legal/impressum')),

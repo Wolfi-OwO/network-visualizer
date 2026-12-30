@@ -66,7 +66,7 @@ export interface ExampleInfo {
 
 export const network = {
   list: () => api.get<{ items: NetworkTopology[]; count: number }>('/networks'),
-  getDefault: () => api.get<NetworkTopology>('/networks/default'),
+  getDefault: () => api.get<NetworkTopology>('/networks/default', { timeout: 20_000 }),
   examples: () => api.get<{ count: number; items: ExampleInfo[] }>('/networks/examples'),
   example: (key: string) => api.get<NetworkTopology>(`/networks/examples/${key}`),
   get: (id: string) => api.get<NetworkTopology>(`/networks/${id}`),

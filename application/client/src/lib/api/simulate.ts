@@ -35,10 +35,33 @@ export interface ChallengeInfo {
   level: 'Easy' | 'Medium' | 'Hard'
   story: string
   goals: string[]
+  shape?: { nodes: { id: string; type: string; x: number; y: number }[]; edges: [string, string][] }
+}
+
+export interface Entry {
+  id: string
+  name: string
+  ms: number
+  you: boolean
+}
+
+export interface Board {
+  tickets: { key: string; entries: Entry[] }[]
+  overall: (Entry & { solved: number })[]
+  me: { name: string | null; solved: { key: string; ms: number }[] }
+}
+
+export interface RunResult {
+  ms: number
+  first: boolean
+  name: string | null
+  rank: number
 }
 
 export interface CheckResult {
   solved: boolean
+  sameWiring: boolean
+  run?: RunResult
   goals: { text: string; passed: boolean; detail?: string }[]
 }
 
@@ -49,8 +72,15 @@ export const simulate = {
   command: (body: NetworkPayload & { nodeId: string; line: string; neighbors: Neighbor[] }) =>
     api.post<ShellResult>('/simulate/commands', body),
   challenges: () => api.get<{ items: ChallengeInfo[] }>('/challenges'),
-  challenge: (key: string) =>
-    api.get<ChallengeInfo & NetworkPayload>(`/challenges/${encodeURIComponent(key)}`),
+  // A POST because it starts the clock.
+  openChallenge: (key: string) =>
+    api.post<ChallengeInfo & NetworkPayload & { run: { elapsedMs: number; ms: number | null } }>(
+      `/challenges/${encodeURIComponent(key)}/runs`,
+    ),
+  board: () => api.get<Board>('/leaderboard'),
+  setName: (name: string) => api.put<{ name: string }>('/leaderboard/name', { name }),
+  removeName: () => api.delete('/leaderboard/name'),
+  removeEntry: (id: string) => api.delete(`/leaderboard/entries/${encodeURIComponent(id)}`),
   check: (key: string, body: NetworkPayload) =>
     api.post<CheckResult>(`/challenges/${encodeURIComponent(key)}/checks`, body),
 }

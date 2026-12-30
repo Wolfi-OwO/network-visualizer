@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { UserModel } from '../db/models/user.model.js';
 import { deleteAllTopologies } from '../db/network-service.js';
 import { deleteAllShares } from '../db/share-service.js';
+import { deleteAllRuns } from '../db/run-service.js';
 import { config } from '../config/index.js';
 import { BadRequestError, NotFoundError } from '../lib/errors.js';
 
@@ -119,6 +120,7 @@ export async function eraseUserAndOwnedData(id: string): Promise<void> {
   await deleteUser(id);
   await deleteAllTopologies(id);
   await deleteAllShares(id);
+  await deleteAllRuns(id);
 }
 
 // ── OAuth authorization-code -> profile ───────────────────────────────────────

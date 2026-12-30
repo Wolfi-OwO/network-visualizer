@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import {
   Activity,
   Network,
-  Calculator,
+  Calculator, House, Trophy,
   LayoutDashboard,
   Radio,
   LogIn,
@@ -11,12 +11,15 @@ import {
   User,
 } from 'lucide-react'
 import { useAuth } from '../context/auth-context.tsx'
+import { Skeleton } from '../components/skeleton.tsx'
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/packets', label: 'Packet Capture', icon: Activity },
   { to: '/network', label: 'Network Builder', icon: Network },
   { to: '/cidr', label: 'CIDR Calculator', icon: Calculator },
+  { to: '/my-network', label: 'My Network', icon: House },
+  { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
 ]
 
 interface SidebarProps {
@@ -25,7 +28,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ open = false, onClose }: SidebarProps) {
-  const { user, signOut } = useAuth()
+  const { user, signOut, loading } = useAuth()
   const navigate = useNavigate()
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -86,7 +89,9 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
 
       {/* Account */}
       <div className="p-3 [@media(max-height:500px)]:p-1 border-t border-[var(--glass-border)]">
-        {user ? (
+        {loading ? (
+          <Skeleton className="h-11 w-full rounded-md" />
+        ) : user ? (
           <div className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-[var(--bg-800)] border border-[var(--border)]">
             <div className="flex items-center justify-center w-6 h-6 rounded-full bg-[var(--bg-700)] border border-[var(--border-strong)] shrink-0">
               <User size={12} className="text-[var(--accent)]" />

@@ -34,6 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh()
+    // A page opened offline was painted as signed out; ask again once the connection is back.
+    window.addEventListener('online', refresh)
+    return () => window.removeEventListener('online', refresh)
   }, [refresh])
 
   const signOut = useCallback(async () => {

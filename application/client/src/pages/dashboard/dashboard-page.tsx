@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Activity, Network, Calculator, ArrowUpRight } from 'lucide-react'
+import { Activity, Network, Calculator, ArrowUpRight, House, Trophy, Wrench } from 'lucide-react'
 import { useAuth } from '../../context/auth-context.tsx'
 import type { PacketStats, NetworkTopology } from '../../types/index.ts'
 import { capture as captureApi, network as networkApi } from '../../lib/api/index.ts'
@@ -8,6 +8,9 @@ import { meta as deviceMeta } from '../network/device-catalog.tsx'
 import { TUTORIAL_SEEN_KEY } from '../network/tutorial.tsx'
 import { GettingStarted } from '../../components/getting-started.tsx'
 import { Skeleton } from '../../components/skeleton.tsx'
+import { useBoard } from '../../components/board/use-board.ts'
+import Leaderboard from '../../components/board/leaderboard.tsx'
+import TicketGrid from '../../components/board/ticket-grid.tsx'
 
 // three.js stays out of the dashboard bundle until the card is on screen.
 const Network3DView = lazy(() => import('../network/network-3d-view.tsx'))
@@ -193,15 +196,6 @@ function Readout({
   )
 }
 
-const GREETING_LINES = [
-  'Wire something up, then send a packet through it.',
-  'Every link is a guess until you trace it.',
-  'Draw it first, break it second.',
-  'See what is actually on the wire.',
-  'A /26 holds 62 hosts. Check yours.',
-  'Power a device off and watch what notices.',
-]
-
 function greetingFor(hour: number): string {
   if (hour < 5) return 'Still up'
   if (hour < 12) return 'Good morning'
@@ -240,11 +234,10 @@ export default function DashboardPage() {
   const [rate, setRate] = useState(0)
   const [reachable, setReachable] = useState<boolean | null>(null)
   const [topologySettled, setTopologySettled] = useState(false)
-  const { user } = useAuth()
-  // one line per visit, picked once so it does not change while the page re-renders
-  const [line] = useState(() => GREETING_LINES[Math.floor(Math.random() * GREETING_LINES.length)])
+  const { user, loading: identifying } = useAuth()
+  const { tickets, board, failed: boardFailed, reload } = useBoard()
   const [local] = useState(readLocalNetwork)
-  const shown = !user && local ? local : topology
+  const shown = identifying ? null : !user && local ? local : topology
   const tourSeen = (() => {
     try {
       return localStorage.getItem(TUTORIAL_SEEN_KEY) !== null
@@ -364,8 +357,11 @@ export default function DashboardPage() {
                   : 'connecting'}
             </span>
           </div>
-          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:text-[2.125rem]">
-            {user ? (
+          {/* Both states hold the same three rows, so nothing below moves when the session answer arrives. */}
+          <h1 className="min-h-[4.4rem] text-[1.75rem] font-semibold leading-tight tracking-tight text-[var(--text-primary)] sm:min-h-[2.7rem] sm:text-[2.125rem]">
+            {identifying ? (
+              <Skeleton className="h-8 w-80 max-w-full" />
+            ) : user ? (
               <>
                 {greetingFor(now.getHours())}
                 {firstName ? (
@@ -383,20 +379,50 @@ export default function DashboardPage() {
             )}
           </h1>
           <p className="max-w-[60ch] text-[0.875rem] leading-relaxed text-[var(--text-secondary)]">
-            {line}
+            Fix a broken network against the clock, draw your own, and watch what is on the wire.
           </p>
-          {!user && (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-[var(--text-muted)]">
-              <span className="rounded-[3px] border border-[var(--border-strong)] px-1.5 py-0.5 font-mono text-xs">
-                anonymous
-              </span>
-              Networks you build stay in this browser.
-              <Link to="/login" className="text-[var(--accent)] underline-offset-2 hover:underline">
-                Sign in to keep them on an account
-              </Link>
-            </p>
-          )}
+          <div className="flex min-h-[2.75rem] flex-wrap content-start items-center gap-x-2 gap-y-1 text-[0.75rem] text-[var(--text-muted)] sm:min-h-6">
+            {identifying ? (
+              <Skeleton className="h-4 w-64" />
+            ) : user ? (
+              'Your networks and repair times are kept on your account.'
+            ) : (
+              <>
+                Networks you build stay in this browser.
+                <Link to="/login" className="text-[var(--accent)] underline-offset-2 hover:underline">
+                  Sign in to keep them on an account
+                </Link>
+              </>
+            )}
+          </div>
         </header>
+
+        <div className="grid gap-6 lg:grid-cols-12">
+          <section aria-labelledby="fix-heading" className="lg:col-span-8 3xl:col-span-9">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <div>
+                <h2 id="fix-heading" className="flex items-center gap-2 text-[1.125rem] font-semibold text-[var(--text-primary)]">
+                  <Wrench size={18} className="text-[var(--accent)]" aria-hidden="true" /> Fix a network
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)]">Each one has one fault. Your first fix is timed.</p>
+              </div>
+              <Link to="/leaderboard" className="btn-ghost shrink-0">
+                <Trophy size={13} aria-hidden="true" /> Leaderboard
+              </Link>
+            </div>
+            <TicketGrid tickets={tickets} board={board} />
+          </section>
+          <section aria-labelledby="board-heading" className="rounded-lg border border-[var(--border)] bg-[var(--bg-900)] p-4 lg:col-span-4 lg:self-start 3xl:col-span-3">
+            <h2 id="board-heading" className="mb-2 flex items-center gap-2 text-[0.875rem] font-semibold text-[var(--text-primary)]">
+              <Trophy size={16} className="text-[var(--accent)]" aria-hidden="true" /> Fastest repairs
+            </h2>
+            {boardFailed ? (
+              <p role="alert" className="text-xs text-[var(--red)]">The leaderboard could not be loaded.</p>
+            ) : (
+              <Leaderboard tickets={tickets} board={board} onChange={reload} />
+            )}
+          </section>
+        </div>
 
         <GettingStarted tourSeen={tourSeen} builtOwn={local !== null} />
 
@@ -405,7 +431,7 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
               <div className="min-w-0">
                 <p className="font-mono text-xs text-[var(--text-muted)]">
-                  {!user && local ? 'Pick up where you left off' : 'Sample network'}
+                  {identifying ? 'Your network' : !user && local ? 'Pick up where you left off' : 'Sample network'}
                 </p>
                 <h2 className="truncate text-[0.8125rem] font-semibold text-[var(--text-primary)]">
                   {shown?.name ?? 'Network'}
@@ -465,6 +491,20 @@ export default function DashboardPage() {
           </section>
 
           <div className="flex flex-col gap-6 lg:col-span-5 3xl:col-span-3">
+            <Link
+              to="/my-network"
+              className="group flex items-center gap-3 rounded-lg border border-[var(--accent-2)]/40 bg-[var(--bg-900)] p-4 transition-colors hover:border-[var(--accent-2)]"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-[6px] bg-[var(--accent-2)]/15 text-[var(--accent-2)]">
+                <House size={20} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.875rem] font-semibold text-[var(--text-primary)]">Draw your home network</span>
+                <span className="block text-xs text-[var(--text-secondary)]">Run one command, paste it, see every device that answers.</span>
+              </span>
+              <ArrowUpRight size={15} className="shrink-0 text-[var(--accent-2)]" />
+            </Link>
+
             <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-900)] p-4">
               <div className="flex items-end justify-between gap-3">
                 <div>
@@ -491,6 +531,8 @@ export default function DashboardPage() {
               <div className="mt-3">
                 <LiveGraph arrivals={arrivals.current} now={tick} />
               </div>
+              {/* The protocol mix arrives late; its room is held from the start. */}
+              <div className="min-h-[5.75rem]">
               {protocols.length > 0 && stats && (
                 <>
                   <div
@@ -528,6 +570,7 @@ export default function DashboardPage() {
                   </ul>
                 </>
               )}
+              </div>
             </section>
 
             <nav aria-label="Tools" className="grid gap-2">

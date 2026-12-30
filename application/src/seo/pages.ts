@@ -26,6 +26,8 @@ export const APP_ROUTES: ReadonlySet<string> = new Set([
   '/packets',
   '/network',
   '/cidr',
+  '/my-network',
+  '/leaderboard',
   '/account',
   '/privacy',
   '/impressum',
@@ -83,6 +85,18 @@ export const PAGES: Record<string, PageMeta> = {
     heading: 'CIDR calculator',
     intro:
       'Enter an IPv4 address with a prefix, such as 192.168.10.0/26, to get the network address, broadcast address, usable host range, subnet mask, wildcard mask and the number of hosts. Split the block into smaller subnets or combine blocks into one supernet.',
+  },
+  '/my-network': {
+    title: 'Draw your home network | NetViz',
+    description: 'Run one command on your computer, paste the result and see your home network as a diagram. The text stays in your browser.',
+    heading: 'My network',
+    intro: 'Run one command on Windows, macOS or Linux, paste what it prints and get your home network as a diagram.',
+  },
+  '/leaderboard': {
+    title: 'Network repair leaderboard | NetViz',
+    description: 'Fix broken networks against the clock: wrong masks, gateways, firewall rules and routes. See the fastest repairs.',
+    heading: 'Leaderboard',
+    intro: 'Each ticket is a broken network. The clock starts when you open it and stops when your fix passes.',
   },
   '/impressum': {
     title: 'Impressum and legal notice | NetViz',
