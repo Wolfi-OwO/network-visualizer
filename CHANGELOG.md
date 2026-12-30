@@ -1,3 +1,25 @@
+## [v2.33.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.33.0) — 2026-12-30
+
+## What's new
+
+* Repair tickets: open a broken network, fix it and let the app check your answer.
+* Share a network with a link. A short link saves a copy on the server, and you choose when it expires. Without an account the limit is 90 days. A long link stores nothing.
+* A command line on your devices with ping, tracert, ipconfig and arp -a. You can watch the packets move.
+* Download a packet capture as a .pcap file and open it in Wireshark.
+* IPv6 addresses and neighbor discovery next to IPv4.
+* You can install NetViz as an app.
+
+## Fixed
+
+* You can open a device with the keyboard.
+* Error messages now say what is wrong, and tell you when the server cannot be reached.
+* An open repair ticket stays open after a reload.
+* Text is larger on QHD, ultrawide and 4K screens, and the packet table no longer overlaps there.
+* Better contrast, larger buttons on small screens and clearer examples in the device settings.
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.32.0...v2.33.0
+
+
 ## [v2.32.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.32.0) — 2026-12-29
 
 ## What's Changed
