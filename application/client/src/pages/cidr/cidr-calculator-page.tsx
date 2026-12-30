@@ -101,6 +101,9 @@ function ResultRow({
   )
 }
 
+/** Shown when a request got no answer at all. */
+const UNREACHABLE = 'Could not reach the server. Check your connection and try again.'
+
 export default function CIDRCalculatorPage() {
   const [state, dispatch] = useReducer(cidrReducer, initialCidrState)
   const {
@@ -131,7 +134,7 @@ export default function CIDRCalculatorPage() {
       } catch (e: unknown) {
         const msg =
           (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-          'Invalid CIDR notation'
+          UNREACHABLE
         dispatch({ type: 'set', key: 'error', value: msg })
       } finally {
         dispatch({ type: 'set', key: 'loading', value: false })
@@ -154,7 +157,8 @@ export default function CIDRCalculatorPage() {
       dispatch({ type: 'patch', values: { subnets: data.items, showSubnets: true } })
     } catch (e: unknown) {
       const msg =
-        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Failed'
+        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        UNREACHABLE
       dispatch({ type: 'set', key: 'error', value: msg })
     } finally {
       dispatch({ type: 'set', key: 'subnetLoading', value: false })
@@ -168,7 +172,8 @@ export default function CIDRCalculatorPage() {
       dispatch({ type: 'set', key: 'supernetResult', value: data })
     } catch (e: unknown) {
       const msg =
-        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Failed'
+        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        UNREACHABLE
       dispatch({ type: 'set', key: 'error', value: msg })
     }
   }, [supernetInputs])

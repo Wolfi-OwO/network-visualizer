@@ -222,7 +222,7 @@ export default function PacketCapturePage() {
             type="checkbox"
             checked={autoScroll}
             onChange={(e) => setAutoScroll(e.target.checked)}
-            className="size-3.5 max-lg:size-6 accent-[var(--accent)]"
+            className="size-3.5 max-xl:size-6 accent-[var(--accent)]"
           />
           Auto-scroll
         </label>

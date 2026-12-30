@@ -116,7 +116,7 @@ export function ResultOverlay({ result, onClose }: { result: TraceResult; onClos
                   style={{
                     padding: '1px 6px',
                     borderRadius: 4,
-                    fontSize: 10,
+                    fontSize: 11,
                     background: isBlocked ? '#3d0a0a' : isDelivered ? '#0d2a18' : '#1c201d',
                     color: isBlocked ? '#ef6b5f' : isDelivered ? '#5ec27f' : '#a29f94',
                     border: `1px solid ${isBlocked ? '#ef6b5f44' : isDelivered ? '#5ec27f44' : '#272c28'}`,
@@ -154,7 +154,7 @@ export function ResultOverlay({ result, onClose }: { result: TraceResult; onClos
               <Ban size={12} /> Blocked at {blockedHop.nodeName}
             </div>
             <div
-              style={{ fontSize: 10, color: '#a29f94', fontFamily: 'monospace', lineHeight: 1.6 }}
+              style={{ fontSize: 11, color: '#a29f94', fontFamily: 'monospace', lineHeight: 1.6 }}
             >
               {blockedHop.detail}
             </div>
@@ -165,7 +165,7 @@ export function ResultOverlay({ result, onClose }: { result: TraceResult; onClos
                   padding: '4px 8px',
                   borderRadius: 4,
                   background: '#1a0808',
-                  fontSize: 10,
+                  fontSize: 11,
                   fontFamily: 'monospace',
                   color: '#8a887e',
                   display: 'flex',
@@ -197,7 +197,7 @@ export function ResultOverlay({ result, onClose }: { result: TraceResult; onClos
               borderRadius: 6,
               background: '#0a1e10',
               border: '1px solid #5ec27f33',
-              fontSize: 10,
+              fontSize: 11,
               color: '#5ec27f',
               fontFamily: 'monospace',
               display: 'flex',
