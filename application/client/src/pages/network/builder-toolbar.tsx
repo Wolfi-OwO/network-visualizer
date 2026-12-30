@@ -19,7 +19,7 @@ import {
   MoreHorizontal,
   SlidersHorizontal,
   Box,
-  Zap, Wrench, Share2,
+  Zap, Wrench, Radar, Share2,
 } from 'lucide-react'
 import { useMedia } from '../../hooks/use-media.ts'
 import type { NetworkTopology, NetworkNode as NetNode } from '../../types/index.ts'
@@ -63,6 +63,7 @@ type ToolbarProps = {
   setShowTutorial: Dispatch<SetStateAction<boolean>>
   setShowExamples: Dispatch<SetStateAction<boolean>>
   onOpenTickets: () => void
+  onOpenOwnNetwork: () => void
   onShare: () => void
 }
 
@@ -101,6 +102,7 @@ export function BuilderToolbar({
   setShowTutorial,
   setShowExamples,
   onOpenTickets,
+  onOpenOwnNetwork,
   onShare,
 }: ToolbarProps) {
   const {
@@ -416,6 +418,14 @@ export function BuilderToolbar({
                     disabled={guidedActive}
                     onClick={() => {
                       handleStartBuild()
+                      setMenuOpen(false)
+                    }}
+                  />
+                  <MenuItem
+                    icon={Radar}
+                    label="Draw my network"
+                    onClick={() => {
+                      onOpenOwnNetwork()
                       setMenuOpen(false)
                     }}
                   />

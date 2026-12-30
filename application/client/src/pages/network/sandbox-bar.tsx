@@ -31,7 +31,7 @@ export default function SandboxBar({ sandbox, compact, checking, result, onCheck
         <div className={`${card} flex flex-wrap items-center gap-2 px-3 py-2`} role="region" aria-label="Shared network">
           <p className="min-w-0 flex-1 basis-40 text-xs text-[var(--text-secondary)]">
             <span className="block truncate font-semibold text-[var(--text-primary)]">{sandbox.name}</span>
-            Opened from a link. Your own network is untouched.
+            {sandbox.note ?? 'Opened from a link. Your own network is untouched.'}
           </p>
           <button type="button" className="btn-ghost" onClick={onKeep}>Keep as mine</button>
           <button type="button" className="btn-ghost" onClick={onLeave}>Close</button>

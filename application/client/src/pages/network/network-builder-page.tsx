@@ -43,6 +43,7 @@ import ChallengesDialog from './challenges-dialog.tsx'
 import ShareDialog from './share-dialog.tsx'
 import SandboxBar from './sandbox-bar.tsx'
 import TerminalPanel, { type Session } from './terminal-panel.tsx'
+import OwnNetworkDialog from './own-network-dialog.tsx'
 import { useSandbox, type Sandbox } from './use-sandbox.ts'
 import { markSolved } from './solved-challenges.ts'
 import { simulate, type CheckResult, type ShellFlight } from '../../lib/api/simulate.ts'
@@ -2337,6 +2338,7 @@ export default function NetworkBuilderPage() {
 
   const [showExamples, setShowExamples] = useState(false)
   const [showTickets, setShowTickets] = useState(false)
+  const [showOwn, setShowOwn] = useState(false)
   const [showShare, setShowShare] = useState(false)
   const [terminalId, setTerminalId] = useState<string | null>(null)
   const sessions = useRef(new Map<string, Session>())
@@ -2540,6 +2542,7 @@ export default function NetworkBuilderPage() {
           setShowTutorial={setShowTutorial}
           setShowExamples={setShowExamples}
           onOpenTickets={() => setShowTickets(true)}
+          onOpenOwnNetwork={() => setShowOwn(true)}
           onShare={() => setShowShare(true)}
         />
 
@@ -2750,6 +2753,19 @@ export default function NetworkBuilderPage() {
                 onLeave={() => {
                   sessionStorage.removeItem(TICKET_KEY)
                   closeSandbox(leave)
+                }}
+              />
+            )}
+            {showOwn && (
+              <OwnNetworkDialog
+                onClose={() => setShowOwn(false)}
+                onOpen={(own) => {
+                  setShowOwn(false)
+                  const left = own.otherSubnets ? ` ${own.otherSubnets} addresses from other subnets were left out.` : ''
+                  enter({ kind: 'shared', name: 'My network', note: `Drawn from your paste: ${own.neighbors} other devices. Your own canvas is untouched.${left}` })
+                  applyTopology(own)
+                  bumpNodeCounter(own.nodes)
+                  setTimeout(() => frameNetworkRef.current(500), 80)
                 }}
               />
             )}
