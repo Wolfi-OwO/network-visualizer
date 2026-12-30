@@ -510,7 +510,7 @@ export default function Tutorial({
           <button
             onClick={finish}
             aria-label="Close the tour"
-            className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            className="-m-1 flex size-6 items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             <X size={15} aria-hidden="true" />
           </button>

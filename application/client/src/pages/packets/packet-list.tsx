@@ -1,8 +1,8 @@
 import { useMedia } from '../../hooks/use-media.ts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Packet } from '../../types/index.ts'
 
-const COL_WIDTHS = ['84px', '116px', '140px', '140px', '78px', '68px', 'auto']
+const COL_WIDTHS = ['5.25rem', '7.25rem', '8.75rem', '8.75rem', '4.875rem', '4.25rem', 'auto']
 const HEADERS = ['No.', 'Time', 'Source', 'Destination', 'Protocol', 'Length', 'Info']
 
 function protoClass(proto: string) {
@@ -42,11 +42,18 @@ interface PacketListProps {
 // Sum of the fixed columns plus a comfortable floor for the flexible Info
 // column — on narrow screens the table can't shrink below this, so the
 // shared scroll container below scrolls it horizontally instead of clipping it.
-const TABLE_MIN_WIDTH = 755
+const TABLE_MIN_WIDTH = '47.1875rem'
 const ROW_HEIGHT = 21
 // Phones get two lines per packet: seven columns cannot fit, and scrolling sideways hid protocol and info.
 const PHONE_ROW_HEIGHT = 46
 const OVERSCAN = 20
+
+const rootScale = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
+const onResize = (change: () => void) => {
+  window.addEventListener('resize', change)
+  return () => window.removeEventListener('resize', change)
+}
+const useRootScale = () => useSyncExternalStore(onResize, rootScale)
 
 export default function PacketList({
   empty,
@@ -59,7 +66,9 @@ export default function PacketList({
   const scrollRef = useRef<HTMLDivElement>(null)
   // Narrow or short: a phone either way up, and a tablet beside its sidebar.
   const phone = useMedia('(max-width: 1023px), (max-height: 500px)')
-  const rowHeight = phone ? PHONE_ROW_HEIGHT : ROW_HEIGHT
+  // Large screens raise the root font size; rows of a fixed pixel height would then overlap.
+  const scale = useRootScale()
+  const rowHeight = Math.round((phone ? PHONE_ROW_HEIGHT : ROW_HEIGHT) * scale)
   // Only the rows in view are mounted: thousands of full DOM rows made the tab crawl, and
   // content-visibility still keeps every node in the tree. Row height is fixed so the window is plain arithmetic.
   const [view, setView] = useState({ top: 0, height: 600 })
@@ -159,7 +168,7 @@ export default function PacketList({
                       protoClass(p.protocol),
                       selectedId === p.id ? 'row-selected' : '',
                     ].join(' ')}
-                    style={{ height: PHONE_ROW_HEIGHT }}
+                    style={{ height: rowHeight }}
                   >
                     <span className="flex items-center gap-2">
                       <span className={['badge shrink-0', protoBadgeColor(p.protocol)].join(' ')}>
@@ -184,7 +193,7 @@ export default function PacketList({
                       protoClass(p.protocol),
                       selectedId === p.id ? 'row-selected' : '',
                     ].join(' ')}
-                    style={{ height: ROW_HEIGHT }}
+                    style={{ height: rowHeight }}
                   >
                     <Cell width={COL_WIDTHS[0]} mono>
                       {p.id}
@@ -192,10 +201,10 @@ export default function PacketList({
                     <Cell width={COL_WIDTHS[1]} mono>
                       {p.relativeTime.toFixed(6)}
                     </Cell>
-                    <Cell width={COL_WIDTHS[2]} mono>
+                    <Cell width={COL_WIDTHS[2]} mono truncate>
                       {p.ip?.srcIp ?? p.ethernet?.srcMac ?? '—'}
                     </Cell>
-                    <Cell width={COL_WIDTHS[3]} mono>
+                    <Cell width={COL_WIDTHS[3]} mono truncate>
                       {p.ip?.dstIp ?? p.ethernet?.dstMac ?? '—'}
                     </Cell>
                     <Cell width={COL_WIDTHS[4]}>

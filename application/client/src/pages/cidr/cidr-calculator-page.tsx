@@ -184,7 +184,7 @@ export default function CIDRCalculatorPage() {
         </span>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 3xl:flex 3xl:items-start 3xl:gap-10 3xl:space-y-0">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 3xl:mx-auto 3xl:flex 3xl:w-full 3xl:max-w-[110rem] 3xl:items-start 3xl:gap-10 3xl:space-y-0">
         <div className="min-w-0 space-y-4 3xl:flex-1">
           {/* Input section */}
           <div className="card p-4 space-y-3">

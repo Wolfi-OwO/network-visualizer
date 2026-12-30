@@ -203,7 +203,7 @@ function NetworkNodeComponent({ data, id, selected }: NodeProps) {
           {d.config.hostname ?? d.label}
         </div>
         <button
-          className="nodrag flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[3px] border border-[var(--border-strong)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+          className="nodrag -my-[3px] flex size-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--border-strong)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
           style={switchedOn ? { color: '#5ec27f', borderColor: '#5ec27f66' } : undefined}
           onClick={togglePower}
           title={switchedOn ? 'Switch off' : 'Switch on'}
