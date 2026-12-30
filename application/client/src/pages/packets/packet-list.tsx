@@ -30,6 +30,8 @@ function protoClass(proto: string) {
 }
 
 interface PacketListProps {
+  /** Shown when there is nothing to list. */
+  empty: string
   packets: Packet[]
   selectedId: number | null
   onSelect: (p: Packet) => void
@@ -47,6 +49,7 @@ const PHONE_ROW_HEIGHT = 46
 const OVERSCAN = 20
 
 export default function PacketList({
+  empty,
   packets,
   selectedId,
   onSelect,
@@ -136,7 +139,7 @@ export default function PacketList({
           {/* Rows */}
           {packets.length === 0 ? (
             <div className="flex items-center justify-center h-32 text-xs text-[var(--text-muted)]">
-              No packets captured yet
+              {empty}
             </div>
           ) : (
             <>

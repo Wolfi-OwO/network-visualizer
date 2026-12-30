@@ -103,7 +103,7 @@ export default function ErrorPage({ code = 404, overlay = false, onDismiss }: Er
       <p className="font-semibold text-lg" style={{ color: e.accent }}>
         {e.code} Error
       </p>
-      <h2 className="text-3xl md:text-5xl font-bold text-[var(--text-primary)]">{e.title}</h2>
+      <h1 className="text-3xl md:text-5xl font-bold text-[var(--text-primary)]">{e.title}</h1>
       <p className="text-sm text-[var(--text-secondary)] max-w-md leading-relaxed">{e.message}</p>
 
       <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
@@ -111,7 +111,7 @@ export default function ErrorPage({ code = 404, overlay = false, onDismiss }: Er
           <button
             type="button"
             onClick={() => go('/login')}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-white transition-[color,background-color,border-color,box-shadow,transform,opacity] active:scale-95"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-[var(--bg-950)] transition-[color,background-color,border-color,box-shadow,transform,opacity] active:scale-95"
             style={{ background: 'var(--accent)' }}
           >
             <LogIn size={15} /> Sign in
@@ -120,7 +120,7 @@ export default function ErrorPage({ code = 404, overlay = false, onDismiss }: Er
           <button
             type="button"
             onClick={() => go('/')}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-white transition-[color,background-color,border-color,box-shadow,transform,opacity] active:scale-95"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md text-sm font-medium text-[var(--bg-950)] transition-[color,background-color,border-color,box-shadow,transform,opacity] active:scale-95"
             style={{ background: 'var(--accent)' }}
           >
             <Home size={15} /> Go home

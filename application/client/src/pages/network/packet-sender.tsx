@@ -127,7 +127,7 @@ export default function PacketSender({
       onTraceResult(data)
     } catch (e: unknown) {
       const msg =
-        (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Trace failed'
+        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Trace failed'
       setError(msg)
     } finally {
       setLoading(false)

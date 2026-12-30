@@ -116,6 +116,8 @@ function stripRuntime(config: NetworkNodeConfig): NetworkNodeConfig {
 
 // Bumped to v2 so autosaves of the previous starting network no longer override the new default one.
 const NO_AMBIENT: Record<string, boolean> = {}
+/** The ticket being worked on, per tab. */
+const TICKET_KEY = 'netviz.ticket'
 const AUTOSAVE_KEY = 'netviz.topology.autosave.v2'
 // How long "Saved" stays on the button before it goes back to "Save".
 const SAVED_FLASH_MS = 1800
@@ -785,13 +787,43 @@ export default function NetworkBuilderPage() {
     }
     if (!loaded) return
     // The canvas state is applied a tick after the load; the snapshot taken on enter must contain it.
-    const timer = setTimeout(open, 100)
+    const resumeTicket = () => {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(TICKET_KEY) ?? 'null') as
+          | { sandbox: Extract<Sandbox, { kind: 'challenge' }>; nodes: NetNode[]; edges: NetEdge[] }
+          | null
+        if (!saved || sandboxRef.current || isShareHash(window.location.hash)) return
+        enter(saved.sandbox)
+        applyTopology(saved)
+        bumpNodeCounter(saved.nodes)
+      } catch {
+        /* a damaged entry just means no ticket to resume */
+      }
+    }
+    const timer = setTimeout(() => {
+      resumeTicket()
+      open()
+    }, 100)
     window.addEventListener('hashchange', open)
     return () => {
       clearTimeout(timer)
       window.removeEventListener('hashchange', open)
     }
   }, [loaded, enter, applyTopology, notify])
+
+  useEffect(() => {
+    if (sandbox?.kind === 'shared') sessionStorage.removeItem(TICKET_KEY)
+    if (sandbox?.kind !== 'challenge') return
+    // Written a moment late: right after entering, the canvas still shows the own network.
+    const timer = setTimeout(() => {
+      try {
+        sessionStorage.setItem(TICKET_KEY, JSON.stringify({ sandbox, ...serializeTopology() }))
+      } catch {
+        /* storage full or blocked: the ticket just will not survive a reload */
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [sandbox, nodes, edges, serializeTopology])
 
   // Capture the CURRENT state before a user-initiated structural change
   const pushHistory = useCallback(() => {
@@ -1976,6 +2008,21 @@ export default function NetworkBuilderPage() {
     [traceResult, clearTrace, setSelectedEdgeId, setSelectedNodeId],
   )
 
+  // React Flow selects a focused device on Enter but never calls onNodeClick, so the settings stayed shut.
+  const onCanvasKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      const node = e.target as HTMLElement
+      const id = node.dataset.id
+      if ((e.key !== 'Enter' && e.key !== ' ') || !id || !node.classList.contains('react-flow__node')) return
+      if (traceResult) clearTrace()
+      setSelectedEdgeId(null)
+      setSelectedNodeId(id)
+      // The settings come after the whole canvas in tab order; take the focus there.
+      setTimeout(() => document.querySelector<HTMLElement>('[data-inspector] button, [data-inspector] input')?.focus(), 80)
+    },
+    [traceResult, clearTrace, setSelectedEdgeId, setSelectedNodeId],
+  )
+
   const onEdgeClick = useCallback(
     (_: React.MouseEvent, edge: Edge) => {
       if (traceResult) clearTrace()
@@ -2595,6 +2642,7 @@ export default function NetworkBuilderPage() {
               onEdgesDelete={onElementsDeleted}
               onNodeDragStart={onNodeDragStart}
               onNodeClick={onNodeClick}
+              onKeyDown={onCanvasKeyDown}
               onEdgeClick={onEdgeClick}
               onPaneClick={onPaneClick}
               onDrop={onDrop}
@@ -2695,8 +2743,14 @@ export default function NetworkBuilderPage() {
                 result={checkResult}
                 onCheck={checkTicket}
                 onRestart={() => sandbox.kind === 'challenge' && openTicket(sandbox.key)}
-                onKeep={() => closeSandbox(keep)}
-                onLeave={() => closeSandbox(leave)}
+                onKeep={() => {
+                  sessionStorage.removeItem(TICKET_KEY)
+                  closeSandbox(keep)
+                }}
+                onLeave={() => {
+                  sessionStorage.removeItem(TICKET_KEY)
+                  closeSandbox(leave)
+                }}
               />
             )}
             {showTickets && <ChallengesDialog onOpen={openTicket} onClose={() => setShowTickets(false)} />}

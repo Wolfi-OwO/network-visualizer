@@ -214,7 +214,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
               <TinyInput
                 value={config.hostname ?? ''}
                 onChange={(v) => push({ hostname: v })}
-                placeholder="router-01"
+                placeholder="e.g. router-01"
               />
             </Field>
             {isWifiDevice(node.type) && (
@@ -255,7 +255,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                         const r = Math.round(Number(v))
                         if (Number.isFinite(r) && r >= 40 && r <= 1200) push({ wifiRadius: r })
                       }}
-                      placeholder="260"
+                      placeholder="e.g. 260"
                     />
                   </Field>
                 )}
@@ -265,35 +265,35 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
               <TinyInput
                 value={config.description ?? ''}
                 onChange={(v) => push({ description: v })}
-                placeholder="Core router"
+                placeholder="e.g. Core router"
               />
             </Field>
             <Field label="Model">
               <TinyInput
                 value={config.model ?? ''}
                 onChange={(v) => push({ model: v })}
-                placeholder="Cisco ISR 4321"
+                placeholder="e.g. Cisco ISR 4321"
               />
             </Field>
             <Field label="OS">
               <TinyInput
                 value={config.osType ?? ''}
                 onChange={(v) => push({ osType: v })}
-                placeholder="IOS 15.7"
+                placeholder="e.g. IOS 15.7"
               />
             </Field>
             <Field label="Mgmt IP">
               <TinyInput
                 value={config.mgmtIp ?? ''}
                 onChange={(v) => push({ mgmtIp: v })}
-                placeholder="192.168.1.1"
+                placeholder="e.g. 192.168.1.1"
               />
             </Field>
             <Field label="Serial">
               <TinyInput
                 value={config.serialNumber ?? ''}
                 onChange={(v) => push({ serialNumber: v })}
-                placeholder="SN-000001"
+                placeholder="e.g. SN-000001"
               />
             </Field>
             <Field label="Security Zone">
@@ -545,7 +545,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                   <TinyInput
                     value={webPage?.title ?? ''}
                     onChange={(v) => push({ webPage: { title: v, body: webPage?.body ?? '' } })}
-                    placeholder="My Company Intranet"
+                    placeholder="e.g. My Company Intranet"
                     className="w-full"
                   />
                 </Field>
@@ -630,35 +630,35 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                   <TinyInput
                     value={dhcp.poolStart}
                     onChange={(v) => push({ dhcp: { ...dhcp, poolStart: v } })}
-                    placeholder="192.168.1.100"
+                    placeholder="e.g. 192.168.1.100"
                   />
                 </Field>
                 <Field label="Pool End">
                   <TinyInput
                     value={dhcp.poolEnd}
                     onChange={(v) => push({ dhcp: { ...dhcp, poolEnd: v } })}
-                    placeholder="192.168.1.200"
+                    placeholder="e.g. 192.168.1.200"
                   />
                 </Field>
                 <Field label="Subnet Mask">
                   <TinyInput
                     value={dhcp.subnetMask}
                     onChange={(v) => push({ dhcp: { ...dhcp, subnetMask: v } })}
-                    placeholder="255.255.255.0"
+                    placeholder="e.g. 255.255.255.0"
                   />
                 </Field>
                 <Field label="Gateway">
                   <TinyInput
                     value={dhcp.gateway}
                     onChange={(v) => push({ dhcp: { ...dhcp, gateway: v } })}
-                    placeholder="192.168.1.1"
+                    placeholder="e.g. 192.168.1.1"
                   />
                 </Field>
                 <Field label="DNS Servers">
                   <TinyInput
                     value={dhcp.dnsServers}
                     onChange={(v) => push({ dhcp: { ...dhcp, dnsServers: v } })}
-                    placeholder="8.8.8.8, 1.1.1.1"
+                    placeholder="e.g. 8.8.8.8, 1.1.1.1"
                   />
                 </Field>
                 <Field label="Lease (h)">
@@ -717,7 +717,7 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
                     <TinyInput
                       value={dns.forwarders}
                       onChange={(v) => push({ dns: { ...dns, forwarders: v } })}
-                      placeholder="8.8.8.8, 1.1.1.1"
+                      placeholder="e.g. 8.8.8.8, 1.1.1.1"
                     />
                   </Field>
                 </div>

@@ -186,9 +186,9 @@ export default function PacketCapturePage() {
               capturing ? 'bg-[var(--red)]' : 'bg-[var(--bg-600)]',
             ].join(' ')}
           />
-          <span className="text-xs font-semibold text-[var(--text-primary)] max-sm:sr-only">
+          <h1 className="text-xs font-semibold text-[var(--text-primary)] max-sm:sr-only">
             Packet Capture
-          </span>
+          </h1>
         </div>
 
         {!capturing ? (
@@ -253,6 +253,7 @@ export default function PacketCapturePage() {
         >
           <PacketList
             packets={filtered}
+            empty={packetList.length ? `None of the ${packetList.length.toLocaleString('en')} packets match the filter` : 'No packets captured yet'}
             selectedId={selected?.id ?? null}
             onSelect={setSelected}
             autoScroll={autoScroll && !filter && hiddenProtocols.size === 0}

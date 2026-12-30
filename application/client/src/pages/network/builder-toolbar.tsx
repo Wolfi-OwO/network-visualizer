@@ -117,9 +117,9 @@ export function BuilderToolbar({
   return (
     <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--glass-bg)] border-b border-[var(--glass-border)] shrink-0">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+        <h1 className="text-xs font-semibold text-[var(--text-primary)] truncate">
           {topology?.name ?? 'Network Builder'}
-        </span>
+        </h1>
         {status && <StatusPill status={status} />}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 max-w-full">

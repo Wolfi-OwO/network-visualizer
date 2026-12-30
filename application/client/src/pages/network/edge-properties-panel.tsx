@@ -143,8 +143,8 @@ export default function EdgePropertiesPanel({
                     'px-3 py-1 text-xs font-medium transition-colors capitalize',
                     status === s
                       ? s === 'up'
-                        ? 'bg-[var(--green)] text-white'
-                        : 'bg-[var(--red)] text-white'
+                        ? 'bg-[var(--green)] text-[var(--bg-950)]'
+                        : 'bg-[var(--red)] text-[var(--bg-950)]'
                       : 'bg-[var(--bg-800)] text-[var(--text-muted)] hover:text-[var(--text-primary)]',
                   ].join(' ')}
                 >

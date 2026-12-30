@@ -172,3 +172,13 @@ describe('share links', () => {
     assert.equal((await owner.post('/api/shares').send(body)).status, 409);
   });
 });
+
+describe('simulate: unsupported switches', () => {
+  it('names the switch instead of looking up its value as a host', async () => {
+    const { body } = await request(app).get('/api/challenges/mask');
+    const res = await request(app)
+      .post('/api/simulate/commands')
+      .send({ nodes: body.nodes, edges: body.edges, nodeId: 'pc1', line: 'ping -n 3 PC-2' });
+    assert.match(JSON.stringify(res.body.steps), /-n is not supported/);
+  });
+});

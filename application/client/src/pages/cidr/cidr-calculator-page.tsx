@@ -130,7 +130,7 @@ export default function CIDRCalculatorPage() {
         dispatch({ type: 'set', key: 'result', value: data })
       } catch (e: unknown) {
         const msg =
-          (e as { response?: { data?: { error?: string } } })?.response?.data?.error ??
+          (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
           'Invalid CIDR notation'
         dispatch({ type: 'set', key: 'error', value: msg })
       } finally {
@@ -154,7 +154,7 @@ export default function CIDRCalculatorPage() {
       dispatch({ type: 'patch', values: { subnets: data.items, showSubnets: true } })
     } catch (e: unknown) {
       const msg =
-        (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed'
+        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Failed'
       dispatch({ type: 'set', key: 'error', value: msg })
     } finally {
       dispatch({ type: 'set', key: 'subnetLoading', value: false })
@@ -168,7 +168,7 @@ export default function CIDRCalculatorPage() {
       dispatch({ type: 'set', key: 'supernetResult', value: data })
     } catch (e: unknown) {
       const msg =
-        (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Failed'
+        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Failed'
       dispatch({ type: 'set', key: 'error', value: msg })
     }
   }, [supernetInputs])

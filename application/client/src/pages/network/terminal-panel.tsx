@@ -159,6 +159,8 @@ export default function TerminalPanel({ nodeId, name, windows, targets, sessions
         <label htmlFor="terminal-input" className="max-w-[40%] shrink-0 truncate text-xs text-[var(--accent-2)]">{prompt}</label>
         <input
           id="terminal-input"
+          aria-label={`Command for ${name}`}
+          maxLength={200}
           ref={field}
           value={input}
           onChange={(e) => setInput(e.target.value)}

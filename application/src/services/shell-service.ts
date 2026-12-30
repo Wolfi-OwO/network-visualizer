@@ -371,6 +371,9 @@ export function runCommand(
     case 'ping6':
     case 'tracert':
     case 'traceroute': {
+      // An unsupported switch would otherwise be skipped and its value taken for the host name.
+      const unknown = flags.find((f) => f !== '-6' && f !== '-4');
+      if (unknown) return plain([`${unknown} is not supported here. Usage: ${name} [-6] <address or name>`]);
       if (!word) return plain([`Usage: ${name} [-6] <address or name>`]);
       const family: Family = name === 'ping6' || flags.includes('-6') || word.includes(':') ? 6 : 4;
       const target = resolve(topology, node, word, family);
