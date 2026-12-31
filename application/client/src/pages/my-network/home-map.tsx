@@ -10,7 +10,10 @@ import { KIND_NAMES, WIDTH, below, layout, type Device, type HomeNet, type Kind 
 const BLUE = '#58a6ff'
 export const LOOKS: Record<Kind, [LucideIcon, string]> = {
   router: [Router, BLUE],
+  mesh_router: [Wifi, BLUE],
+  mesh_satellite: [RadioTower, BLUE],
   switch: [Network, 'var(--green)'],
+  l3switch: [Network, 'var(--accent)'],
   ap: [Wifi, BLUE],
   repeater: [RadioTower, BLUE],
   pc: [Monitor, 'var(--accent-2)'],

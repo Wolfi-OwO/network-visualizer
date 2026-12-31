@@ -5,9 +5,12 @@ import type { Drawing } from './my-network.ts'
 
 export const KIND_NAMES = {
   router: 'Router',
+  mesh_router: 'Mesh router',
+  mesh_satellite: 'Mesh satellite',
   switch: 'Switch',
+  l3switch: 'Layer 3 switch',
   ap: 'Access point',
-  repeater: 'Repeater or mesh satellite',
+  repeater: 'Repeater',
   pc: 'Computer',
   laptop: 'Laptop',
   phone: 'Phone or tablet',
@@ -55,7 +58,7 @@ export interface HomeNet {
 
 const KEY = 'netviz.mynetwork'
 const MAX = 500
-const INFRA: Kind[] = ['router', 'switch', 'ap', 'repeater']
+const INFRA: Kind[] = ['router', 'mesh_router', 'mesh_satellite', 'switch', 'l3switch', 'ap', 'repeater']
 
 const text = (value: unknown, length = 60) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, length) : undefined)
 

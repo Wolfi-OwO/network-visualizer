@@ -113,7 +113,7 @@ class Netgear(unittest.TestCase):
 class Result(unittest.TestCase):
     def test_types_from_what_devices_say(self):
         for text, kind in [("Philips hue _hue", "hub"), ("Sonos Era 100", "speaker"), ("HP LaserJet _ipp", "printer"),
-                           ("RBE870", "repeater"), ("Synology DiskStation", "nas"), ("PlayStation 5", "console")]:
+                           ("RBE870", "mesh_satellite"), ("Synology DiskStation", "nas"), ("PlayStation 5", "console")]:
             self.assertEqual(scan.kind_of(text), kind, text)
 
     def test_link_keeps_the_data_behind_the_hash(self):
