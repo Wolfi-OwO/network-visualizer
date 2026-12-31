@@ -720,7 +720,10 @@ def scan(args):
         name = html.unescape(raw_name) if raw_name else None
         # Strip common TV/model garbage from titles
         if name:
-            name = re.sub(r'\b\d{2,3}"?(?:\s*[OU]?LED|QLED|OLED|UHD|4K|HD|TV)\b', '', name, flags=re.I)
+            # Remove size + tech terms (e.g., 55" OLED, 65" QLED 4K UHD TV)
+            name = re.sub(r'\b\d{2,3}"?(?:\s*(?:[OU]?LED|QLED|OLED|UHD|4K|HD|TV))+\b', '', name, flags=re.I)
+            # Remove trailing standalone tech terms (e.g., " 4K UHD TV" at end)
+            name = re.sub(r'\s+(?:[OU]?LED|QLED|OLED|UHD|4K|HD|TV)\s*$', '', name, flags=re.I)
             name = re.sub(r'\s+', ' ', name).strip()
         if name and re.match(r"(\d{1,3}\.){3}\d", name):  # Sonos and others put their address in the name
             name = model or None
