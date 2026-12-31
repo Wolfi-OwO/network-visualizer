@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, Copy, ExternalLink, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { Check, Copy, ExternalLink, Monitor, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { SYSTEMS, handOff } from '../../lib/my-network.ts'
 import {
   KIND_NAMES, below, keepEdits, loadMyNetwork, readScanLink, saveMyNetwork, toBuilder,
@@ -8,7 +8,45 @@ import {
 } from '../../lib/home-net.ts'
 import HomeMap, { LINKS, LOOKS } from './home-map.tsx'
 
+// Upright phones by width, phones on their side by height. The scan runs on a computer, and a tree does not fit here.
+const PHONE = '(max-width: 767px), (max-height: 500px) and (pointer: coarse)'
+
+function PhoneNotice() {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="grid h-full place-items-center overflow-y-auto p-6 text-center">
+      <div>
+        <span className="mx-auto grid size-14 place-items-center rounded-[10px] bg-[var(--bg-900)] text-[var(--accent-2)]" aria-hidden="true">
+          <Monitor size={28} />
+        </span>
+        <h1 className="mt-4 text-[1.25rem] font-semibold text-[var(--text-primary)]">Open this on a computer</h1>
+        <p className="mx-auto mt-2 max-w-[34ch] text-[0.875rem] leading-relaxed text-[var(--text-secondary)]">
+          My network scans from a Windows, macOS or Linux computer and draws the result there.
+        </p>
+        <button
+          type="button"
+          className="btn-primary mt-4 !px-4 !py-2.5"
+          onClick={() => navigator.clipboard.writeText(`${window.location.origin}/my-network`).then(() => setCopied(true), () => {})}
+        >
+          {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Link copied' : 'Copy the link'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export default function MyNetworkPage() {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches)
+  useEffect(() => {
+    const query = window.matchMedia(PHONE)
+    const update = () => setPhone(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return phone ? <PhoneNotice /> : <HomeNetwork />
+}
+
+function HomeNetwork() {
   const navigate = useNavigate()
   const [network, setNetwork] = useState(loadMyNetwork)
   const [system, setSystem] = useState(() => (/Mac/.test(navigator.userAgent) ? 1 : /Linux|CrOS/.test(navigator.userAgent) ? 2 : 0))
