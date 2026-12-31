@@ -67,6 +67,9 @@ jobs:
           NODE_ENV: test
         run: npm test
 
+      - name: Test the network scan script
+        run: python3 -B -m unittest discover -s tests/scan
+
       - name: Upload coverage summary
         uses: actions/upload-artifact@v7
         with:
