@@ -44,34 +44,9 @@ Paketebene ohne echten Sniffer und ohne administrative Rechte am Betriebssystem.
 7. Gast betätigt _Stop_; das System schließt den Stream, die aufgezeichneten Pakete bleiben erhalten.
 8. Gast exportiert den Mitschnitt optional über _Export_ als Datei.
 
-```plantuml
-|Gast|
-start
-:Seite Packet Capture öffnen;
-:Start betätigen;
+![Paket-Mitschnitt durchführen: Normaler Ablauf](diagrams/paket-mitschnitt-aktivitaet.svg)
 
-|System|
-:SSE-Stream öffnen;
-
-|Gast|
-repeat
-  :Pakete beobachten;
-  :Optional filtern;
-  :Optional Paket inspizieren;
-repeat while (Weiter aufzeichnen?) is (ja) not (nein)
-
-:Stop betätigen;
-
-|System|
-:SSE-Stream schließen;
-
-|Gast|
-if (Exportieren?) then (ja)
-  :Mitschnitt als Datei exportieren;
-else (nein)
-endif
-stop
-```
+[PlantUML-Quelle](diagrams/paket-mitschnitt-aktivitaet.puml)
 
 ## Alternative Abläufe
 
@@ -96,71 +71,25 @@ werden nach Zurücksetzen des Filters wieder angezeigt.
 
 ### Domain Modell
 
-```plantuml
-class CaptureSession {
-  capturing: boolean
-  startTime: long
-}
+![Paket-Mitschnitt durchführen: Domain Modell](diagrams/paket-mitschnitt-domain-modell.svg)
 
-class Packet {
-  id: int
-  timestamp: long
-  protocol: String
-  length: int
-  info: String
-}
-
-class ProtocolLayer {
-  name: String
-  summary: String
-}
-
-class PacketStats {
-  total: int
-  byProtocol: Map
-  packetsPerSecond: double
-}
-
-CaptureSession "1" *-down- "0..n" Packet
-Packet "1" *-down- "0..n" ProtocolLayer
-CaptureSession "1" -right-> "1" PacketStats
-```
+[PlantUML-Quelle](diagrams/paket-mitschnitt-domain-modell.puml)
 
 ### Sequenzdiagramm
 
 Das folgende Sequenzdiagramm zeigt den Live-Strom über Server-Sent Events.
 
-```plantuml
-actor Gast
-participant "Capture-Ansicht" as UI
-participant "Capture-Service" as Cap
+![Paket-Mitschnitt durchführen: Sequenzdiagramm](diagrams/paket-mitschnitt-sequenzdiagramm.svg)
 
-Gast -> UI: Start
-activate UI
-UI -> Cap: SSE-Verbindung öffnen (GET /api/capture/stream)
-activate Cap
-loop laufend
-  Cap --> UI: event: packet (Paketdaten)
-  UI --> Gast: Zeile in Tabelle ergänzen
-end
-Gast -> UI: Stop
-UI -> Cap: Verbindung schließen
-deactivate Cap
-deactivate UI
-```
+[PlantUML-Quelle](diagrams/paket-mitschnitt-sequenzdiagramm.puml)
 
 ### Zustandsdiagramm
 
 Das folgende Diagramm zeigt die Zustände einer Aufzeichnungssitzung.
 
-```plantuml
-[*] -down-> Bereit
-Bereit -down-> Zeichnet_auf : Start
-Zeichnet_auf -up-> Bereit : Stop
-Zeichnet_auf -right-> Zeichnet_auf : Paket empfangen
-Bereit -left-> Bereit : Leeren (Clear)
-Bereit -down-> [*]
-```
+![Paket-Mitschnitt durchführen: Zustandsdiagramm](diagrams/paket-mitschnitt-zustandsdiagramm.svg)
+
+[PlantUML-Quelle](diagrams/paket-mitschnitt-zustandsdiagramm.puml)
 
 ## Relevante Anforderungen
 

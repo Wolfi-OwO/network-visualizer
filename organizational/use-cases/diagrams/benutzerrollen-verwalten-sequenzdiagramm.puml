@@ -1,0 +1,21 @@
+@startuml
+skinparam backgroundColor white
+actor Administrator
+participant "Admin-Konsole" as UI
+participant "Users-Service" as Users
+participant "Audit-Log" as Audit
+
+Administrator -> UI: Rolle ändern
+activate UI
+UI -> Users: PUT /api/users/{id}/role
+activate Users
+alt Änderung zulässig
+  Users -> Audit: Eintrag schreiben
+  Users --> UI: 200 OK (aktualisierter Benutzer)
+else Letzter Administrator
+  Users --> UI: 409 Conflict (abgelehnt)
+end
+deactivate Users
+UI --> Administrator: Ergebnis anzeigen
+deactivate UI
+@enduml

@@ -1,0 +1,19 @@
+@startuml
+skinparam backgroundColor white
+actor Gast
+participant "CIDR-Ansicht" as UI
+participant "CIDR-Service" as Cidr
+
+Gast -> UI: Calculate (Eingabe)
+activate UI
+UI -> Cidr: GET /api/cidr?input=...
+activate Cidr
+alt Eingabe gültig
+  Cidr --> UI: 200 OK (Ergebnis)
+else Eingabe ungültig
+  Cidr --> UI: 400 Bad Request (Fehler)
+end
+deactivate Cidr
+UI --> Gast: Ergebnis oder Fehlermeldung anzeigen
+deactivate UI
+@enduml

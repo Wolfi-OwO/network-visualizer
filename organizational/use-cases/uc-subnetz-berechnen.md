@@ -41,39 +41,9 @@ Bit-Rechnerei; ungültige Eingaben werden strikt abgewiesen.
 6. Gast teilt das Netz optional über den Subnetz-Splitter in mehrere gleich große Subnetze auf.
 7. Gast bildet optional aus mehreren Netzangaben das kleinste umschließende Supernetz.
 
-```plantuml
-|Gast|
-start
-:Netzangabe eingeben oder Preset wählen;
-:Calculate betätigen;
+![Subnetz berechnen: Normaler Ablauf](diagrams/subnetz-berechnen-aktivitaet.svg)
 
-|System|
-if (Eingabe gültig?) then (nein)
-  :Fehlermeldung anzeigen;
-  stop
-else (ja)
-endif
-:Subnetz-Werte berechnen;
-:Binärdarstellung erzeugen;
-:Ergebnis darstellen;
-
-|Gast|
-if (Aufteilen?) then (ja)
-  :Anzahl / Präfix wählen;
-  |System|
-  :Subnetze berechnen und auflisten;
-else (nein)
-endif
-
-|Gast|
-if (Supernetz bilden?) then (ja)
-  :Mehrere Netze angeben;
-  |System|
-  :Kleinstes umschließendes Netz bilden;
-else (nein)
-endif
-stop
-```
+[PlantUML-Quelle](diagrams/subnetz-berechnen-aktivitaet.puml)
 
 ## Alternative Abläufe
 
@@ -92,70 +62,25 @@ Supernetz zusammenfassen, meldet das System dies und bildet kein Ergebnis.
 
 ### Domain Modell
 
-```plantuml
-class CidrRequest {
-  input: String
-}
+![Subnetz berechnen: Domain Modell](diagrams/subnetz-berechnen-domain-modell.svg)
 
-class CidrResult {
-  ipAddress: String
-  cidrPrefix: int
-  networkAddress: String
-  broadcastAddress: String
-  firstHost: String
-  lastHost: String
-  subnetMask: String
-  wildcardMask: String
-  usableHosts: long
-  ipClass: String
-  isPrivate: boolean
-}
-
-class Subnet {
-  networkAddress: String
-  cidrPrefix: int
-}
-
-CidrRequest -right-> "1" CidrResult
-CidrResult "1" -down-> "0..n" Subnet : Aufteilung
-```
+[PlantUML-Quelle](diagrams/subnetz-berechnen-domain-modell.puml)
 
 ### Sequenzdiagramm
 
 Das folgende Sequenzdiagramm zeigt die Berechnung über die REST-Schnittstelle.
 
-```plantuml
-actor Gast
-participant "CIDR-Ansicht" as UI
-participant "CIDR-Service" as Cidr
+![Subnetz berechnen: Sequenzdiagramm](diagrams/subnetz-berechnen-sequenzdiagramm.svg)
 
-Gast -> UI: Calculate (Eingabe)
-activate UI
-UI -> Cidr: GET /api/cidr?input=...
-activate Cidr
-alt Eingabe gültig
-  Cidr --> UI: 200 OK (Ergebnis)
-else Eingabe ungültig
-  Cidr --> UI: 400 Bad Request (Fehler)
-end
-deactivate Cidr
-UI --> Gast: Ergebnis oder Fehlermeldung anzeigen
-deactivate UI
-```
+[PlantUML-Quelle](diagrams/subnetz-berechnen-sequenzdiagramm.puml)
 
 ### Zustandsdiagramm
 
 Das folgende Diagramm zeigt die Zustände der Rechner-Ansicht.
 
-```plantuml
-[*] -down-> Leer
-Leer -down-> Berechnet : Calculate\n[Eingabe gültig]
-Leer -right-> Fehler : Calculate\n[Eingabe ungültig]
-Fehler -left-> Leer : Eingabe korrigieren
-Berechnet -down-> Berechnet : Aufteilen / Supernetz bilden
-Berechnet -up-> Leer : Zurücksetzen
-Berechnet -down-> [*]
-```
+![Subnetz berechnen: Zustandsdiagramm](diagrams/subnetz-berechnen-zustandsdiagramm.svg)
+
+[PlantUML-Quelle](diagrams/subnetz-berechnen-zustandsdiagramm.puml)
 
 ## Relevante Anforderungen
 

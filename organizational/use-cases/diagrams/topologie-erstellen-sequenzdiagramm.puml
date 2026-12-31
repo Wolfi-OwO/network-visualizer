@@ -1,0 +1,20 @@
+@startuml
+skinparam backgroundColor white
+actor Bearbeiter
+participant "Netzwerk-Builder" as UI
+participant "Simulation" as Sim
+participant "DHCP-Server" as Dhcp
+
+Bearbeiter -> UI: Gerät einschalten
+activate UI
+UI -> Sim: Statuswechsel melden
+activate Sim
+Sim -> Dhcp: DHCP Discover / Request
+activate Dhcp
+Dhcp --> Sim: DHCP Offer / Ack (Adresse)
+deactivate Dhcp
+Sim --> UI: Gerät mit Adresse aktualisieren
+deactivate Sim
+UI --> Bearbeiter: Gerät als aktiv anzeigen
+deactivate UI
+@enduml

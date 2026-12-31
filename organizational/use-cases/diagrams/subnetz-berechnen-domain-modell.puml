@@ -1,0 +1,28 @@
+@startuml
+skinparam backgroundColor white
+class CidrRequest {
+  input: String
+}
+
+class CidrResult {
+  ipAddress: String
+  cidrPrefix: int
+  networkAddress: String
+  broadcastAddress: String
+  firstHost: String
+  lastHost: String
+  subnetMask: String
+  wildcardMask: String
+  usableHosts: long
+  ipClass: String
+  isPrivate: boolean
+}
+
+class Subnet {
+  networkAddress: String
+  cidrPrefix: int
+}
+
+CidrRequest -right-> "1" CidrResult
+CidrResult "1" -down-> "0..n" Subnet : Aufteilung
+@enduml

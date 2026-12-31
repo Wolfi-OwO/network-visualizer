@@ -1,0 +1,27 @@
+@startuml
+skinparam backgroundColor white
+class User {
+  id: String
+  name: String
+  email: String
+  provider: String
+  role: Role
+}
+
+class AuditEntry {
+  id: String
+  timestamp: long
+  actorId: String
+  action: String
+  targetId: String
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+User "1" -right-> "1" Role
+User "1" -down-> "0..n" AuditEntry : verursacht
+@enduml

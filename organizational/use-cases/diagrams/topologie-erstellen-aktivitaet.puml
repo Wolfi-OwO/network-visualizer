@@ -1,0 +1,27 @@
+@startuml
+skinparam backgroundColor white
+|Bearbeiter|
+start
+:Netzwerk-Builder öffnen;
+
+repeat
+  :Gerät aus Palette ziehen;
+  :Geräte verbinden;
+  :Verbindung parametrieren;
+  :Gerät konfigurieren;
+repeat while (Weiteres Gerät?) is (ja) not (nein)
+
+:Gerät einschalten;
+
+|System|
+:DHCP (DORA) ausführen;
+:Adresse zuweisen;
+
+|Bearbeiter|
+if (Angemeldet?) then (ja)
+  :Benannte Version anlegen;
+else (nein)
+endif
+:Automatische Sicherung im lokalen Speicher;
+stop
+@enduml

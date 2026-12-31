@@ -1,0 +1,34 @@
+@startuml
+skinparam backgroundColor white
+|Gast|
+start
+:Netzangabe eingeben oder Preset wählen;
+:Calculate betätigen;
+
+|System|
+if (Eingabe gültig?) then (nein)
+  :Fehlermeldung anzeigen;
+  stop
+else (ja)
+endif
+:Subnetz-Werte berechnen;
+:Binärdarstellung erzeugen;
+:Ergebnis darstellen;
+
+|Gast|
+if (Aufteilen?) then (ja)
+  :Anzahl / Präfix wählen;
+  |System|
+  :Subnetze berechnen und auflisten;
+else (nein)
+endif
+
+|Gast|
+if (Supernetz bilden?) then (ja)
+  :Mehrere Netze angeben;
+  |System|
+  :Kleinstes umschließendes Netz bilden;
+else (nein)
+endif
+stop
+@enduml

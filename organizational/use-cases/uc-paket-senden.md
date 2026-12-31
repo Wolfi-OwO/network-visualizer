@@ -49,39 +49,9 @@ Tabellen nicht bieten. Der Use Case setzt eine bestehende Topologie voraus
 8. Die Schritte 4 bis 7 werden wiederholt, bis das Zielgerät erreicht ist.
 9. Das System markiert das Paket als zugestellt und zeigt den vollständigen Pfad an.
 
-```plantuml
-|Bearbeiter|
-start
-:Quelle und Ziel wählen;
-:Pakettyp und TTL wählen;
-:Senden auslösen;
+![Paket senden und Pfad verfolgen: Normaler Ablauf](diagrams/paket-senden-aktivitaet.svg)
 
-|System|
-repeat
-  :Nächsten Hop per Longest-Prefix-Match bestimmen;
-  :Firewall / VLAN / Subnetz prüfen;
-  if (Erlaubt?) then (nein)
-    :Paket blockieren\nGrund anzeigen;
-    stop
-  else (ja)
-  endif
-  :TTL dekrementieren;
-  if (TTL = 0?) then (ja)
-    :Paket verwerfen\n(TTL abgelaufen);
-    stop
-  else (nein)
-  endif
-  if (Internet-Rand?) then (ja)
-    :NAT anwenden;
-  else (nein)
-  endif
-  :Sprung zum nächsten Hop animieren;
-repeat while (Ziel erreicht?) is (nein) not (ja)
-
-:Paket als zugestellt markieren;
-:Vollständigen Pfad anzeigen;
-stop
-```
+[PlantUML-Quelle](diagrams/paket-senden-aktivitaet.puml)
 
 ## Alternative Abläufe
 
@@ -111,97 +81,26 @@ System bricht am letzten erreichbaren Hop ab.
 
 ### Domain Modell
 
-```plantuml
-class TraceRequest {
-  sourceId: String
-  targetId: String
-  packetType: String
-  ttl: int
-}
+![Paket senden und Pfad verfolgen: Domain Modell](diagrams/paket-senden-domain-modell.svg)
 
-class TraceResult {
-  delivered: boolean
-  blockReason: String
-}
-
-class Hop {
-  order: int
-  nodeId: String
-  ttlRemaining: int
-  natApplied: boolean
-  allowed: boolean
-}
-
-class NetworkNode {
-  id: String
-  label: String
-}
-
-class RoutingTableEntry {
-  destination: String
-  mask: String
-  gateway: String
-}
-
-class FirewallRule {
-  action: String
-  direction: String
-  protocol: String
-}
-
-TraceRequest -down-> "1" TraceResult
-TraceResult "1" *-down- "1..n" Hop
-Hop "0..n" -right-> "1" NetworkNode
-NetworkNode "1" *-- "0..n" RoutingTableEntry
-NetworkNode "1" *-- "0..n" FirewallRule
-```
+[PlantUML-Quelle](diagrams/paket-senden-domain-modell.puml)
 
 ### Sequenzdiagramm
 
 Das folgende Sequenzdiagramm zeigt die Auswertung eines Hops zwischen den
 beteiligten Diensten.
 
-```plantuml
-actor Bearbeiter
-participant "Sende-Leiste" as UI
-participant "Paket-Sender" as Sender
-participant "Routing" as Route
-participant "Firewall" as FW
+![Paket senden und Pfad verfolgen: Sequenzdiagramm](diagrams/paket-senden-sequenzdiagramm.svg)
 
-Bearbeiter -> UI: Senden (Quelle, Ziel, TTL)
-activate UI
-UI -> Sender: Trace starten
-activate Sender
-loop pro Hop bis Ziel oder Abbruch
-  Sender -> Route: Nächsten Hop bestimmen
-  activate Route
-  Route --> Sender: Nächster Hop
-  deactivate Route
-  Sender -> FW: Regeln prüfen (ingress/egress)
-  activate FW
-  FW --> Sender: erlaubt / blockiert (Grund)
-  deactivate FW
-end
-Sender --> UI: Pfad + Ergebnis
-deactivate Sender
-UI --> Bearbeiter: Pfad animieren, Ergebnis anzeigen
-deactivate UI
-```
+[PlantUML-Quelle](diagrams/paket-senden-sequenzdiagramm.puml)
 
 ### Zustandsdiagramm
 
 Das folgende Diagramm zeigt die Zustände eines gesendeten Pakets.
 
-```plantuml
-[*] -down-> Unterwegs : Senden ausgelöst
-Unterwegs -down-> Unterwegs : Hop erlaubt\nTTL dekrementiert
-Unterwegs -down-> Zugestellt : Ziel erreicht
-Unterwegs -right-> Blockiert : Firewall / VLAN / keine Route
-Unterwegs -left-> Verworfen : TTL = 0
-Zugestellt -down-> [*]
-Blockiert -down-> [*]
-Verworfen -down-> [*]
-```
+![Paket senden und Pfad verfolgen: Zustandsdiagramm](diagrams/paket-senden-zustandsdiagramm.svg)
+
+[PlantUML-Quelle](diagrams/paket-senden-zustandsdiagramm.puml)
 
 ## Relevante Anforderungen
 

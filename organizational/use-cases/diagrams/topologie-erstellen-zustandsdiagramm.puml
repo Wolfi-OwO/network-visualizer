@@ -1,0 +1,9 @@
+@startuml
+skinparam backgroundColor white
+[*] -down-> Platziert : Gerät auf Fläche gezogen
+Platziert -down-> Verbunden : Verbindung erstellt
+Verbunden -down-> Konfiguriert : Einstellungen gepflegt
+Konfiguriert -down-> Eingeschaltet : Einschalten\nDHCP erhält Adresse
+Eingeschaltet -up-> Konfiguriert : Ausschalten\nAdresse freigegeben
+Eingeschaltet -down-> [*]
+@enduml

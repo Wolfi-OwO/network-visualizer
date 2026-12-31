@@ -1,0 +1,11 @@
+@startuml
+skinparam backgroundColor white
+[*] -down-> Unterwegs : Senden ausgelöst
+Unterwegs -down-> Unterwegs : Hop erlaubt\nTTL dekrementiert
+Unterwegs -down-> Zugestellt : Ziel erreicht
+Unterwegs -right-> Blockiert : Firewall / VLAN / keine Route
+Unterwegs -left-> Verworfen : TTL = 0
+Zugestellt -down-> [*]
+Blockiert -down-> [*]
+Verworfen -down-> [*]
+@enduml
