@@ -773,67 +773,32 @@ def scan(args):
                 mesh_satellites.append(ip)
                 devices[ip]["kind"] = "mesh_satellite"
 
-    def pick_root_router(devices, gateway, mesh_routers, mesh_satellites):
-        """Pick the best root router: prefer mesh router over ISP gateway."""
-        if mesh_routers:
-            return mesh_routers[0]
-        return gateway
+    # Netgear and Orbi name themselves in their web interface, so they count as mesh even with an unlisted address.
+    netgear = [ip for ip in ips if pages[ip]["netgear"]]
+    netgear_satellites = [ip for ip in netgear if devices[ip]["kind"] == "repeater"]
+    netgear_routers = [ip for ip in netgear if ip not in netgear_satellites]
+    mesh_routers = netgear_routers + [ip for ip in mesh_routers if ip not in netgear]
+    mesh_satellites = netgear_satellites + [ip for ip in mesh_satellites if ip not in netgear]
 
+    # The mesh router is the root of the home network. The gateway wins if it is one of them.
+    root = gateway if gateway in mesh_routers or not mesh_routers else mesh_routers[0]
+    mesh_satellites = [ip for ip in mesh_satellites if ip not in (root, gateway, *hops)]
 
-    # Mesh system (Netgear Orbi, Eero, Deco, ZenWiFi, Velop, AmpliFi, Google/Nest, etc.)
-    # Build proper hierarchy: mesh router is root, satellites attach to it
-    root = pick_root_router(devices, gateway, mesh_routers, mesh_satellites)
-
-    # Build hierarchy: root is the main router
-    # If mesh router != gateway, make mesh router the root and gateway its parent (WAN)
+    # Upwards: root, gateway, then the provider's routers.
+    for ip in hops:
+        devices[ip]["kind"] = "router"
+    chain = [gateway, *hops]
+    devices[gateway].update(kind="router", parent=None, link="wired", guess=False)
+    for lower, upper in zip(chain, chain[1:]):
+        devices[lower].update(parent=upper, link="wired", guess=True)
     if root != gateway:
         devices[root].update(kind="mesh_router", parent=gateway, link="wired", guess=False)
-        devices[gateway].update(kind="router", parent=None, link="wired", guess=False)
-    else:
-        devices[gateway].update(kind="router", parent=None, link="wired", guess=False)
-
-    # Attach mesh satellites to mesh router
     for ip in mesh_satellites:
         devices[ip].update(kind="mesh_satellite", parent=root, guess=True)
 
-    # Netgear/Orbi SOAP API: overrides mesh detection if password provided
-    netgear = [ip for ip in ips if pages[ip]["netgear"]]
-    netgear_satellites = [ip for ip in netgear if devices[ip]["kind"] == "repeater"]
-    netgear_routers = [ip for ip in netgear if ip not in netgear_satellites]
-
-    # Determine root: mesh router (if present) else ISP gateway
-    root = pick_root_router(devices, gateway, routers, satellites)
-
-    # Netgear/Orbi SOAP API: overrides mesh detection if password provided
-    netgear = [ip for ip in ips if pages[ip]["netgear"]]
-    netgear_satellites = [ip for ip in netgear if devices[ip]["kind"] == "repeater"]
-    netgear_routers = [ip for ip in netgear if ip not in netgear_satellites]
-
-    # Netgear SOAP takes precedence for mesh hierarchy
-    if netgear_routers:
-        root = netgear_routers[0]
-        # Update mesh satellites from SOAP
-        for ip in netgear_satellites:
-            devices[ip].update(kind="mesh_satellite", parent=root, guess=False)
-
-    # Chain of upstream routers (ISP side)
-    chain = [gateway, *hops] if root == gateway else [gateway]
-    for ip in chain:
-        if ip != gateway:
-            devices[ip]["kind"] = "router"
-    for lower, upper in zip(chain, chain[1:]):
-        devices[lower].update(parent=upper, link="wired", guess=True)
-
-    # Assign non-mesh devices: if mesh router present, hang under it; else use chain
     for ip, device in devices.items():
-        if ip not in [root, gateway, *mesh_satellites, *hops]:
-            if root != gateway:
-                # Hang under mesh router or its satellites
-                infra_under_root = [root, *mesh_satellites]
-            else:
-                # Traditional chain
-                infra_under_root = [gateway, *hops]
-            above = next((hop for hop in infra_under_root
+        if ip not in (root, gateway, *mesh_satellites, *hops):
+            above = next((hop for hop in (root, *chain)
                           if ipaddress.ip_address(ip) in ipaddress.ip_network(f"{hop}/24", strict=False)), root)
             device.update(parent=above, guess=True)
 
@@ -845,21 +810,13 @@ def scan(args):
             with open(f"/sys/class/net/{interface}/address") as f:
                 devices[me]["mac"] = norm_mac(f.read().strip())
 
-    # Redistribute other guessed devices under mesh router/satellites (not ISP gateway)
-    if root != gateway:
-        infra_under_root = [ip for ip in [root, *mesh_satellites] if ip in devices]
-        for ip, device in devices.items():
-            if ip not in [root, gateway, *mesh_satellites] and device.get("parent") == gateway and device.get("guess"):
-                if infra_under_root:
-                    device["parent"] = infra_under_root[0]
-                    device["guess"] = True
-
     radio = own_access_point(interface)
     mine = next((ip for ip in [*mesh_satellites, root] if same_box(devices[ip].get("mac"), radio)), None)
     if me in devices and me != root and mine:
         devices[me].update(parent=mine, link="wifi", guess=False)
 
-    if not args.no_password and sys.stdin.isatty() and (netgear_routers or mesh_routers):
+    if not args.no_password and sys.stdin.isatty() and (
+            root in netgear_routers or (root in mesh_routers and "netgear" in (devices[root].get("vendor") or "").lower())):
         say(f"\nFound a mesh router ({devices[root]['model']}) at {root}.")
         say("With its admin password, I can read which access point each device uses, and wired or Wi-Fi.")
         password = getpass.getpass(f"Password for {root} (Enter to skip): ")
