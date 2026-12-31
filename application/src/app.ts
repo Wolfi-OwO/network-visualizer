@@ -80,6 +80,8 @@ app.use(
     // "/" must reach the page route below, which fills in the head; the bare file would skip it.
     index: false,
     setHeaders: (res, filePath) => {
+      // The scan scripts are meant to be read before they are run, and PowerShell wants them as text.
+      if (/\.(ps1|sh|py)$/.test(filePath)) res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.setHeader('Cache-Control', filePath.startsWith(assetsDir) ? IMMUTABLE : REVALIDATE);
     },
   }),

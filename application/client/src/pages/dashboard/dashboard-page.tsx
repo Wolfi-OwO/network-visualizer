@@ -503,7 +503,7 @@ export default function DashboardPage() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[0.875rem] font-semibold text-[var(--text-primary)]">Draw your home network</span>
-                <span className="block text-xs text-[var(--text-secondary)]">Run one command, paste it, see every device that answers.</span>
+                <span className="block text-xs text-[var(--text-secondary)]">Run one line and see your devices, their names and what they hang on.</span>
               </span>
               <ArrowUpRight size={15} className="shrink-0 text-[var(--accent-2)]" />
             </Link>
