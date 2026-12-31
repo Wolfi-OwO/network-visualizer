@@ -7,6 +7,7 @@ import {
   type Device, type HomeNet, type Kind, type Link, type Backhaul,
 } from '../../lib/home-net.ts'
 import HomeMap, { LINKS, LOOKS } from './home-map.tsx'
+import Dialog from '../network/dialog.tsx'
 
 // Upright phones by width, phones on their side by height. The scan runs on a computer, and a tree does not fit here.
 const PHONE = '(max-width: 767px), (max-height: 500px) and (pointer: coarse)'
@@ -52,6 +53,8 @@ function HomeNetwork() {
   const [system, setSystem] = useState(() => (/Mac/.test(navigator.userAgent) ? 1 : /Linux|CrOS/.test(navigator.userAgent) ? 2 : 0))
   const [copied, setCopied] = useState('')
   const [error, setError] = useState('')
+  // A question waiting for an answer. Never window.confirm: it freezes the whole tab until answered.
+  const [ask, setAsk] = useState<{ title: string; intro: string; action: string; run: () => void } | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [panelShown, setPanelShown] = useState(() => localStorage.getItem('netviz.mynetwork.panel') !== 'hidden')
   // Without a drawing the steps are the page, so there is nothing to hide them for.
@@ -87,7 +90,8 @@ function HomeNetwork() {
       window.history.replaceState(null, '', pathname)
       void readScanLink(hash).then((read) => {
         if (!read) return setError('That scan could not be read. Run the script again.')
-        if (!loadMyNetwork() || window.confirm('Draw this scan? Your own changes to the current drawing are kept.')) show(read)
+        if (!loadMyNetwork()) return show(read)
+        setAsk({ title: 'Draw this scan?', intro: 'Your own changes to the current drawing are kept.', action: 'Draw the scan', run: () => show(read) })
       })
     }
     open()
@@ -134,7 +138,7 @@ function HomeNetwork() {
   const panel = 'rounded-lg border border-[var(--border)] bg-[var(--bg-900)] p-4'
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+    <div className="relative flex h-full flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
       {/* On a phone the drawing comes first once there is one; before that, the steps do. */}
       <aside data-shown={open} className={`${network ? 'order-2' : 'order-1'} side-panel flex shrink-0 flex-col gap-4 p-4 lg:order-1 lg:w-[var(--side)] lg:[--side:26rem] lg:overflow-y-auto lg:border-r lg:border-[var(--border)] 3xl:[--side:30rem]`}>
         <header>
@@ -275,7 +279,7 @@ function HomeNetwork() {
               <button
                 type="button"
                 className="btn-ghost !bg-[var(--bg-900)]"
-                onClick={() => window.confirm('Remove this drawing from your browser?') && update(null)}
+                onClick={() => setAsk({ title: 'Forget this drawing?', intro: 'It is removed from this browser, with your own changes.', action: 'Forget the drawing', run: () => update(null) })}
               >
                 <Trash2 size={13} /> Forget
               </button>
@@ -309,6 +313,25 @@ function HomeNetwork() {
           </div>
         )}
       </div>
+      {ask && (
+        <Dialog title={ask.title} intro={ask.intro} onClose={() => setAsk(null)}>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-ghost" onClick={() => setAsk(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                ask.run()
+                setAsk(null)
+              }}
+            >
+              {ask.action}
+            </button>
+          </div>
+        </Dialog>
+      )}
     </div>
   )
 }

@@ -1,13 +1,16 @@
 """The network scanner against made-up networks: no real device is contacted."""
+import argparse
 import base64
 import gzip
 import http.server
 import importlib.util
+import io
 import json
 import os
 import socket
 import threading
 import unittest
+from unittest import mock
 
 PATH = os.path.join(os.path.dirname(__file__), "../../client/public/netviz-scan.py")
 spec = importlib.util.spec_from_file_location("scan", PATH)
@@ -21,6 +24,47 @@ def mac(n):
 
 def device(n, kind="unknown", parent="gw"):
     return {"id": f"d{n}", "mac": mac(n), "ip": f"10.0.0.{n}", "kind": kind, "parent": parent, "guess": True}
+
+
+class WholeScan(unittest.TestCase):
+    """scan() from start to end; everything that would touch the network is replaced."""
+
+    def run_scan(self, hosts, hops=()):
+        def web_page(ip):
+            netgear = {"Model": "RBE870"} if hosts[ip][1].startswith("netgear") else {}
+            return {"netgear": netgear, "hue": None, "title": hosts[ip][0], "realm": ""}
+
+        table = {ip: mac_ for ip, (_, _, mac_) in hosts.items()}
+        fakes = {
+            "gateway_and_interface": lambda: ("10.0.0.1", None), "own_address": lambda _: "10.0.0.9",
+            "upstream_routers": lambda _: list(hops), "sweep": lambda _: None, "neighbours": lambda: dict(table),
+            "mdns": lambda _: {}, "ssdp": lambda: {}, "web_page": web_page, "reverse_dns": lambda _: None,
+            "netbios": lambda _: None, "vendor_table": lambda: {}, "own_access_point": lambda _: None,
+        }
+        args = argparse.Namespace(subnet=[], snmp=None, no_password=True)
+        with mock.patch.multiple(scan, **fakes), mock.patch("sys.stderr", io.StringIO()):
+            return {d["ip"]: d for d in scan.scan(args)["devices"]}
+
+    def test_plain_router_with_a_provider_router_above(self):
+        devices = self.run_scan({
+            "10.0.0.1": ("Box", "plain", mac(1)), "10.0.0.9": ("Desk", "plain", mac(9)),
+            "192.168.100.1": ("Modem", "plain", mac(2)),
+        }, hops=["192.168.100.1"])
+        self.assertEqual(devices["10.0.0.9"]["parent"], "10.0.0.1")
+        self.assertEqual(devices["10.0.0.1"]["parent"], "192.168.100.1")
+        self.assertIsNone(devices["192.168.100.1"].get("parent"))
+
+    def test_mesh_behind_a_provider_router(self):
+        devices = self.run_scan({
+            "10.0.0.1": ("Box", "plain", mac(1)), "10.0.0.2": ("Orbi router", "netgear", "a0:04:60:00:00:02"),
+            "10.0.0.3": ("Orbi satellite", "plain", "a0:04:60:00:00:03"), "10.0.0.9": ("Desk", "plain", mac(9)),
+            "192.168.100.1": ("Modem", "plain", mac(4)),
+        }, hops=["192.168.100.1"])
+        parent = {ip: d.get("parent") for ip, d in devices.items()}
+        self.assertEqual(parent["10.0.0.2"], "10.0.0.1")
+        self.assertEqual(parent["10.0.0.3"], "10.0.0.2")
+        self.assertEqual(parent["10.0.0.9"], "10.0.0.2")
+        self.assertEqual(parent["10.0.0.1"], "192.168.100.1")
 
 
 class SwitchTables(unittest.TestCase):
