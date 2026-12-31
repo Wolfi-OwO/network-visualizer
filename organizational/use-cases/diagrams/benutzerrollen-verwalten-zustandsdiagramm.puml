@@ -1,0 +1,14 @@
+@startuml
+skinparam backgroundColor white
+skinparam nodesep 80
+skinparam ranksep 80
+[*] --> Viewer : Erste Anmeldung\n[nicht erster Benutzer]
+[*] --> Admin : Erste Anmeldung\n[erster Benutzer]
+Viewer --> Editor : Hochstufen
+Editor --> Viewer : Herabstufen
+Editor --> Admin : Hochstufen
+Admin --> Editor : Herabstufen\n[nicht letzter Admin]
+Viewer --> [*] : Konto entfernen
+Editor --> [*] : Konto entfernen
+Admin --> [*] : Konto entfernen\n[nicht letzter Admin]
+@enduml

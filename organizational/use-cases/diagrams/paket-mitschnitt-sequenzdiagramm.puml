@@ -1,0 +1,19 @@
+@startuml
+skinparam backgroundColor white
+actor Gast
+participant "Capture-Ansicht" as UI
+participant "Capture-Service" as Cap
+
+Gast -> UI: Start
+activate UI
+UI -> Cap: SSE-Verbindung öffnen (GET /api/capture/stream)
+activate Cap
+loop laufend
+  Cap --> UI: event: packet (Paketdaten)
+  UI --> Gast: Zeile in Tabelle ergänzen
+end
+Gast -> UI: Stop
+UI -> Cap: Verbindung schließen
+deactivate Cap
+deactivate UI
+@enduml

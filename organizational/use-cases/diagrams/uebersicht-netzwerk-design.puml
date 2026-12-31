@@ -1,0 +1,20 @@
+@startuml
+skinparam backgroundColor white
+left to right direction
+:Bearbeiter: --> (Topologie erstellen)
+:Gast: --> (Topologie erstellen)
+:Bearbeiter: --> (Gerät hinzufügen)
+(Gerät hinzufügen) <|-- (Router hinzufügen)
+(Gerät hinzufügen) <|-- (Switch hinzufügen)
+(Gerät hinzufügen) <|-- (Firewall hinzufügen)
+:Bearbeiter: --> (Geräte verbinden)
+:Bearbeiter: --> (Gerät konfigurieren)
+(Routing konfigurieren) .> (Gerät konfigurieren) :extends
+(Firewall-Regeln pflegen) .> (Gerät konfigurieren) :extends
+(VLAN konfigurieren) .> (Gerät konfigurieren) :extends
+(DHCP konfigurieren) .> (Gerät konfigurieren) :extends
+:Bearbeiter: --> (Gerät ein-/ausschalten)
+:Bearbeiter: --> (Topologie speichern)
+:Bearbeiter: --> (Änderung rückgängig machen)
+:Gast: --> (Geführtes Tutorial starten)
+@enduml

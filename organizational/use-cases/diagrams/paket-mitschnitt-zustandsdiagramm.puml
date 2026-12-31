@@ -1,0 +1,9 @@
+@startuml
+skinparam backgroundColor white
+[*] -down-> Bereit
+Bereit -down-> Zeichnet_auf : Start
+Zeichnet_auf -up-> Bereit : Stop
+Zeichnet_auf -right-> Zeichnet_auf : Paket empfangen
+Bereit -left-> Bereit : Leeren (Clear)
+Bereit -down-> [*]
+@enduml

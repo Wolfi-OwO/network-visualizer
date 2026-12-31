@@ -43,33 +43,9 @@ herabgestuft oder entfernt werden.
 5. Das System persistiert die neue Rolle und schreibt einen Audit-Eintrag.
 6. Das System aktualisiert die Darstellung der Benutzerzeile.
 
-```plantuml
-|Administrator|
-start
-:Seite Administration öffnen;
+![Benutzerrollen verwalten: Normaler Ablauf](diagrams/benutzerrollen-verwalten-aktivitaet.svg)
 
-|System|
-if (Rolle = admin?) then (nein)
-  :Zugriff verweigern\nHinweis anzeigen;
-  stop
-else (ja)
-endif
-:Benutzerliste laden;
-
-|Administrator|
-:Neue Rolle wählen;
-
-|System|
-if (Letzter Administrator?\n[Herabstufung/Entfernung]) then (ja)
-  :Aktion ablehnen\nGrund anzeigen;
-  stop
-else (nein)
-endif
-:Rolle persistieren;
-:Audit-Eintrag schreiben;
-:Benutzerzeile aktualisieren;
-stop
-```
+[PlantUML-Quelle](diagrams/benutzerrollen-verwalten-aktivitaet.puml)
 
 ## Alternative Abläufe
 
@@ -95,74 +71,26 @@ Begründung ab und lässt den Zustand unverändert.
 
 ### Domain Modell
 
-```plantuml
-class User {
-  id: String
-  name: String
-  email: String
-  provider: String
-  role: Role
-}
+![Benutzerrollen verwalten: Domain Modell](diagrams/benutzerrollen-verwalten-domain-modell.svg)
 
-class AuditEntry {
-  id: String
-  timestamp: long
-  actorId: String
-  action: String
-  targetId: String
-}
-
-enum Role {
-  ADMIN
-  EDITOR
-  VIEWER
-}
-
-User "1" -right-> "1" Role
-User "1" -down-> "0..n" AuditEntry : verursacht
-```
+[PlantUML-Quelle](diagrams/benutzerrollen-verwalten-domain-modell.puml)
 
 ### Sequenzdiagramm
 
 Das folgende Sequenzdiagramm zeigt die Rollenänderung über die REST-Schnittstelle.
 
-```plantuml
-actor Administrator
-participant "Admin-Konsole" as UI
-participant "Users-Service" as Users
-participant "Audit-Log" as Audit
+![Benutzerrollen verwalten: Sequenzdiagramm](diagrams/benutzerrollen-verwalten-sequenzdiagramm.svg)
 
-Administrator -> UI: Rolle ändern
-activate UI
-UI -> Users: PUT /api/users/{id}/role
-activate Users
-alt Änderung zulässig
-  Users -> Audit: Eintrag schreiben
-  Users --> UI: 200 OK (aktualisierter Benutzer)
-else Letzter Administrator
-  Users --> UI: 409 Conflict (abgelehnt)
-end
-deactivate Users
-UI --> Administrator: Ergebnis anzeigen
-deactivate UI
-```
+[PlantUML-Quelle](diagrams/benutzerrollen-verwalten-sequenzdiagramm.puml)
 
 ### Zustandsdiagramm
 
 Das folgende Diagramm zeigt die möglichen Rollen eines Kontos und die erlaubten
 Übergänge (durch einen Administrator ausgelöst).
 
-```plantuml
-[*] -down-> Viewer : Erste Anmeldung\n[nicht erster Benutzer]
-[*] -down-> Admin : Erste Anmeldung\n[erster Benutzer]
-Viewer -right-> Editor : Hochstufen
-Editor -left-> Viewer : Herabstufen
-Editor -up-> Admin : Hochstufen
-Admin -down-> Editor : Herabstufen\n[nicht letzter Admin]
-Viewer -down-> [*] : Konto entfernen
-Editor -down-> [*] : Konto entfernen
-Admin -down-> [*] : Konto entfernen\n[nicht letzter Admin]
-```
+![Benutzerrollen verwalten: Zustandsdiagramm](diagrams/benutzerrollen-verwalten-zustandsdiagramm.svg)
+
+[PlantUML-Quelle](diagrams/benutzerrollen-verwalten-zustandsdiagramm.puml)
 
 ## Relevante Anforderungen
 

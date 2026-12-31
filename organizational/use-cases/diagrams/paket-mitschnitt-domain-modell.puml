@@ -1,0 +1,30 @@
+@startuml
+skinparam backgroundColor white
+class CaptureSession {
+  capturing: boolean
+  startTime: long
+}
+
+class Packet {
+  id: int
+  timestamp: long
+  protocol: String
+  length: int
+  info: String
+}
+
+class ProtocolLayer {
+  name: String
+  summary: String
+}
+
+class PacketStats {
+  total: int
+  byProtocol: Map
+  packetsPerSecond: double
+}
+
+CaptureSession "1" *-down- "0..n" Packet
+Packet "1" *-down- "0..n" ProtocolLayer
+CaptureSession "1" -right-> "1" PacketStats
+@enduml

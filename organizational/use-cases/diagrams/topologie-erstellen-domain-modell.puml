@@ -1,0 +1,70 @@
+@startuml
+skinparam backgroundColor white
+class NetworkTopology {
+  id: String
+  name: String
+  description: String
+  createdAt: long
+  updatedAt: long
+}
+
+class NetworkNode {
+  id: String
+  type: NodeType
+  label: String
+  position: Point
+}
+
+class NetworkNodeConfig {
+  hostname: String
+  powered: boolean
+  zone: String
+  mgmtIp: String
+}
+
+class NetworkEdge {
+  id: String
+  label: String
+  bandwidth: String
+  latency: String
+  status: String
+}
+
+class NetworkInterface {
+  name: String
+  ipAddress: String
+  cidr: String
+  vlan: int
+  status: String
+}
+
+class RoutingTableEntry {
+  destination: String
+  mask: String
+  gateway: String
+  metric: int
+}
+
+class FirewallRule {
+  priority: int
+  action: String
+  protocol: String
+  direction: String
+}
+
+enum NodeType {
+  ROUTER
+  SWITCH
+  FIREWALL
+  SERVER
+  PC
+}
+
+NetworkTopology "1" *-down- "0..n" NetworkNode
+NetworkTopology "1" *-down- "0..n" NetworkEdge
+NetworkNode "1" *-down- "1" NetworkNodeConfig
+NetworkNodeConfig "1" *-- "0..n" NetworkInterface
+NetworkNodeConfig "1" *-- "0..n" RoutingTableEntry
+NetworkNodeConfig "1" *-- "0..n" FirewallRule
+NetworkEdge "0..n" -right-> "2" NetworkNode
+@enduml

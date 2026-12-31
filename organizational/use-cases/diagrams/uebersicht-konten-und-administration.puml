@@ -1,0 +1,12 @@
+@startuml
+skinparam backgroundColor white
+left to right direction
+:Gast: --> (Anmelden)
+(Mit Google anmelden) .> (Anmelden) :extends
+(Mit Microsoft anmelden) .> (Anmelden) :extends
+(Dev-Login verwenden) .> (Anmelden) :extends
+:Administrator: --> (Benutzerrollen verwalten)
+:Administrator: --> (Audit-Log einsehen)
+:Administrator: --> (Systemmetriken abrufen)
+:Gast: --> (Status-Seite aufrufen)
+@enduml

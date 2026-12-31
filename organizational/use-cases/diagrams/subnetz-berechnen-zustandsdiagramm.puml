@@ -1,0 +1,10 @@
+@startuml
+skinparam backgroundColor white
+[*] -down-> Leer
+Leer -down-> Berechnet : Calculate\n[Eingabe gültig]
+Leer -right-> Fehler : Calculate\n[Eingabe ungültig]
+Fehler -left-> Leer : Eingabe korrigieren
+Berechnet -down-> Berechnet : Aufteilen / Supernetz bilden
+Berechnet -up-> Leer : Zurücksetzen
+Berechnet -down-> [*]
+@enduml

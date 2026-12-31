@@ -1,0 +1,28 @@
+@startuml
+skinparam backgroundColor white
+|Administrator|
+start
+:Seite Administration öffnen;
+
+|System|
+if (Rolle = admin?) then (nein)
+  :Zugriff verweigern\nHinweis anzeigen;
+  stop
+else (ja)
+endif
+:Benutzerliste laden;
+
+|Administrator|
+:Neue Rolle wählen;
+
+|System|
+if (Letzter Administrator?\n[Herabstufung/Entfernung]) then (ja)
+  :Aktion ablehnen\nGrund anzeigen;
+  stop
+else (nein)
+endif
+:Rolle persistieren;
+:Audit-Eintrag schreiben;
+:Benutzerzeile aktualisieren;
+stop
+@enduml

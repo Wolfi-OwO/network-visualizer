@@ -1,0 +1,12 @@
+@startuml
+skinparam backgroundColor white
+left to right direction
+:Bearbeiter: --> (Paket senden)
+:Gast: --> (Paket senden)
+(Routing auswerten) .> (Paket senden) :extends
+(Firewall-Regeln prüfen) .> (Paket senden) :extends
+(NAT anwenden) .> (Paket senden) :extends
+(VLAN-Isolation prüfen) .> (Paket senden) :extends
+:System: --> (Live-Verkehr simulieren)
+:Bearbeiter: --> (Topologie analysieren)
+@enduml

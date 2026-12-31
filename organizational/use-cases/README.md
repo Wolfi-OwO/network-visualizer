@@ -19,79 +19,39 @@ alternative Abläufe, UML-Diagramme, relevante Anforderungen).
 | **System**        | Sekundärer Akteur. Führt automatisierte Abläufe aus (DHCP-Vergabe beim Einschalten, kontinuierliche Verkehrssimulation, Paket-Trace-Auswertung).                               |
 
 Die Rollen sind hierarchisch: `admin` schließt die Rechte von `editor` ein,
-`editor` die von `viewer`. Details in
-[organizational/roles-and-permissions.md](../../organizational/roles-and-permissions.md).
+`editor` die von `viewer`.
 
 ## Use-Case-Diagramme
 
 ### Netzwerk-Design
 
-```plantuml
-:Bearbeiter: --> (Topologie erstellen)
-:Gast: --> (Topologie erstellen)
-:Bearbeiter: --> (Gerät hinzufügen)
-(Gerät hinzufügen) <|-- (Router hinzufügen)
-(Gerät hinzufügen) <|-- (Switch hinzufügen)
-(Gerät hinzufügen) <|-- (Firewall hinzufügen)
-:Bearbeiter: --> (Geräte verbinden)
-:Bearbeiter: --> (Gerät konfigurieren)
-(Routing konfigurieren) .> (Gerät konfigurieren) :extends
-(Firewall-Regeln pflegen) .> (Gerät konfigurieren) :extends
-(VLAN konfigurieren) .> (Gerät konfigurieren) :extends
-(DHCP konfigurieren) .> (Gerät konfigurieren) :extends
-:Bearbeiter: --> (Gerät ein-/ausschalten)
-:Bearbeiter: --> (Topologie speichern)
-:Bearbeiter: --> (Änderung rückgängig machen)
-:Gast: --> (Geführtes Tutorial starten)
-```
+![Use Cases: Netzwerk-Design](diagrams/uebersicht-netzwerk-design.svg)
+
+[PlantUML-Quelle](diagrams/uebersicht-netzwerk-design.puml)
 
 ### Simulation und Analyse
 
-```plantuml
-:Bearbeiter: --> (Paket senden)
-:Gast: --> (Paket senden)
-(Routing auswerten) .> (Paket senden) :extends
-(Firewall-Regeln prüfen) .> (Paket senden) :extends
-(NAT anwenden) .> (Paket senden) :extends
-(VLAN-Isolation prüfen) .> (Paket senden) :extends
-:System: --> (Live-Verkehr simulieren)
-:Bearbeiter: --> (Topologie analysieren)
-```
+![Use Cases: Simulation und Analyse](diagrams/uebersicht-simulation-und-analyse.svg)
+
+[PlantUML-Quelle](diagrams/uebersicht-simulation-und-analyse.puml)
 
 ### Paket-Mitschnitt
 
-```plantuml
-:Gast: --> (Mitschnitt starten)
-:Gast: --> (Mitschnitt stoppen)
-:Gast: --> (Protokolle filtern)
-:Gast: --> (Paket inspizieren)
-(Detailansicht anzeigen) .> (Paket inspizieren) :extends
-(Hex-Dump anzeigen) .> (Paket inspizieren) :extends
-(Statistik anzeigen) .> (Paket inspizieren) :extends
-:Gast: --> (Mitschnitt exportieren)
-```
+![Use Cases: Paket-Mitschnitt](diagrams/uebersicht-paket-mitschnitt.svg)
+
+[PlantUML-Quelle](diagrams/uebersicht-paket-mitschnitt.puml)
 
 ### Subnetz-Berechnung
 
-```plantuml
-:Gast: --> (Subnetz berechnen)
-(Binärdarstellung anzeigen) .> (Subnetz berechnen) :extends
-:Gast: --> (Subnetze aufteilen)
-:Gast: --> (Supernetz bilden)
-```
+![Use Cases: Subnetz-Berechnung](diagrams/uebersicht-subnetz-berechnung.svg)
+
+[PlantUML-Quelle](diagrams/uebersicht-subnetz-berechnung.puml)
 
 ### Konten und Administration
 
-```plantuml
-:Gast: --> (Anmelden)
-(Mit Google anmelden) .> (Anmelden) :extends
-(Mit Microsoft anmelden) .> (Anmelden) :extends
-(Dev-Login verwenden) .> (Anmelden) :extends
-:Administrator: --> (Benutzerrollen verwalten)
-:Administrator: --> (Audit-Log einsehen)
-:Administrator: --> (Systemmetriken abrufen)
-:Gast: --> (Status-Seite aufrufen)
-```
+![Use Cases: Konten und Administration](diagrams/uebersicht-konten-und-administration.svg)
+
+[PlantUML-Quelle](diagrams/uebersicht-konten-und-administration.puml)
 
 ## Detaillierte Use Cases
 

@@ -1,0 +1,8 @@
+@startuml
+skinparam backgroundColor white
+left to right direction
+:Gast: --> (Subnetz berechnen)
+(Binärdarstellung anzeigen) .> (Subnetz berechnen) :extends
+:Gast: --> (Subnetze aufteilen)
+:Gast: --> (Supernetz bilden)
+@enduml

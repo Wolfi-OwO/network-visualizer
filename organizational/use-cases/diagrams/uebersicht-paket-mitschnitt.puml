@@ -1,0 +1,12 @@
+@startuml
+skinparam backgroundColor white
+left to right direction
+:Gast: --> (Mitschnitt starten)
+:Gast: --> (Mitschnitt stoppen)
+:Gast: --> (Protokolle filtern)
+:Gast: --> (Paket inspizieren)
+(Detailansicht anzeigen) .> (Paket inspizieren) :extends
+(Hex-Dump anzeigen) .> (Paket inspizieren) :extends
+(Statistik anzeigen) .> (Paket inspizieren) :extends
+:Gast: --> (Mitschnitt exportieren)
+@enduml

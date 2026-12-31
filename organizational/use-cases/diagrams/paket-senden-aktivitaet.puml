@@ -1,0 +1,34 @@
+@startuml
+skinparam backgroundColor white
+|Bearbeiter|
+start
+:Quelle und Ziel wählen;
+:Pakettyp und TTL wählen;
+:Senden auslösen;
+
+|System|
+repeat
+  :Nächsten Hop per Longest-Prefix-Match bestimmen;
+  :Firewall / VLAN / Subnetz prüfen;
+  if (Erlaubt?) then (nein)
+    :Paket blockieren\nGrund anzeigen;
+    stop
+  else (ja)
+  endif
+  :TTL dekrementieren;
+  if (TTL = 0?) then (ja)
+    :Paket verwerfen\n(TTL abgelaufen);
+    stop
+  else (nein)
+  endif
+  if (Internet-Rand?) then (ja)
+    :NAT anwenden;
+  else (nein)
+  endif
+  :Sprung zum nächsten Hop animieren;
+repeat while (Ziel erreicht?) is (nein) not (ja)
+
+:Paket als zugestellt markieren;
+:Vollständigen Pfad anzeigen;
+stop
+@enduml

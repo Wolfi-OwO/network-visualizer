@@ -1,0 +1,29 @@
+@startuml
+skinparam backgroundColor white
+|Gast|
+start
+:Seite Packet Capture öffnen;
+:Start betätigen;
+
+|System|
+:SSE-Stream öffnen;
+
+|Gast|
+repeat
+  :Pakete beobachten;
+  :Optional filtern;
+  :Optional Paket inspizieren;
+repeat while (Weiter aufzeichnen?) is (ja) not (nein)
+
+:Stop betätigen;
+
+|System|
+:SSE-Stream schließen;
+
+|Gast|
+if (Exportieren?) then (ja)
+  :Mitschnitt als Datei exportieren;
+else (nein)
+endif
+stop
+@enduml

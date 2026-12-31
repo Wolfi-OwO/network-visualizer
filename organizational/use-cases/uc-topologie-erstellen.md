@@ -48,32 +48,9 @@ anlegen. Die fertige Topologie ist die Grundlage für Simulation und Analyse
 8. Das System sichert die Änderungen laufend automatisch im lokalen Speicher.
 9. Ein angemeldeter Bearbeiter legt optional eine benannte Version der Topologie an.
 
-```plantuml
-|Bearbeiter|
-start
-:Netzwerk-Builder öffnen;
+![Netzwerktopologie erstellen: Normaler Ablauf](diagrams/topologie-erstellen-aktivitaet.svg)
 
-repeat
-  :Gerät aus Palette ziehen;
-  :Geräte verbinden;
-  :Verbindung parametrieren;
-  :Gerät konfigurieren;
-repeat while (Weiteres Gerät?) is (ja) not (nein)
-
-:Gerät einschalten;
-
-|System|
-:DHCP (DORA) ausführen;
-:Adresse zuweisen;
-
-|Bearbeiter|
-if (Angemeldet?) then (ja)
-  :Benannte Version anlegen;
-else (nein)
-endif
-:Automatische Sicherung im lokalen Speicher;
-stop
-```
+[PlantUML-Quelle](diagrams/topologie-erstellen-aktivitaet.puml)
 
 ## Alternative Abläufe
 
@@ -97,113 +74,26 @@ erklärt.
 
 ### Domain Modell
 
-```plantuml
-class NetworkTopology {
-  id: String
-  name: String
-  description: String
-  createdAt: long
-  updatedAt: long
-}
+![Netzwerktopologie erstellen: Domain Modell](diagrams/topologie-erstellen-domain-modell.svg)
 
-class NetworkNode {
-  id: String
-  type: NodeType
-  label: String
-  position: Point
-}
-
-class NetworkNodeConfig {
-  hostname: String
-  powered: boolean
-  zone: String
-  mgmtIp: String
-}
-
-class NetworkEdge {
-  id: String
-  label: String
-  bandwidth: String
-  latency: String
-  status: String
-}
-
-class NetworkInterface {
-  name: String
-  ipAddress: String
-  cidr: String
-  vlan: int
-  status: String
-}
-
-class RoutingTableEntry {
-  destination: String
-  mask: String
-  gateway: String
-  metric: int
-}
-
-class FirewallRule {
-  priority: int
-  action: String
-  protocol: String
-  direction: String
-}
-
-enum NodeType {
-  ROUTER
-  SWITCH
-  FIREWALL
-  SERVER
-  PC
-}
-
-NetworkTopology "1" *-down- "0..n" NetworkNode
-NetworkTopology "1" *-down- "0..n" NetworkEdge
-NetworkNode "1" *-down- "1" NetworkNodeConfig
-NetworkNodeConfig "1" *-- "0..n" NetworkInterface
-NetworkNodeConfig "1" *-- "0..n" RoutingTableEntry
-NetworkNodeConfig "1" *-- "0..n" FirewallRule
-NetworkEdge "0..n" -right-> "2" NetworkNode
-```
+[PlantUML-Quelle](diagrams/topologie-erstellen-domain-modell.puml)
 
 ### Sequenzdiagramm
 
 Das folgende Sequenzdiagramm zeigt vereinfacht das Einschalten eines Geräts und
 die automatische Adressvergabe.
 
-```plantuml
-actor Bearbeiter
-participant "Netzwerk-Builder" as UI
-participant "Simulation" as Sim
-participant "DHCP-Server" as Dhcp
+![Netzwerktopologie erstellen: Sequenzdiagramm](diagrams/topologie-erstellen-sequenzdiagramm.svg)
 
-Bearbeiter -> UI: Gerät einschalten
-activate UI
-UI -> Sim: Statuswechsel melden
-activate Sim
-Sim -> Dhcp: DHCP Discover / Request
-activate Dhcp
-Dhcp --> Sim: DHCP Offer / Ack (Adresse)
-deactivate Dhcp
-Sim --> UI: Gerät mit Adresse aktualisieren
-deactivate Sim
-UI --> Bearbeiter: Gerät als aktiv anzeigen
-deactivate UI
-```
+[PlantUML-Quelle](diagrams/topologie-erstellen-sequenzdiagramm.puml)
 
 ### Zustandsdiagramm
 
 Das folgende Diagramm zeigt die Zustände eines Geräts auf der Zeichenfläche.
 
-```plantuml
-[*] -down-> Platziert : Gerät auf Fläche gezogen
-Platziert -down-> Verbunden : Verbindung erstellt
-Verbunden -down-> Konfiguriert : Einstellungen gepflegt
-Konfiguriert -down-> Eingeschaltet : Einschalten\nDHCP erhält Adresse
-Eingeschaltet -up-> Konfiguriert : Ausschalten\nAdresse freigegeben
-Eingeschaltet -down-> [*]
-```
+![Netzwerktopologie erstellen: Zustandsdiagramm](diagrams/topologie-erstellen-zustandsdiagramm.svg)
+
+[PlantUML-Quelle](diagrams/topologie-erstellen-zustandsdiagramm.puml)
 
 ## Relevante Anforderungen
 

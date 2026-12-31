@@ -1,0 +1,27 @@
+@startuml
+skinparam backgroundColor white
+actor Bearbeiter
+participant "Sende-Leiste" as UI
+participant "Paket-Sender" as Sender
+participant "Routing" as Route
+participant "Firewall" as FW
+
+Bearbeiter -> UI: Senden (Quelle, Ziel, TTL)
+activate UI
+UI -> Sender: Trace starten
+activate Sender
+loop pro Hop bis Ziel oder Abbruch
+  Sender -> Route: Nächsten Hop bestimmen
+  activate Route
+  Route --> Sender: Nächster Hop
+  deactivate Route
+  Sender -> FW: Regeln prüfen (ingress/egress)
+  activate FW
+  FW --> Sender: erlaubt / blockiert (Grund)
+  deactivate FW
+end
+Sender --> UI: Pfad + Ergebnis
+deactivate Sender
+UI --> Bearbeiter: Pfad animieren, Ergebnis anzeigen
+deactivate UI
+@enduml
