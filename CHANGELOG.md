@@ -1,3 +1,16 @@
+## [v2.36.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.36.2) — 2026-12-31
+
+## What's new
+
+* **Mesh detection without password** — recognizes Netgear Orbi, Eero, Deco, ZenWiFi, Velop, AmpliFi, Google/Nest Wifi by MAC prefix. Builds proper hierarchy: mesh router as root, satellites attached to it.
+* **HTML entity decoding** — `&quot;` and other entities in device names are now properly decoded.
+* **TV/model name cleanup** — strips garbage like `55" OLED`, `65 QLED`, `4K UHD TV` from UPnP/mDNS titles.
+* **RBE870 / Orbi satellites** now classified as `mesh_satellite` (not generic `repeater`).
+* **Layer 3 switches** detected as separate type (`l3switch`).
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.36.1...v2.36.2
+
+
 ## [v2.36.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.36.1) — 2026-12-31
 
 ## What's new
