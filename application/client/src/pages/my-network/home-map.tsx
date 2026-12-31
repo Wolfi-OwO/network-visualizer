@@ -73,6 +73,7 @@ function TreeEdge({ sourceX, sourceY, targetX, targetY, style }: EdgeProps) {
   return <path d={`M${sourceX} ${sourceY}V${bus}H${trunk}V${targetY}H${targetX}`} fill="none" style={style} />
 }
 
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const nodeTypes = { device: DeviceNode }
 const edgeTypes = { tree: TreeEdge }
 
@@ -106,12 +107,14 @@ export default function HomeMap({ network, selected, onSelect, onMove, onHang, w
   const flow = useRef<ReactFlowInstance<MapNode> | null>(null)
   const structure = network.devices.map((d) => `${d.id}>${d.parent}`).join()
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      void flow.current?.fitView({ maxZoom: 1.2, padding: 0.12, duration: still ? 0 : 260 })
-    })
+    const frame = requestAnimationFrame(() => void flow.current?.fitView({ maxZoom: 1.2, padding: 0.12, duration: still() ? 0 : 260 }))
     return () => cancelAnimationFrame(frame)
-  }, [structure, wide])
+  }, [structure])
+  // Wait until the panel has finished sliding, so the drawing is fitted to the room it really has.
+  useEffect(() => {
+    const timer = setTimeout(() => void flow.current?.fitView({ maxZoom: 1.2, padding: 0.12, duration: still() ? 0 : 260 }), 280)
+    return () => clearTimeout(timer)
+  }, [wide])
   const edges = useMemo<Edge[]>(
     () =>
       network.devices
