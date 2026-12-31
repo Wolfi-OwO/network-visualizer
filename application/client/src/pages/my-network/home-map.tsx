@@ -35,6 +35,11 @@ export const LINKS = {
   unknown: { label: 'Not known', stroke: 'var(--text-muted)', dash: '2 4' },
 } as const
 
+export const BACKHAUL_LABELS = {
+  dedicated: { label: 'Backhaul: dedicated', stroke: 'var(--green)', dash: undefined },
+  shared: { label: 'Backhaul: shared', stroke: 'var(--yellow)', dash: '4 2' },
+} as const
+
 type MapNode = Node<{ device: Device; self: boolean }>
 
 function DeviceNode({ data, selected }: NodeProps<MapNode>) {
@@ -44,7 +49,7 @@ function DeviceNode({ data, selected }: NodeProps<MapNode>) {
     <div
       className="flex items-center gap-2 rounded-[6px] border bg-[var(--bg-900)] px-2.5 py-2"
       style={{ width: WIDTH, borderColor: selected || self ? 'var(--accent)' : 'var(--border-strong)' }}
-      title={[KIND_NAMES[device.kind], device.model, device.mac].filter(Boolean).join(', ')}
+      title={[KIND_NAMES[device.kind], device.model, device.mac, device.band, device.backhaul].filter(Boolean).join(', ')}
     >
       <Handle type="target" position={Position.Left} className="!opacity-0" isConnectable={false} />
       <span className="grid size-8 shrink-0 place-items-center rounded-[5px]" style={{ color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}>
@@ -57,6 +62,7 @@ function DeviceNode({ data, selected }: NodeProps<MapNode>) {
         </span>
         <span className="block truncate font-mono text-xs text-[var(--text-muted)]">
           {self ? 'this computer' : (device.ip ?? '')}
+          {(device.band || device.backhaul) && <span className="text-[var(--accent-2)]"> · {device.band ?? ''} {device.backhaul ?? ''}</span>}
           {device.guess && <span className="text-[var(--yellow)]"> ?</span>}
         </span>
       </span>
@@ -159,6 +165,14 @@ export default function HomeMap({ network, selected, onSelect, onMove, onHang, w
       </ReactFlow>
       <ul className="pointer-events-none absolute bottom-3 left-14 flex gap-3 rounded-[5px] bg-[var(--bg-900)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]">
         {Object.values(LINKS).map((l) => (
+          <li key={l.label} className="flex items-center gap-1.5">
+            <svg width="22" height="4" aria-hidden="true">
+              <line x1="0" y1="2" x2="22" y2="2" stroke={l.stroke} strokeWidth="2" strokeDasharray={l.dash} />
+            </svg>
+            {l.label}
+          </li>
+        ))}
+        {Object.values(BACKHAUL_LABELS).map((l) => (
           <li key={l.label} className="flex items-center gap-1.5">
             <svg width="22" height="4" aria-hidden="true">
               <line x1="0" y1="2" x2="22" y2="2" stroke={l.stroke} strokeWidth="2" strokeDasharray={l.dash} />

@@ -26,6 +26,7 @@ export const KIND_NAMES = {
 
 export type Kind = keyof typeof KIND_NAMES
 export type Link = 'wired' | 'wifi' | 'unknown'
+export type Backhaul = 'dedicated' | 'shared' | undefined
 
 export interface Device {
   id: string
@@ -37,6 +38,8 @@ export interface Device {
   mac?: string
   model?: string
   band?: string
+  /** Mesh backhaul type for satellites/repeaters. */
+  backhaul?: Backhaul
   /** Where it hangs is assumed, not seen. */
   guess?: boolean
   /** Changed by hand: a newer scan keeps it. */
@@ -55,6 +58,24 @@ const MAX = 500
 const INFRA: Kind[] = ['router', 'switch', 'ap', 'repeater']
 
 const text = (value: unknown, length = 60) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, length) : undefined)
+
+/** Redistribute guessed children of the root across root-level infrastructure (router + satellites/repeaters) for a better starting guess. */
+function redistributeGuessedChildren(devices: Device[]): Device[] {
+  const root = devices.find((d) => !d.parent)
+  if (!root) return devices
+  // Only root-level infra: direct children of root that are infrastructure (satellites, mesh nodes)
+  const rootInfra = devices.filter((d) => INFRA.includes(d.kind) && d.parent === root.id)
+  if (!rootInfra.length) return devices
+  const guessed = devices.filter((d) => d.parent === root.id && d.guess && d.id !== root.id && !rootInfra.some((r) => r.id === d.id))
+  if (!guessed.length) return devices
+  let i = 0
+  for (const d of guessed) {
+    d.parent = rootInfra[i % rootInfra.length].id
+    d.guess = true
+    i++
+  }
+  return devices
+}
 
 /** Every device ends up below exactly one root: missing parents and loops are cut. */
 function tree(devices: Device[]): Device[] {
@@ -91,22 +112,26 @@ export function parseScan(raw: unknown): HomeNet | null {
     if (!id || seen.has(id)) continue
     seen.add(id)
     const ip = text(d.ip, 15)
+    const link = d.link === 'wired' || d.link === 'wifi' ? d.link : 'unknown'
+    const backhaul = d.backhaul === 'dedicated' || d.backhaul === 'shared' ? d.backhaul : undefined
     devices.push({
       id,
       name: text(d.name, 40) ?? (ip ? `Device ${ip.split('.').slice(2).join('.')}` : 'Device'),
       kind: typeof d.kind === 'string' && d.kind in KIND_NAMES ? (d.kind as Kind) : 'unknown',
       parent: text(d.parent) ?? null,
-      link: d.link === 'wired' || d.link === 'wifi' ? d.link : 'unknown',
+      link,
       ip,
       mac: text(d.mac, 17),
       model: text(d.model, 40),
       band: text(d.band, 20),
+      backhaul,
       guess: d.guess === true,
     })
   }
   if (!devices.length) return null
+  const processed = tree(devices)
   return {
-    devices: tree(devices),
+    devices: redistributeGuessedChildren(processed),
     notes: Array.isArray(data.notes) ? data.notes.slice(0, 10).map((n) => text(n, 200) ?? '').filter(Boolean) : [],
     self: text(data.self),
   }
@@ -140,7 +165,8 @@ export function fromOld(read: Drawing): HomeNet {
       mac: n.config.interfaces?.[0]?.macAddress,
       guess: n !== router,
     }))
-  return { devices: tree(devices), notes: ['Scan again to get names, types and how devices are connected.'], self: 'own-self' }
+  const processed = tree(devices)
+  return { devices: redistributeGuessedChildren(processed), notes: ['Scan again to get names, types and how devices are connected.'], self: 'own-self' }
 }
 
 /** Keeps what you changed by hand when you scan again. Devices are recognised by hardware address, else by IP. */
@@ -159,9 +185,10 @@ export function keepEdits(next: HomeNet, old: HomeNet | null): HomeNet {
   const devices = [...next.devices, ...added.filter((a) => !next.devices.some((d) => d.id === a.id))].map((d) => {
     const mine = before.get(key(d))
     if (!mine) return { ...d }
-    return { ...d, name: mine.name, kind: mine.kind, link: mine.link, parent: move(mine.parent) ?? d.parent, guess: false, edited: true, position: mine.position }
+    return { ...d, name: mine.name, kind: mine.kind, link: mine.link, backhaul: mine.backhaul, parent: move(mine.parent) ?? d.parent, guess: false, edited: true, position: mine.position }
   })
-  return { ...next, devices: tree(devices) }
+  const processed = tree(devices)
+  return { ...next, devices: redistributeGuessedChildren(processed) }
 }
 
 export function below(devices: Device[], id: string): Set<string> {

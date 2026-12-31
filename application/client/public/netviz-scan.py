@@ -444,6 +444,30 @@ def same_box(a, b):
     return bool(a and b) and a.split(":")[1:5] == b.split(":")[1:5]
 
 
+def parse_connection_type(conn_type: str) -> tuple[str | None, str | None, str | None]:
+    """Parse Netgear ConnectionType into (link, band, backhaul).
+    Returns: link ('wired'|'wifi'), band ('2.4GHz'|'5GHz'|'6GHz'|'5GHz+6GHz'|etc), backhaul ('dedicated'|'shared'|None)"""
+    if not conn_type:
+        return None, None, None
+    ct = conn_type.lower()
+    link = "wired" if "wired" in ct else "wifi" if "wireless" in ct or "wifi" in ct or "ghz" in ct else None
+    band = None
+    backhaul = None
+    if "6ghz" in ct or "6 ghz" in ct:
+        band = "6GHz"
+    elif "5ghz" in ct or "5 ghz" in ct:
+        band = "5GHz"
+    elif "2.4ghz" in ct or "2.4 ghz" in ct or "24ghz" in ct:
+        band = "2.4GHz"
+    # Mesh backhaul detection
+    if "backhaul" in ct:
+        if "dedicated" in ct:
+            backhaul = "dedicated"
+        elif "shared" in ct:
+            backhaul = "shared"
+    return link, band, backhaul
+
+
 def netgear_apply(devices, attached, satellites, router_id, gateway_id):
     nodes = {router_id: devices[router_id].get("mac")}
     for entry in satellites:
@@ -455,6 +479,14 @@ def netgear_apply(devices, attached, satellites, router_id, gateway_id):
         device = devices.setdefault(key, {"id": key, "ip": ip, "mac": mac})
         device.update(kind="repeater", model=entry.get("ModelName") or device.get("model"),
                       name=entry.get("DeviceName") or device.get("name"), parent=router_id)
+        # Satellite backhaul info
+        link, band, backhaul = parse_connection_type(entry.get("ConnectionType", ""))
+        if link:
+            device["link"] = link
+        if band:
+            device["band"] = band
+        if backhaul:
+            device["backhaul"] = backhaul
         nodes[key] = mac or device.get("mac")
 
     for entry in attached:
@@ -472,13 +504,16 @@ def netgear_apply(devices, attached, satellites, router_id, gateway_id):
         ap = norm_mac(entry.get("ConnAPMAC"))
         parent = next((k for k, m in nodes.items() if m == ap), None) or next((k for k, m in nodes.items() if same_box(m, ap)), None)
         connection = entry.get("ConnectionType", "")
-        link = "wired" if "wired" in connection.lower() else "wifi" if connection else None
+        link, band, backhaul = parse_connection_type(connection)
         if key not in nodes:
             device["parent"] = parent or router_id
             device["guess"] = parent is None
-        device["link"] = link or device.get("link")
-        if link == "wifi":
-            device["band"] = connection
+        if link:
+            device["link"] = link
+        if band:
+            device["band"] = band
+        if backhaul:
+            device["backhaul"] = backhaul
         if device.get("kind") in (None, "unknown"):
             device["kind"] = kind_of(device.get("name"), device.get("model"))
 

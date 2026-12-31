@@ -4,7 +4,7 @@ import { Check, Copy, ExternalLink, Monitor, PanelLeftClose, PanelLeftOpen, Plus
 import { SYSTEMS, handOff } from '../../lib/my-network.ts'
 import {
   KIND_NAMES, below, keepEdits, loadMyNetwork, readScanLink, saveMyNetwork, toBuilder,
-  type Device, type HomeNet, type Kind, type Link,
+  type Device, type HomeNet, type Kind, type Link, type Backhaul,
 } from '../../lib/home-net.ts'
 import HomeMap, { LINKS, LOOKS } from './home-map.tsx'
 
@@ -185,7 +185,17 @@ function HomeNetwork() {
                 </label>
               </div>
             )}
-            <p className="break-words font-mono text-xs text-[var(--text-muted)]">{[device.model, device.ip, device.mac, device.band].filter(Boolean).join('  ')}</p>
+            {device.kind === 'repeater' && (
+              <label className="text-xs text-[var(--text-secondary)]">
+                Backhaul
+                <select className="input mt-1 w-full" value={device.backhaul ?? ''} onChange={(e) => edit(device.id, { backhaul: e.target.value as Backhaul || undefined })}>
+                  <option value="">Not known</option>
+                  <option value="dedicated">Dedicated</option>
+                  <option value="shared">Shared</option>
+                </select>
+              </label>
+            )}
+            <p className="break-words font-mono text-xs text-[var(--text-muted)]">{[device.model, device.ip, device.mac, device.band, device.backhaul].filter(Boolean).join('  ')}</p>
             <div className="flex gap-2">
               <button type="button" className="btn-ghost" onClick={() => addSwitch(device.id)}>
                 <Plus size={13} /> Add a switch below
@@ -270,6 +280,15 @@ function HomeNetwork() {
                 <Trash2 size={13} /> Forget
               </button>
             </div>
+            {/* Toggle button to hide/show the drawing */}
+            <button
+              type="button"
+              className="btn-ghost fade-in absolute right-2 bottom-2 !bg-[var(--bg-900)]"
+              onClick={() => showPanel(!open)}
+              aria-label={open ? 'Hide drawing' : 'Show drawing'}
+            >
+              {open ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
+            </button>
           </>
         ) : (
           <div className="grid h-full place-items-center p-6 text-center">
