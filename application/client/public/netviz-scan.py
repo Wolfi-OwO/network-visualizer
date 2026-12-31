@@ -718,13 +718,16 @@ def scan(args):
                 or p["netgear"].get("Model") or p["title"] or None)
         # Decode HTML entities (e.g., &quot; -> ")
         name = html.unescape(raw_name) if raw_name else None
-        # Strip common TV/model garbage from titles
+        # Strip common TV/model garbage from titles, but keep the name if cleanup would empty it
         if name:
+            original = name
             # Remove size + tech terms (e.g., 55" OLED, 65" QLED 4K UHD TV)
             name = re.sub(r'\b\d{2,3}"?(?:\s*(?:[OU]?LED|QLED|OLED|UHD|4K|HD|TV))+\b', '', name, flags=re.I)
             # Remove trailing standalone tech terms (e.g., " 4K UHD TV" at end)
             name = re.sub(r'\s+(?:[OU]?LED|QLED|OLED|UHD|4K|HD|TV)\s*$', '', name, flags=re.I)
             name = re.sub(r'\s+', ' ', name).strip()
+            if not name:  # cleanup emptied it -> keep original (e.g., TV with only model spec as name)
+                name = original
         if name and re.match(r"(\d{1,3}\.){3}\d", name):  # Sonos and others put their address in the name
             name = model or None
         if name and name.lower() in ("index", "login", "home", "router", "document", "welcome", "_gateway"):
