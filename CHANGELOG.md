@@ -1,3 +1,20 @@
+## [v2.36.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.36.1) — 2026-12-31
+
+## What's new
+
+* **My network** — run one command on Windows, macOS or Linux (ping sweep, mDNS, SSDP, NetBIOS, reverse DNS, web titles) and the page opens with your network. You no longer paste anything.
+* **Devices** — real names and types, drawn as a tree with cable and Wi-Fi lines. Drag a device onto the one it connects to.
+* **Netgear / Orbi** — with the router admin password it reads which access point each device uses, whether it's on a cable, the Wi-Fi band (2.4/5/6 GHz) and the mesh backhaul type (dedicated/shared).
+* **Managed switches** — with `--snmp COMMUNITY` it walks the bridge table and hangs each device on the nearest port.
+* **Smooth** — devices glide to new places, the side panel slides out and back, and `prefers-reduced-motion` is respected.
+* **Phone** — only shows "Open this on a computer" with a copy-link button.
+* **Toggle drawing** — bottom-right button hides/shows the side panel so you can see the diagram full-width.
+
+I have only tested the scan on Linux. Windows, macOS and the router password step are untested.
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.35.0...v2.36.1
+
+
 ## [v2.36.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.36.0) — 2026-12-31
 
 ## What's new
