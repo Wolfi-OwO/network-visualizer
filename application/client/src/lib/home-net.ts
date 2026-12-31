@@ -62,25 +62,9 @@ const INFRA: Kind[] = ['router', 'mesh_router', 'mesh_satellite', 'switch', 'l3s
 
 const text = (value: unknown, length = 60) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, length) : undefined)
 
-/** Redistribute guessed children of the root across root-level infrastructure (router + satellites/repeaters) for a better starting guess. */
-function redistributeGuessedChildren(devices: Device[]): Device[] {
-  const root = devices.find((d) => !d.parent)
-  if (!root) return devices
-  // Only root-level infra: direct children of root that are infrastructure (satellites, mesh nodes)
-  const rootInfra = devices.filter((d) => INFRA.includes(d.kind) && d.parent === root.id)
-  if (!rootInfra.length) return devices
-  const guessed = devices.filter((d) => d.parent === root.id && d.guess && d.id !== root.id && !rootInfra.some((r) => r.id === d.id))
-  if (!guessed.length) return devices
-  let i = 0
-  for (const d of guessed) {
-    d.parent = rootInfra[i % rootInfra.length].id
-    d.guess = true
-    i++
-  }
-  return devices
-}
-
-/** Every device ends up below exactly one root: missing parents and loops are cut. */
+/** Every device ends up below exactly one root: missing parents and loops are cut.
+ *  A device whose access point is unknown stays at the router, marked as a guess: only the router knows it,
+ *  and spreading such devices over the satellites showed placements nobody had measured. */
 function tree(devices: Device[]): Device[] {
   const byId = new Map(devices.map((d) => [d.id, d]))
   for (const d of devices) if (d.parent && (!byId.has(d.parent) || d.parent === d.id)) d.parent = null
@@ -134,7 +118,7 @@ export function parseScan(raw: unknown): HomeNet | null {
   if (!devices.length) return null
   const processed = tree(devices)
   return {
-    devices: redistributeGuessedChildren(processed),
+    devices: processed,
     notes: Array.isArray(data.notes) ? data.notes.slice(0, 10).map((n) => text(n, 200) ?? '').filter(Boolean) : [],
     self: text(data.self),
   }
@@ -169,7 +153,7 @@ export function fromOld(read: Drawing): HomeNet {
       guess: n !== router,
     }))
   const processed = tree(devices)
-  return { devices: redistributeGuessedChildren(processed), notes: ['Scan again to get names, types and how devices are connected.'], self: 'own-self' }
+  return { devices: processed, notes: ['Scan again to get names, types and how devices are connected.'], self: 'own-self' }
 }
 
 /** Keeps what you changed by hand when you scan again. Devices are recognised by hardware address, else by IP. */
@@ -191,7 +175,7 @@ export function keepEdits(next: HomeNet, old: HomeNet | null): HomeNet {
     return { ...d, name: mine.name, kind: mine.kind, link: mine.link, backhaul: mine.backhaul, parent: move(mine.parent) ?? d.parent, guess: false, edited: true, position: mine.position }
   })
   const processed = tree(devices)
-  return { ...next, devices: redistributeGuessedChildren(processed) }
+  return { ...next, devices: processed }
 }
 
 export function below(devices: Device[], id: string): Set<string> {

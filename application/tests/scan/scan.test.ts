@@ -60,3 +60,17 @@ describe('home network tree', () => {
     assert.equal(edges.length, nodes.length - 1)
   })
 })
+
+describe('devices behind a mesh', () => {
+  it('leaves a device with an unknown access point at the router', () => {
+    const net = parseScan({
+      netvizScan: 1,
+      devices: [
+        { id: 'r', kind: 'mesh_router' },
+        { id: 's', kind: 'mesh_satellite', parent: 'r' },
+        { id: 'd', kind: 'unknown', parent: 'r', guess: true },
+      ],
+    })!
+    assert.equal(net.devices.find((d) => d.id === 'd')!.parent, 'r')
+  })
+})
