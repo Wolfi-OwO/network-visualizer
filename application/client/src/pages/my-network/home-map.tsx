@@ -106,7 +106,10 @@ export default function HomeMap({ network, selected, onSelect, onMove, onHang, w
   const flow = useRef<ReactFlowInstance<MapNode> | null>(null)
   const structure = network.devices.map((d) => `${d.id}>${d.parent}`).join()
   useEffect(() => {
-    const frame = requestAnimationFrame(() => void flow.current?.fitView({ maxZoom: 1.2, padding: 0.12 }))
+    const frame = requestAnimationFrame(() => {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      void flow.current?.fitView({ maxZoom: 1.2, padding: 0.12, duration: still ? 0 : 260 })
+    })
     return () => cancelAnimationFrame(frame)
   }, [structure, wide])
   const edges = useMemo<Edge[]>(
@@ -119,6 +122,7 @@ export default function HomeMap({ network, selected, onSelect, onMove, onHang, w
   return (
     <>
       <ReactFlow
+        className="home-map"
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}

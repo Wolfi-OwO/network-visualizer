@@ -98,7 +98,7 @@ export default function MyNetworkPage() {
   return (
     <div className="flex h-full flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
       {/* On a phone the drawing comes first once there is one; before that, the steps do. */}
-      <aside className={`${network ? 'order-2' : 'order-1'} ${open ? 'flex' : 'hidden'} shrink-0 flex-col gap-4 p-4 lg:order-1 lg:w-[26rem] lg:overflow-y-auto lg:border-r lg:border-[var(--border)] 3xl:w-[30rem]`}>
+      <aside className={`${network ? 'order-2' : 'order-1'} ${open ? 'flex' : 'hidden'} side-in shrink-0 flex-col gap-4 p-4 lg:order-1 lg:w-[26rem] lg:overflow-y-auto lg:border-r lg:border-[var(--border)] 3xl:w-[30rem]`}>
         <header>
           <div className="flex items-center justify-between gap-2">
             <h1 className="text-[1.5rem] font-semibold tracking-tight text-[var(--text-primary)]">My network</h1>
