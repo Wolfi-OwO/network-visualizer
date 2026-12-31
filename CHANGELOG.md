@@ -1,3 +1,18 @@
+## [v2.36.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.36.0) — 2026-12-31
+
+## What's new
+
+* My network is rebuilt. Run one line on Windows, macOS or Linux and the page opens with your network. You no longer paste anything.
+* Devices now have their real names and types, and are drawn as a tree with cable and Wi-Fi lines.
+* With a Netgear or Orbi password, or SNMP on managed switches, it shows what hangs where. Without them that part is a guess. You can drag devices into place.
+* The side panel can be hidden, and changes move smoothly.
+* On phones the page asks you to open it on a computer.
+
+I have only tried the scan on Linux. Windows, macOS and the router password step are untested.
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.35.0...v2.36.0
+
+
 ## [v2.35.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.35.0) — 2026-12-30
 
 ## What's new
