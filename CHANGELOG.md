@@ -1,3 +1,12 @@
+## [v2.36.4](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.36.4) — 2026-12-31
+
+## What's new
+
+* **Network scan works again**: the scan script no longer crashes before it can draw anything.
+* **No more browser popups** on My network; questions now open in the app's own dialog.
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.36.3...v2.36.4
+
 ## [v2.36.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.36.3) — 2026-12-31
 
 ## What's new
