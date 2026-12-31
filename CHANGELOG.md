@@ -1,3 +1,13 @@
+## [v2.36.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.36.3) — 2026-12-31
+
+## What's new
+
+* **TV name cleanup fix** — `55" OLED` and similar model names are now preserved instead of being stripped to empty strings. The cleanup regex still removes TV garbage from branded names (e.g., `Samsung 55" OLED` → `Samsung`), but keeps the full name when it would otherwise be emptied.
+* **HTML entity decoding** — `&quot;` and other entities in device names are properly decoded before cleanup.
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.36.2...v2.36.3
+
+
 ## [v2.36.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.36.2) — 2026-12-31
 
 ## What's new
