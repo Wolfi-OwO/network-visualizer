@@ -3,7 +3,7 @@ import { Background, Controls, Handle, Position, ReactFlow, useNodesState, type 
 import '@xyflow/react/dist/style.css'
 import {
   AppWindow, Cctv, CircleHelp, Cpu, Gamepad2, HardDrive, Laptop, Lightbulb, Monitor, Network, Printer, RadioTower, Router,
-  Server, Smartphone, Speaker, Tv, Wifi, type LucideIcon,
+  Plug, Server, Smartphone, Speaker, Tv, Wifi, type LucideIcon,
 } from 'lucide-react'
 import { KIND_NAMES, WIDTH, below, layout, type Device, type HomeNet, type Kind } from '../../lib/home-net.ts'
 
@@ -16,6 +16,7 @@ export const LOOKS: Record<Kind, [LucideIcon, string]> = {
   l3switch: [Network, 'var(--accent)'],
   ap: [Wifi, BLUE],
   repeater: [RadioTower, BLUE],
+  powerline: [Plug, 'var(--orange)'],
   pc: [Monitor, 'var(--accent-2)'],
   laptop: [Laptop, 'var(--accent-2)'],
   phone: [Smartphone, 'var(--purple)'],
@@ -35,12 +36,8 @@ export const LOOKS: Record<Kind, [LucideIcon, string]> = {
 export const LINKS = {
   wired: { label: 'Cable', stroke: 'var(--accent-2)', dash: undefined },
   wifi: { label: 'Wi-Fi', stroke: BLUE, dash: '7 5' },
+  powerline: { label: 'Powerline', stroke: 'var(--orange)', dash: '10 3 2 3' },
   unknown: { label: 'Not known', stroke: 'var(--text-muted)', dash: '2 4' },
-} as const
-
-export const BACKHAUL_LABELS = {
-  dedicated: { label: 'Backhaul: dedicated', stroke: 'var(--green)', dash: undefined },
-  shared: { label: 'Backhaul: shared', stroke: 'var(--yellow)', dash: '4 2' },
 } as const
 
 type MapNode = Node<{ device: Device; self: boolean }>
@@ -48,11 +45,12 @@ type MapNode = Node<{ device: Device; self: boolean }>
 function DeviceNode({ data, selected }: NodeProps<MapNode>) {
   const { device, self } = data
   const [Icon, color] = LOOKS[device.kind]
+  const details = [device.band, device.backhaul, device.port, device.poe && 'PoE'].filter(Boolean).join(' ')
   return (
     <div
       className="flex items-center gap-2 rounded-[6px] border bg-[var(--bg-900)] px-2.5 py-2"
       style={{ width: WIDTH, borderColor: selected || self ? 'var(--accent)' : 'var(--border-strong)' }}
-      title={[KIND_NAMES[device.kind], device.model, device.mac, device.band, device.backhaul].filter(Boolean).join(', ')}
+      title={[KIND_NAMES[device.kind], device.model, device.mac, device.band, device.backhaul, device.port, device.poe && 'power over the cable'].filter(Boolean).join(', ')}
     >
       <Handle type="target" position={Position.Left} className="!opacity-0" isConnectable={false} />
       <span className="grid size-8 shrink-0 place-items-center rounded-[5px]" style={{ color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}>
@@ -65,7 +63,7 @@ function DeviceNode({ data, selected }: NodeProps<MapNode>) {
         </span>
         <span className="block truncate font-mono text-xs text-[var(--text-muted)]">
           {self ? 'this computer' : (device.ip ?? '')}
-          {(device.band || device.backhaul) && <span className="text-[var(--accent-2)]"> · {device.band ?? ''} {device.backhaul ?? ''}</span>}
+          {details && <span className="text-[var(--accent-2)]"> {details}</span>}
           {device.guess && <span className="text-[var(--yellow)]"> ?</span>}
         </span>
       </span>
@@ -168,14 +166,6 @@ export default function HomeMap({ network, selected, onSelect, onMove, onHang, w
       </ReactFlow>
       <ul className="pointer-events-none absolute bottom-3 left-14 flex gap-3 rounded-[5px] bg-[var(--bg-900)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]">
         {Object.values(LINKS).map((l) => (
-          <li key={l.label} className="flex items-center gap-1.5">
-            <svg width="22" height="4" aria-hidden="true">
-              <line x1="0" y1="2" x2="22" y2="2" stroke={l.stroke} strokeWidth="2" strokeDasharray={l.dash} />
-            </svg>
-            {l.label}
-          </li>
-        ))}
-        {Object.values(BACKHAUL_LABELS).map((l) => (
           <li key={l.label} className="flex items-center gap-1.5">
             <svg width="22" height="4" aria-hidden="true">
               <line x1="0" y1="2" x2="22" y2="2" stroke={l.stroke} strokeWidth="2" strokeDasharray={l.dash} />

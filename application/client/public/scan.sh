@@ -2,7 +2,7 @@
 # NetViz network scan for macOS and Linux. Only scan a network you own or may look at.
 #   curl -fsSL https://netviz.woofi-developments.at/scan.sh | sh
 set -eu
-site=https://netviz.woofi-developments.at
+site="${NETVIZ_SITE:-https://netviz.woofi-developments.at}"
 
 # On a Mac without Apple's developer tools "python3" is only a stub that offers to install them.
 if [ "$(uname)" = Darwin ] && [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then

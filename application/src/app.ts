@@ -26,6 +26,7 @@ import { APP_ROUTES } from './seo/pages.js';
 import cidrRouter from './routes/cidr.routes.js';
 import packetsRouter from './routes/packets.routes.js';
 import captureRouter from './routes/capture.routes.js';
+import scanRouter from './routes/scan.routes.js';
 import sharesRouter from './routes/share.routes.js';
 import { challengesRouter, simulateRouter } from './routes/simulate.routes.js';
 import leaderboardRouter from './routes/leaderboard.routes.js';
@@ -146,6 +147,7 @@ app.use('/api/networks', ...networkGuards, networksRouter); // per-user, viewers
 app.use('/api/cidr', cidrRouter);
 app.use('/api/packets', packetsRouter);
 app.use('/api/capture', captureRouter);
+app.use('/api/scans', scanRouter); // hands a scan to the tab that started it
 // Stateless and public: a shared link or a challenge needs no account.
 app.use('/api/shares', sharesRouter);
 app.use('/api/simulate', simulateRouter);

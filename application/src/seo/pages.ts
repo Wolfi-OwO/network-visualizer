@@ -88,7 +88,7 @@ export const PAGES: Record<string, PageMeta> = {
   },
   '/my-network': {
     title: 'Draw your home network | NetViz',
-    description: 'Run one line on your computer and see your home network as a diagram, with device names and types. It stays in your browser.',
+    description: 'Run one line on your computer and see your home network as a diagram, with device names and types. Only your browser can read it.',
     heading: 'My network',
     intro: 'Run one line on Windows, macOS or Linux and your home network opens as a diagram, with device names and types.',
   },

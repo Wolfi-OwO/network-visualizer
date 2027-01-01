@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, Copy, ExternalLink, Monitor, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, Trash2 } from 'lucide-react'
-import { SYSTEMS, handOff } from '../../lib/my-network.ts'
+import { Check, Copy, ExternalLink, LoaderCircle, Monitor, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { handOff, systems } from '../../lib/my-network.ts'
 import {
-  KIND_NAMES, below, keepEdits, loadMyNetwork, readScanLink, saveMyNetwork, toBuilder,
-  type Device, type HomeNet, type Kind, type Link, type Backhaul,
+  KIND_NAMES, below, change as changeByHand, keepEdits, loadMyNetwork, readScanLink, saveMyNetwork, toBuilder,
+  type Device, type Field, type HomeNet, type Kind, type Link, type Backhaul,
 } from '../../lib/home-net.ts'
+import { scanTab } from '../../lib/scan-tab.ts'
+import { useToast } from '../../hooks/use-toast.ts'
 import HomeMap, { LINKS, LOOKS } from './home-map.tsx'
 import Dialog from '../network/dialog.tsx'
 
@@ -49,10 +51,14 @@ export default function MyNetworkPage() {
 
 function HomeNetwork() {
   const navigate = useNavigate()
+  const { showToast } = useToast()
   const [network, setNetwork] = useState(loadMyNetwork)
   const [system, setSystem] = useState(() => (/Mac/.test(navigator.userAgent) ? 1 : /Linux|CrOS/.test(navigator.userAgent) ? 2 : 0))
   const [copied, setCopied] = useState('')
   const [error, setError] = useState('')
+  // After a reload the tab goes on waiting for the scan it asked for.
+  const [waiting, setWaiting] = useState(scanTab.expecting)
+  const [arrived, setArrived] = useState(false)
   // A question waiting for an answer. Never window.confirm: it freezes the whole tab until answered.
   const [ask, setAsk] = useState<{ title: string; intro: string; action: string; run: () => void } | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -99,8 +105,37 @@ function HomeNetwork() {
     return () => window.removeEventListener('hashchange', open)
   }, [show])
 
+  // The scan comes back to the tab the command was copied from, and is drawn at once: this tab asked for it.
+  useEffect(() => {
+    if (!waiting) return
+    const stop = new AbortController()
+    void scanTab
+      .listen(stop.signal, (packed) => {
+        scanTab.expect() // the same line may be run again
+        void readScanLink(`#scan=${packed}`).then((read) => {
+          if (!read) return setError('That scan could not be read. Run the line again.')
+          show(read)
+          setArrived(true)
+          showToast(`Your scan is here: ${read.devices.length} devices`, 'success')
+        })
+      })
+      .finally(() => {
+        if (!stop.signal.aborted) setWaiting(false)
+      })
+    return () => stop.abort()
+  }, [waiting, show, showToast])
+
+  const SYSTEMS = systems(scanTab.code(), window.location.origin)
   const command = SYSTEMS[system].command
-  const copy = () => navigator.clipboard.writeText(command).then(() => setCopied(command), () => {})
+  const expect = () => {
+    scanTab.expect()
+    setArrived(false)
+    setWaiting(true)
+  }
+  const copy = () => {
+    expect()
+    navigator.clipboard.writeText(command).then(() => setCopied(command), () => {})
+  }
   // From the latest drawing, not the rendered one: a drop reports the new place and the new parent in one go.
   const apply = (next: (current: HomeNet) => HomeNet) =>
     setNetwork((current) => {
@@ -111,12 +146,13 @@ function HomeNetwork() {
     })
   const change = (id: string, patch: Partial<Device>) =>
     apply((current) => ({ ...current, devices: current.devices.map((d) => (d.id === id ? { ...d, ...patch } : d)) }))
-  const edit = (id: string, patch: Partial<Device>) => change(id, { ...patch, edited: true, guess: false })
+  const edit = (id: string, patch: Partial<Pick<Device, Field>>) =>
+    apply((current) => ({ ...current, devices: current.devices.map((d) => (d.id === id ? changeByHand(d, patch) : d)) }))
   /** A change of place moves the whole tree, so earlier dragging is dropped. */
   const hang = (id: string, parent: string) =>
     apply((current) => ({
       ...current,
-      devices: current.devices.map((d) => ({ ...d, position: undefined, ...(d.id === id ? { parent, edited: true, guess: false } : {}) })),
+      devices: current.devices.map((d) => ({ ...(d.id === id ? changeByHand(d, { parent }) : d), position: undefined })),
     }))
   const addSwitch = (parent: string) => {
     if (!network) return
@@ -189,7 +225,7 @@ function HomeNetwork() {
                 </label>
               </div>
             )}
-            {device.kind === 'repeater' && (
+            {(['repeater', 'mesh_satellite'] as Kind[]).includes(device.kind) && (
               <label className="text-xs text-[var(--text-secondary)]">
                 Backhaul
                 <select className="input mt-1 w-full" value={device.backhaul ?? ''} onChange={(e) => edit(device.id, { backhaul: e.target.value as Backhaul || undefined })}>
@@ -199,7 +235,14 @@ function HomeNetwork() {
                 </select>
               </label>
             )}
-            <p className="break-words font-mono text-xs text-[var(--text-muted)]">{[device.model, device.ip, device.mac, device.band, device.backhaul].filter(Boolean).join('  ')}</p>
+            <p className="break-words font-mono text-xs text-[var(--text-muted)]">{[device.model, device.ip, device.mac, device.band, device.backhaul, device.port, device.poe && 'PoE'].filter(Boolean).join('  ')}</p>
+            {device.parent && (device.guess || device.fixed?.includes('parent')) && (
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                {device.guess
+                  ? 'The scan could not see where this device is connected. Choose the right place above and new scans keep it.'
+                  : 'You chose this place. New scans keep it.'}
+              </p>
+            )}
             <div className="flex gap-2">
               <button type="button" className="btn-ghost" onClick={() => addSwitch(device.id)}>
                 <Plus size={13} /> Add a switch below
@@ -223,9 +266,9 @@ function HomeNetwork() {
             ))}
           </div>
           <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-            {SYSTEMS[system].open} Paste this one line and press Enter. This page then opens with your network.
+            {SYSTEMS[system].open} Paste this one line and press Enter. Your network then appears in this tab.
           </p>
-          <code className="mt-2 block break-all rounded-[5px] bg-[var(--bg-950)] p-2 font-mono text-xs leading-5 text-[var(--accent-2)]">{command}</code>
+          <code onCopy={expect} className="mt-2 block break-all rounded-[5px] bg-[var(--bg-950)] p-2 font-mono text-xs leading-5 text-[var(--accent-2)]">{command}</code>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button type="button" className="btn-primary" onClick={copy}>
               {copied === command ? <Check size={13} /> : <Copy size={13} />} {copied === command ? 'Copied' : 'Copy'}
@@ -235,9 +278,20 @@ function HomeNetwork() {
             </a>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-            With a Netgear or Orbi router it asks for the admin password, to see which access point each device uses and
-            whether it is on a cable. You can press Enter to skip it. It goes only to your router.
+            If it knows how to read your router, mesh, switch or powerline adapter, it asks for that device's password. Only
+            the device itself knows what is connected where. The password goes to that device and nowhere else. Press Enter
+            to skip it.
           </p>
+          {waiting && (
+            <p role="status" className="fade-in mt-3 flex items-center gap-2 rounded-[5px] bg-[var(--bg-950)] px-2.5 py-2 text-xs text-[var(--text-primary)]">
+              {arrived ? (
+                <Check size={14} className="shrink-0 text-[var(--green)]" aria-hidden="true" />
+              ) : (
+                <LoaderCircle size={14} className="shrink-0 animate-spin text-[var(--accent-2)] motion-reduce:animate-none" aria-hidden="true" />
+              )}
+              {arrived ? 'Your scan is drawn. Run the same line again to update it.' : 'Waiting for your scan. Keep this tab open.'}
+            </p>
+          )}
         </section>
 
         {error && <p role="alert" className="text-xs text-[var(--red)]">{error}</p>}
@@ -247,8 +301,12 @@ function HomeNetwork() {
             <ShieldCheck size={15} className="text-[var(--green)]" aria-hidden="true" /> Good to know
           </h2>
           <p className="mt-1">
-            Only scan a network you own or may look at. A web page cannot do the scan itself. The result stays in your
-            browser. Click a device to correct it, or drag it onto the one it connects to.
+            Your computer locks the scan before sending it, and only this tab has the key. Our server passes it on without
+            being able to read it, then deletes it. The drawing stays in your browser.
+          </p>
+          <p className="mt-1">
+            Simple switches and some brands do not say what is plugged into them. Those devices get a question mark. Click
+            a device to correct it, or drag it onto the one it connects to. New scans keep your changes.
           </p>
           {network?.notes.map((note) => (
             <p key={note} className="mt-1">{note}</p>
@@ -284,15 +342,6 @@ function HomeNetwork() {
                 <Trash2 size={13} /> Forget
               </button>
             </div>
-            {/* Toggle button to hide/show the drawing */}
-            <button
-              type="button"
-              className="btn-ghost fade-in absolute right-2 bottom-2 !bg-[var(--bg-900)]"
-              onClick={() => showPanel(!open)}
-              aria-label={open ? 'Hide drawing' : 'Show drawing'}
-            >
-              {open ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
-            </button>
           </>
         ) : (
           <div className="grid h-full place-items-center p-6 text-center">
@@ -308,7 +357,7 @@ function HomeNetwork() {
                 })}
               </div>
               <p className="mt-4 text-[0.875rem] font-semibold text-[var(--text-primary)]">Your home network appears here</p>
-              <p className="mt-1 max-w-[36ch] text-xs text-[var(--text-secondary)]">Run the line. This page opens with your network.</p>
+              <p className="mt-1 max-w-[36ch] text-xs text-[var(--text-secondary)]">Copy the line and run it. The drawing appears in this tab.</p>
             </div>
           </div>
         )}
