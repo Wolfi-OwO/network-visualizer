@@ -13,7 +13,7 @@ export interface GoalResult {
   detail?: string;
 }
 
-const summary = ({ key, name, level, story, goals }: Challenge) => ({ key, name, level, story, goals: goals.map((g) => g.text) });
+const summary = ({ key, name, level, area, story, goals }: Challenge) => ({ key, name, level, area, story, goals: goals.map((g) => g.text) });
 
 /** What the diagram on the card needs. It shows the symptom the goals already state, never where the fault is. */
 function shape({ key, goals }: Challenge) {

@@ -31,6 +31,7 @@ export interface Challenge {
   build: (s: Sketch) => void;
   /** What is broken, applied to the healthy network `build` draws. Each one alone must break a goal. */
   faults?: ((s: Sketch) => void)[];
+  area?: 'sites' | 'edge' | 'services' | 'floors';
 }
 
 const v6 = (i: NetworkInterface, address: string): NetworkInterface => ({ ...i, ipv6: address });
@@ -155,7 +156,18 @@ const BASIC: Challenge[] = [
   },
 ];
 
-export const CHALLENGES: Challenge[] = [...BASIC, ...SITE_TICKETS, ...EDGE_TICKETS, ...SERVICE_TICKETS, ...FLOOR_TICKETS];
+/** Which part of the company a ticket is about. The board picks its icon by it; it says nothing about the fault. */
+function inArea(area: NonNullable<Challenge['area']>, tickets: Challenge[]): Challenge[] {
+  return tickets.map((t) => ({ ...t, area }));
+}
+
+export const CHALLENGES: Challenge[] = [
+  ...BASIC,
+  ...inArea('sites', SITE_TICKETS),
+  ...inArea('edge', EDGE_TICKETS),
+  ...inArea('services', SERVICE_TICKETS),
+  ...inArea('floors', FLOOR_TICKETS),
+];
 
 export function buildChallenge(key: string, faulty = true): { nodes: NetworkNode[]; edges: NetworkEdge[] } | null {
   const challenge = CHALLENGES.find((c) => c.key === key);

@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
 import { CircleCheck, Play, Unplug } from 'lucide-react'
 import type { ChallengeInfo, Entry } from '../../lib/api/simulate.ts'
-import { LEVEL, SYMPTOM } from './symptom.ts'
+import { AREA, LEVEL, SYMPTOM } from './symptom.ts'
 import { formatTime } from './time.ts'
 
 /** One row of the ticket list. The whole row starts the ticket. */
 export default function TicketCard({ ticket, best, mine, next }: { ticket: ChallengeInfo; best?: Entry; mine?: number; next: boolean }) {
-  const Symptom = SYMPTOM[ticket.key] ?? Unplug
+  const Symptom = SYMPTOM[ticket.key] ?? (ticket.area ? AREA[ticket.area] : Unplug)
   const color = LEVEL[ticket.level]
   return (
     <Link

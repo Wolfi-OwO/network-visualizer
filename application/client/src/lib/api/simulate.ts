@@ -32,7 +32,8 @@ export interface ShellResult {
 export interface ChallengeInfo {
   key: string
   name: string
-  level: 'Easy' | 'Medium' | 'Hard'
+  level: 'Easy' | 'Medium' | 'Hard' | 'Expert'
+  area?: 'sites' | 'edge' | 'services' | 'floors'
   story: string
   goals: string[]
   shape?: {
