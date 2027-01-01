@@ -22,6 +22,57 @@ describe('home network tree', () => {
       ],
     })!
 
+  it('does not move your change from a speaker to the soundbar that owns the shared address', () => {
+    const net = (devices: object[]) => ({ devices }) as unknown as Parameters<typeof keepEdits>[0]
+    const speaker = { ...device('a', 'speaker', 'r'), mac: 'shared', ip: '10.0.0.20' }
+    const bar = { ...device('b', 'speaker', 'r'), mac: 'shared', ip: '10.0.0.21' }
+    const old = net([device('r', 'router'), change(speaker, { name: 'Kitchen' })])
+    const next = keepEdits(net([device('r', 'router'), bar, { ...speaker, mac: undefined, parent: 'b' }]), old)
+    const at = (id: string) => next.devices.find((d) => d.id === id)!
+    assert.equal(at('a').name, 'Kitchen')
+    assert.ok(!at('b').edited)
+    // the other way round: the soundbar is asleep and the speaker holds the address again
+    const bare = net([device('r', 'router'), change(bar, { name: 'Living room' }), { ...speaker, mac: undefined, parent: 'b' }])
+    assert.ok(!keepEdits(net([device('r', 'router'), speaker]), bare).devices.find((d) => d.id === 'a')!.edited)
+  })
+
+  it('keeps your change on a device when its hardware address turns out to belong to an unseen extender', () => {
+    const net = (devices: object[]) => ({ devices }) as unknown as Parameters<typeof keepEdits>[0]
+    const sw = device('sw', 'switch')
+    const mine = { ...device('added-1', 'switch', 'sw'), edited: true }
+    const a = { ...device('a', 'pc', 'sw'), mac: 'shared', ip: '10.0.0.50' }
+    const old = net([sw, mine, change(a, { parent: mine.id })])
+    const box = { ...device('hidden-shared', 'repeater', 'sw'), mac: 'shared', ip: undefined }
+    const behind = net([sw, box, { ...a, id: 'a2', mac: undefined, parent: box.id }])
+
+    const next = keepEdits(behind, old)
+    const at = (id: string) => next.devices.find((d) => d.id === id)
+    assert.equal(at('a2')!.parent, mine.id)
+    assert.ok(!at(box.id)?.edited)
+    // and back again: the next scan does not see the extender
+    const again = keepEdits(net([sw, a]), next).devices.find((d) => d.id === 'a')!
+    assert.equal(again.parent, mine.id)
+  })
+
+  it('lets the switch you added take the place of the one the scan only guessed', () => {
+    const net = (devices: object[]) => ({ devices }) as unknown as Parameters<typeof keepEdits>[0]
+    const sw = device('sw', 'switch')
+    const hidden = device('hidden-sw-3', 'switch', 'sw')
+    const first = net([sw, hidden, device('a', 'pc', hidden.id), device('bb', 'pc', hidden.id)])
+    const mine = { ...device('added-1', 'switch', 'sw'), edited: true }
+    const old = net([
+      sw,
+      mine,
+      ...first.devices.filter((d) => d.parent === hidden.id).map((d) => change(d, { parent: mine.id })),
+    ])
+
+    const next = keepEdits(net([...first.devices, device('ccc', 'pc', hidden.id)]), old)
+    const parent = Object.fromEntries(next.devices.map((d) => [d.id, d.parent]))
+    assert.deepEqual([parent.a, parent.bb, parent.ccc], ['added-1', 'added-1', 'added-1'])
+    assert.equal(hidden.id in parent, false)
+    assert.ok(hidden.id in Object.fromEntries(keepEdits(first, first).devices.map((d) => [d.id, d.parent])))
+  })
+
   it('puts no two devices on the same place, however deep', () => {
     const places = [...layout(deep().devices).values()].map((p) => `${p.x},${p.y}`)
     assert.equal(places.length, 18)

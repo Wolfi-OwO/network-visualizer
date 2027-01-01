@@ -169,18 +169,35 @@ export function fromOld(read: Drawing): HomeNet {
 /** Keeps what you changed by hand when you scan again. Devices are recognised by hardware address, else by IP. */
 export function keepEdits(next: HomeNet, old: HomeNet | null): HomeNet {
   if (!old) return next
-  const key = (d: Device) => d.mac ?? d.ip ?? d.id
-  const newId = new Map(next.devices.map((d) => [key(d), d.id]))
+  // A box the scan only guessed borrows the hardware address of what sits behind it, so it is nobody's `mac`.
+  const key = (d: Device) => (d.id.startsWith('hidden-') ? d.id : (d.mac ?? d.ip ?? d.id))
+  // Behind an extender a device shows no address of its own, and one scan may see the extender and the next may not.
+  // Then only the IP address says it is still the same device.
+  // Several devices can answer with one hardware address (an extender, a soundbar). Only one of them keeps it, and which
+  // one can change between scans. A device without an address of its own shows that this one was borrowed.
+  const bare = new Set([...next.devices, ...old.devices].filter((d) => d.ip && !d.mac).map((d) => d.ip))
+  const borrowed = (a: Device, b: Device) => !!a.ip && !!b.ip && a.ip !== b.ip && (bare.has(a.ip) || bare.has(b.ip))
+  const matcher = (devices: Device[]) => {
+    const byKey = new Map(devices.map((d) => [key(d), d]))
+    const byIp = new Map(devices.filter((d) => d.ip && !d.id.startsWith('hidden-')).map((d) => [d.ip, d]))
+    return (d: Device) => {
+      const same = byKey.get(key(d))
+      if (same && !borrowed(same, d)) return same
+      const there = d.ip ? byIp.get(d.ip) : undefined
+      return there && (!there.mac || !d.mac) ? there : undefined
+    }
+  }
+  const inNext = matcher(next.devices)
   const oldById = new Map(old.devices.map((d) => [d.id, d]))
-  const before = new Map(old.devices.filter((d) => d.edited).map((d) => [key(d), d]))
+  const before = matcher(old.devices.filter((d) => d.edited))
   // Devices you added yourself (a switch no scan can see) come along.
   const added = old.devices.filter((d) => d.id.startsWith('added-'))
   const move = (id: string | null) => {
     const parent = id ? oldById.get(id) : undefined
-    return parent ? (newId.get(key(parent)) ?? (parent.id.startsWith('added-') ? parent.id : null)) : null
+    return parent ? (inNext(parent)?.id ?? (parent.id.startsWith('added-') ? parent.id : null)) : null
   }
   const devices = [...next.devices, ...added.filter((a) => !next.devices.some((d) => d.id === a.id))].map((d): Device => {
-    const mine = before.get(key(d))
+    const mine = before(d)
     if (!mine) return { ...d }
     const place = move(mine.parent)
     // Saved before `fixed` existed: nobody knows what was changed. What the new scan measured wins then, except below
@@ -196,8 +213,22 @@ export function keepEdits(next: HomeNet, old: HomeNet | null): HomeNet {
     for (const field of kept.fixed) if (field !== 'parent') Object.assign(kept, { [field]: mine[field] })
     return kept.fixed.includes('parent') ? { ...kept, parent: place, guess: false } : kept
   })
-  const processed = tree(devices)
+  const processed = tree(withoutTwins(devices, next))
   return { ...next, devices: processed }
+}
+
+/** The scan draws a box it cannot see (`hidden-…`) when several devices share a socket. If you already added that box
+ *  yourself, yours stays and takes over what else hangs there. One that holds nothing any more goes. */
+function withoutTwins(devices: Device[], scanned: HomeNet): Device[] {
+  const gone = new Set<string>()
+  for (const hidden of devices.filter((d) => d.id.startsWith('hidden-') && !d.edited)) {
+    const onSocket = new Set(scanned.devices.filter((d) => d.parent === hidden.id).map((d) => d.id))
+    const owners = new Set(devices.filter((d) => onSocket.has(d.id) && d.parent?.startsWith('added-')).map((d) => d.parent))
+    const owner = devices.find((d) => owners.has(d.id) && d.parent === hidden.parent)
+    if (owner && owners.size === 1) for (const d of devices) if (d.parent === hidden.id) d.parent = owner.id
+    if (!devices.some((d) => d.parent === hidden.id)) gone.add(hidden.id)
+  }
+  return devices.filter((d) => !gone.has(d.id))
 }
 
 /** A change made by hand, remembered field by field. */
