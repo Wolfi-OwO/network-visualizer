@@ -557,7 +557,8 @@ function makeBuilder(
     const center = new THREE.Vector3()
     let radius = 10
 
-    const labelTexture = (text: string, color: string) => {
+    const labelTexture = (name: string, color: string) => {
+      const text = name.length > 18 ? `${name.slice(0, 17)}…` : name
       const c = document.createElement('canvas')
       c.width = 512
       c.height = 128
@@ -566,12 +567,15 @@ function makeBuilder(
       g.textAlign = 'center'
       g.textBaseline = 'middle'
       g.fillStyle = 'rgba(10,12,13,0.82)'
-      const w = Math.min(500, g.measureText(text).width + 40)
+      // The texture has a fixed width, so a long name gets smaller letters: at full size its ends were cut off.
+      const room = 460 / g.measureText(text).width
+      if (room < 1) g.font = `600 ${Math.floor(52 * room)}px ui-monospace, monospace`
+      const w = g.measureText(text).width + 40
       g.beginPath()
       g.roundRect(256 - w / 2, 22, w, 84, 14)
       g.fill()
       g.fillStyle = color
-      g.fillText(text.slice(0, 18), 256, 66)
+      g.fillText(text, 256, 66)
       const tex = new THREE.CanvasTexture(c)
       tex.colorSpace = THREE.SRGBColorSpace
       tex.anisotropy = 8
