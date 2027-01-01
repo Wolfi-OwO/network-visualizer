@@ -1,3 +1,13 @@
+## [v2.39.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.39.0) — 2027-01-01
+
+## What's new
+
+* **A home page card you can read**: your network is drawn to fit the card, with device names where there is room. The 3D view still loads only when you point at it, tap it or focus it.
+* **44 new repair tickets**: the board now has 50, with a new Expert level. The bigger networks often have several faults at once.
+* **Closer to a real network**: the simulator now checks the next hop and the return path, needs a DHCP lease before a host can talk, and looks up names through DNS.
+* **Staging**: a release can no longer switch staging off while a deploy is still starting it.
+
+
 ## [v2.38.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.38.0) — 2027-01-01
 
 ## What's new
