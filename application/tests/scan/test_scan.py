@@ -128,6 +128,15 @@ class WholeScan(unittest.TestCase):
         mine = devices["10.0.0.9"]
         self.assertEqual((mine["parent"], mine["link"], mine["band"], mine["guess"]), ("10.0.0.2", "wifi", "5GHz", False))
 
+    def test_two_names_behind_one_address_draw_an_extender_on_the_router(self):
+        devices = self.run_scan({
+            "10.0.0.1": ("Box", "plain", mac(1)), "10.0.0.5": ("", "plain", mac(5)), "10.0.0.6": ("", "plain", mac(5)),
+            "10.0.0.9": ("Desk", "plain", mac(9)),
+        }, netbios={"10.0.0.5": "anna-phone", "10.0.0.6": "printer"}.get)
+        box = devices[f"hidden-{mac(5)}"]
+        self.assertEqual((box["kind"], box["parent"]), ("repeater", "10.0.0.1"))
+        self.assertEqual({devices[ip]["parent"] for ip in ("10.0.0.5", "10.0.0.6")}, {box["id"]})
+
     def test_an_eero_is_only_asked_after_the_notice(self):
         hosts = {"10.0.0.1": ("", "plain", "f0:00:00:00:00:01"), "10.0.0.9": ("Desk", "plain", mac(9))}
         errors, seen = io.StringIO(), []
@@ -1010,6 +1019,8 @@ class Freebox(unittest.TestCase):
 
 class Sagemcom(unittest.TestCase):
     def box(self, password="right"):
+        self.logins = []
+
         def answer(path, body, headers):
             if path != "/cgi/json-req":
                 return 404, {}, "{}"
@@ -1019,6 +1030,7 @@ class Sagemcom(unittest.TestCase):
             if not request["actions"]:
                 return reply("XMO_INVALID_SESSION_ERR")
             if request["actions"][0]["method"] == "logIn":
+                self.logins.append(request["auth-key"])
                 digest = lambda text: hashlib.md5(text.encode()).hexdigest()
                 right = digest(f"{digest(f'admin::{digest(password)}')}:0:{request['cnonce']}:JSON:/cgi/json-req")
                 return reply("XMO_REQUEST_NO_ERR" if request["auth-key"] == right else "XMO_AUTHENTICATION_ERR")
@@ -1040,6 +1052,45 @@ class Sagemcom(unittest.TestCase):
     def test_a_wrong_password_is_tried_once(self):
         with self.assertRaises(scan.Refused), mock.patch("sys.stderr", io.StringIO()):
             scan.sagemcom_read(self.box(), "admin", "wrong")
+        self.assertEqual(len(self.logins), len(set(self.logins)))  # md5 and sha512 once each, never the same twice
+        self.assertLessEqual(len(self.logins), 2)
+
+    def test_newer_firmware(self):
+        asked = []
+
+        def answer(path, body, headers):
+            asked.append(path)
+            if path == "/api/v1/login":
+                return (200, {"Set-Cookie": "s=1"}, "{}") if "password=right" in body else (401, {}, "{}")
+            if path == "/api/v1/home" and "s=1" in (headers.get("Cookie") or ""):
+                return 200, {}, json.dumps([{"wirelessListDevice": [{"physAddress": mac(2), "active": True}],
+                                              "ethernetListDevice": [{"macAddress": mac(3)}, {"macAddress": mac(4), "active": False}]}])
+            if path == "/api/v1/home":
+                return 401, {}, "{}"
+            return (200, {}, "{}") if path == "/api/v1/logout" else (404, {}, "{}")
+
+        where = serve(self, answer)
+        view = scan.sagemcom_read_new(where, "admin", "right")
+        self.assertEqual({c["mac"]: c["link"] for c in view["clients"]}, {mac(2): "wifi", mac(3): "wired"})
+        self.assertIn("/api/v1/logout", asked)
+        asked.clear()
+        with self.assertRaises(scan.Refused):
+            scan.sagemcom_read_new(where, "admin", "wrong")
+        self.assertEqual(asked.count("/api/v1/login"), 1)
+
+    def test_two_computers_on_one_socket_of_the_router_itself(self):
+        where = serve(self, lambda *_: (404, {}, "{}"))
+        view = scan.sagemcom_view([{"PhysAddress": mac(n), "InterfaceType": "Ethernet",
+                                    "Layer1Interface": "Device/Ethernet/Interfaces/Interface[PHY2]"} for n in (3, 4)], where)
+        devices = behind(where)
+        scan.apply_view(devices, view, "gw", "gw")
+        for key, d in devices.items():
+            if key != "gw":
+                d["kind"] = "pc"
+        scan.snmp_apply(devices, {"gw": view["tables"][0][1]}, "gw")
+        box = next(d for k, d in devices.items() if k.startswith("hidden"))
+        self.assertEqual((box["kind"], box["parent"], box["port"]), ("switch", "gw", "LAN 2"))
+        self.assertEqual({d["parent"] for d in devices.values() if d.get("mac") in (mac(3), mac(4))}, {box["id"]})
 
 
 class Vodafone(unittest.TestCase):
@@ -1084,6 +1135,17 @@ class Vodafone(unittest.TestCase):
                           ("/users/details.jst", {"X_VODAFONE_WebUISecret": "x" * 20}), ("/users/login.jst", {}),
                           ("/device/bulk/details.jst", {"hosts": rows}), ("/users/logout.jst", {})])
         self.assertEqual(placed(view, behind(self.where)), {2: (1, "wifi", None, True), 3: (1, "wifi", None, True), 4: (3, "wifi", None, False)})
+
+    def test_ultrahub_wrong_password(self):
+        with self.assertRaises(scan.Refused):
+            self.read([("X_VODAFONE_ServiceStatus_1", {"X_VODAFONE_ServiceStatus_1": "1"}), ("/config/details.jst", {"csrf_token": "t"}),
+                       ("/users/details.jst", {"X_VODAFONE_WebUISecret": "x" * 20}),
+                       ("/users/login.jst", {"X_INTERNAL_Password_Status": "Invalid_PWD"})])
+
+    def test_homeware_wrong_password(self):
+        with self.assertRaises(scan.Refused):
+            self.read([("getSessionStatus", {"status": "alive"}), ("getcsrf", "token"), ("/authenticate &M=", {"error": "failed"}),
+                       ("/authenticate", {"s": "00ff", "B": "1234"})])
 
     def test_homeware(self):
         routes = [("getSessionStatus", {"status": "alive"}), ("getcsrf", "token"), ("/authenticate &M=", {"M": "ok"}),

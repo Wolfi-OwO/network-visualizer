@@ -169,18 +169,31 @@ export function fromOld(read: Drawing): HomeNet {
 /** Keeps what you changed by hand when you scan again. Devices are recognised by hardware address, else by IP. */
 export function keepEdits(next: HomeNet, old: HomeNet | null): HomeNet {
   if (!old) return next
-  const key = (d: Device) => d.mac ?? d.ip ?? d.id
-  const newId = new Map(next.devices.map((d) => [key(d), d.id]))
+  // A box the scan only guessed borrows the hardware address of what sits behind it, so it is nobody's `mac`.
+  const key = (d: Device) => (d.id.startsWith('hidden-') ? d.id : (d.mac ?? d.ip ?? d.id))
+  // Behind an extender a device shows no address of its own, and one scan may see the extender and the next may not.
+  // Then only the IP address says it is still the same device.
+  const matcher = (devices: Device[]) => {
+    const byKey = new Map(devices.map((d) => [key(d), d]))
+    const byIp = new Map(devices.filter((d) => d.ip && !d.id.startsWith('hidden-')).map((d) => [d.ip, d]))
+    return (d: Device) => {
+      const same = byKey.get(key(d))
+      if (same) return same
+      const there = d.ip ? byIp.get(d.ip) : undefined
+      return there && (!there.mac || !d.mac) ? there : undefined
+    }
+  }
+  const inNext = matcher(next.devices)
   const oldById = new Map(old.devices.map((d) => [d.id, d]))
-  const before = new Map(old.devices.filter((d) => d.edited).map((d) => [key(d), d]))
+  const before = matcher(old.devices.filter((d) => d.edited))
   // Devices you added yourself (a switch no scan can see) come along.
   const added = old.devices.filter((d) => d.id.startsWith('added-'))
   const move = (id: string | null) => {
     const parent = id ? oldById.get(id) : undefined
-    return parent ? (newId.get(key(parent)) ?? (parent.id.startsWith('added-') ? parent.id : null)) : null
+    return parent ? (inNext(parent)?.id ?? (parent.id.startsWith('added-') ? parent.id : null)) : null
   }
   const devices = [...next.devices, ...added.filter((a) => !next.devices.some((d) => d.id === a.id))].map((d): Device => {
-    const mine = before.get(key(d))
+    const mine = before(d)
     if (!mine) return { ...d }
     const place = move(mine.parent)
     // Saved before `fixed` existed: nobody knows what was changed. What the new scan measured wins then, except below

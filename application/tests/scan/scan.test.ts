@@ -22,6 +22,24 @@ describe('home network tree', () => {
       ],
     })!
 
+  it('keeps your change on a device when its hardware address turns out to belong to an unseen extender', () => {
+    const net = (devices: object[]) => ({ devices }) as unknown as Parameters<typeof keepEdits>[0]
+    const sw = device('sw', 'switch')
+    const mine = { ...device('added-1', 'switch', 'sw'), edited: true }
+    const a = { ...device('a', 'pc', 'sw'), mac: 'shared', ip: '10.0.0.50' }
+    const old = net([sw, mine, change(a, { parent: mine.id })])
+    const box = { ...device('hidden-shared', 'repeater', 'sw'), mac: 'shared', ip: undefined }
+    const behind = net([sw, box, { ...a, id: 'a2', mac: undefined, parent: box.id }])
+
+    const next = keepEdits(behind, old)
+    const at = (id: string) => next.devices.find((d) => d.id === id)
+    assert.equal(at('a2')!.parent, mine.id)
+    assert.ok(!at(box.id)?.edited)
+    // and back again: the next scan does not see the extender
+    const again = keepEdits(net([sw, a]), next).devices.find((d) => d.id === 'a')!
+    assert.equal(again.parent, mine.id)
+  })
+
   it('lets the switch you added take the place of the one the scan only guessed', () => {
     const net = (devices: object[]) => ({ devices }) as unknown as Parameters<typeof keepEdits>[0]
     const sw = device('sw', 'switch')
