@@ -761,6 +761,11 @@ export default function NetworkBuilderPage() {
   }, [difficulty])
 
   // A shared link opens once the own network is on the canvas, so leaving it has something to return to.
+  // Fits the ticket's network below the ticket card, not behind it.
+  const fitBelowTicket = useCallback(() => {
+    setTimeout(() => void flowRef.current?.fitView({ padding: { top: '38%', bottom: '6%', x: '4%' }, maxZoom: 1, duration: 500 }), 120)
+  }, [])
+
   useEffect(() => {
     const open = () => {
       const hash = window.location.hash
@@ -802,6 +807,8 @@ export default function NetworkBuilderPage() {
         enter(saved.sandbox)
         applyTopology(saved)
         bumpNodeCounter(saved.nodes)
+        // Without this a reload fits before the ticket is on the canvas and shows it as a speck.
+        fitBelowTicket()
       } catch {
         /* a damaged entry just means no ticket to resume */
       }
@@ -815,7 +822,7 @@ export default function NetworkBuilderPage() {
       clearTimeout(timer)
       window.removeEventListener('hashchange', open)
     }
-  }, [loaded, enter, applyTopology, notify])
+  }, [loaded, enter, applyTopology, notify, fitBelowTicket])
 
   useEffect(() => {
     if (sandbox?.kind === 'shared') sessionStorage.removeItem(TICKET_KEY)
@@ -2420,8 +2427,7 @@ export default function NetworkBuilderPage() {
           applyTopology(data)
           setDifficultyState('standard')
           bumpNodeCounter(data.nodes)
-          // Below the ticket card, not behind it.
-          setTimeout(() => void flowRef.current?.fitView({ padding: { top: '38%', bottom: '6%', x: '4%' }, maxZoom: 1, duration: 500 }), 120)
+          fitBelowTicket()
         })
         .catch(() => notify('The ticket could not be loaded', 'error'))
     },

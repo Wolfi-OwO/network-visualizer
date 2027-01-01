@@ -99,8 +99,11 @@ export default function SandboxBar({ sandbox, compact, checking, result, onCheck
                       {result.run.first ? 'Your time: ' : 'Your first time still counts: '}
                       <span className="font-mono tabular-nums">{formatTime(result.run.ms)}</span>
                       {result.run.name ? `, place ${result.run.rank}.` : ''}{' '}
-                      <Link to="/leaderboard" className="text-[var(--accent)] underline underline-offset-2">
-                        See the leaderboard
+                      <Link
+                        to={sandbox.key.startsWith('advent-') ? '/advent' : '/leaderboard'}
+                        className="text-[var(--accent)] underline underline-offset-2"
+                      >
+                        {sandbox.key.startsWith('advent-') ? 'Back to the calendar' : 'See the leaderboard'}
                       </Link>
                     </p>
                   )}

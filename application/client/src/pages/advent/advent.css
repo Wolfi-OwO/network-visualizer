@@ -1,0 +1,139 @@
+.faceplate,
+.detail {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-900);
+  padding: 1rem;
+}
+
+.faceplate {
+  border-color: var(--border-strong);
+  background: var(--bg-800);
+}
+
+.ports {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+@media (min-width: 640px) {
+  .ports {
+    gap: 0.5rem;
+  }
+}
+
+/* Two rows counted down then across, the way a real 24-port switch is numbered. */
+@media (min-width: 1280px) {
+  .ports {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
+  }
+}
+
+.port {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.5rem 0.125rem;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+
+.port:active {
+  transform: scale(0.97);
+}
+
+.port[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--bg-900);
+}
+
+@media (hover: hover) {
+  .port:hover {
+    background: var(--bg-700);
+  }
+}
+
+.link-led,
+.legend::before {
+  width: 1rem;
+  height: 0.25rem;
+  border-radius: 1px;
+  background: var(--bg-600);
+}
+
+[data-state='open'] > .link-led,
+.legend[data-state='open']::before {
+  background: var(--accent);
+}
+
+[data-state='solved'] > .link-led,
+.legend[data-state='solved']::before {
+  background: var(--green);
+}
+
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.legend::before {
+  content: '';
+}
+
+/* An RJ45 socket: square opening with the latch notch at the bottom. */
+.jack {
+  display: grid;
+  width: 100%;
+  max-width: 3.5rem;
+  aspect-ratio: 1;
+  place-items: center;
+  padding-bottom: 0.5rem;
+  background: var(--bg-950);
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 72% 78%, 72% 100%, 28% 100%, 28% 78%, 0 78%);
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-state='locked'] > .jack {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* Today stays findable after another day was picked. */
+[data-today] > .jack {
+  color: var(--accent);
+}
+
+.detail {
+  animation: advent-in 180ms var(--ease-out);
+}
+
+@keyframes advent-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail {
+    animation: none;
+  }
+
+  .port {
+    transition: none;
+  }
+}

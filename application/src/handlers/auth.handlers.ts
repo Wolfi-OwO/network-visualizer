@@ -1,3 +1,4 @@
+import { adventDay } from '../services/advent-service.js';
 import { randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { config, enabledProviders } from '../config/index.js';
@@ -52,6 +53,9 @@ export function providers(_req: Request, res: Response): void {
 // GET /auth/me — current user, or `null` when nobody is signed in. The page asks on every load, also for anonymous
 // visitors; a 401 would show as a red console error on every first visit.
 export async function me(req: Request, res: Response): Promise<void> {
+  // The shell asks this on every load anyway; the header makes the calendar's menu entry appear by itself in December.
+  // Always sent: a revalidated (304) answer keeps the headers the browser cached, so leaving it out would keep the entry.
+  res.set('X-Advent-Open', adventDay() ? '1' : '0');
   if (!req.user) {
     res.json(null);
     return;

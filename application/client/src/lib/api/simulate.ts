@@ -56,6 +56,15 @@ export interface Board {
   me: { name: string | null; solved: { key: string; ms: number }[] }
 }
 
+export type AdventDoor =
+  | { day: number; open: false }
+  | (ChallengeInfo & { day: number; open: true; solvedMs: number | null; entries: Entry[] })
+
+export interface Calendar {
+  today: number
+  doors: AdventDoor[]
+}
+
 export interface RunResult {
   ms: number
   first: boolean
@@ -82,6 +91,8 @@ export const simulate = {
     api.post<ChallengeInfo & NetworkPayload & { run: { elapsedMs: number; ms: number | null } }>(
       `/challenges/${encodeURIComponent(key)}/runs`,
     ),
+  // Silent: a 404 here only means it is not December.
+  advent: () => api.get<Calendar>('/advent', { silent: true }),
   board: () => api.get<Board>('/leaderboard'),
   setName: (name: string) => api.put<{ name: string }>('/leaderboard/name', { name }),
   removeName: () => api.delete('/leaderboard/name'),

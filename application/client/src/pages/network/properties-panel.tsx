@@ -108,7 +108,9 @@ export default function PropertiesPanel({ node, onClose, onChange }: PropertiesP
   const canShowTab = (id: PropsTab) => {
     if (id === 'info') return true
     if (id === 'interfaces') return node.type !== 'cloud' && node.type !== 'www'
-    if (id === 'routing') return ['router', 'firewall', 'server'].includes(node.type)
+    // Any device with a route gets the tab: repair tickets break the default gateway of PCs and printers too.
+    if (id === 'routing')
+      return ['router', 'firewall', 'server'].includes(node.type) || !!config.routingTable?.length
     if (id === 'firewall') return ['router', 'firewall'].includes(node.type)
     if (id === 'vlans') return ['switch', 'router'].includes(node.type)
     if (id === 'dhcp')

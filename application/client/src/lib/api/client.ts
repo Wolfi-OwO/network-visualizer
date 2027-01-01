@@ -41,6 +41,10 @@ export const authApi = createClient('/auth')
 // in flight, because two of them without a cookie would hand out two identities.
 let pending: ReturnType<typeof requestMe> | null = null
 let identified = false
+let adventOpen = false
+
+/** True while the server says the advent calendar is running; the browser's own clock has no say. */
+export const isAdventOpen = () => adventOpen
 
 function requestMe() {
   // The app waits for this answer before it paints, so it must not wait forever.
@@ -51,6 +55,7 @@ export function fetchMe() {
   pending ??= requestMe()
     .then((res) => {
       identified = true
+      adventOpen = res.headers['x-advent-open'] === '1'
       return res
     })
     .finally(() => {

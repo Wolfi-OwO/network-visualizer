@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   Activity,
+  CalendarDays,
   Network,
   Calculator, House, Trophy,
   LayoutDashboard,
@@ -10,6 +11,7 @@ import {
   LogOut,
   User,
 } from 'lucide-react'
+import { isAdventOpen } from '../lib/api/client.ts'
 import { useAuth } from '../context/auth-context.tsx'
 import { Skeleton } from '../components/skeleton.tsx'
 
@@ -61,7 +63,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
         <div className="px-2 py-1.5 mb-1 [@media(max-height:500px)]:hidden">
           <span className="text-xs font-semibold text-[var(--text-muted)]">Tools</span>
         </div>
-        {navItems.map(({ to, label, icon: Icon, end }) => (
+        {[...navItems, ...(isAdventOpen() ? [{ to: '/advent', label: 'Advent calendar', icon: CalendarDays, end: false }] : [])].map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
