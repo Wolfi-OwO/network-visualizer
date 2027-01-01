@@ -1,3 +1,18 @@
+## [v2.38.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.38.0) — 2027-01-01
+
+## What's new
+
+* **More makers**: the network scan now also has readers for TP-Link Omada, OpenWrt, MikroTik, Keenetic, Huawei, Xiaomi, Synology, Ruckus Unleashed and eero.
+* **eero asks first**: eero boxes tell nothing at home, so the script signs in at eero's servers with a code they send you. It reads your network once and signs out. Press Enter and nothing is sent to eero.
+* **Newer ASUS mesh systems**: links over 6 GHz and Wi-Fi 7 are drawn.
+* **Two systems, one device**: when two boxes see the same device, the closest one counts.
+* **The home page loads faster**.
+
+I could only test Netgear Orbi on real hardware so far. If yours is drawn wrong, please open an issue.
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.37.0...v2.38.0
+
+
 ## [v2.37.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.37.0) — 2027-01-01
 
 ## What's new
