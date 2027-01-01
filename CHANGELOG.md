@@ -1,3 +1,15 @@
+## [v2.37.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.37.0) — 2027-01-01
+
+## What's new
+
+* **Devices hang where they are really connected**: My network now asks your router which access point, satellite or switch each device uses. The old scan could put every device on the same satellite.
+* **More makers**: besides Netgear Orbi, the scan has readers for FRITZ!Box, UniFi, ASUS, Linksys, TP-Link Deco, devolo and switches with SNMP. I could only test Orbi on real hardware so far.
+* **Unknown stays unknown**: a device nobody can place stays at the router with a question mark. You can move it by hand, and the next scan keeps your change.
+* **The result opens in the tab you started from**, sent encrypted, so the scan no longer opens a second one.
+
+**Full Changelog**: https://github.com/Wolfi-OwO/network-visualizer/compare/v2.36.4...v2.37.0
+
+
 ## [v2.36.4](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.36.4) — 2026-12-31
 
 ## What's new
