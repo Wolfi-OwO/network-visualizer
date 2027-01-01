@@ -1,3 +1,13 @@
+## [v2.40.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.40.0) — 2027-01-01
+
+## What's new
+
+* **Four more routers**: the network scan can now ask a Freebox, Orange Livebox, Sagemcom or Vodafone router which device is where. I have only tested these with made-up answers, so please open an issue if yours is drawn wrong.
+* **Boxes the scan cannot see**: when several devices share one socket, the drawing shows an unseen switch, access point or extender above them.
+* **Sonos**: speakers that connect through a soundbar are now shown under it.
+* **Your changes stay**: a change you made by hand no longer moves to another device on the next scan.
+
+
 ## [v2.39.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.39.0) — 2027-01-01
 
 ## What's new
