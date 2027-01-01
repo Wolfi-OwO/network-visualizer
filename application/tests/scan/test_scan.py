@@ -414,6 +414,296 @@ class OtherMakers(unittest.TestCase):
         self.assertEqual(devices[mac(3)]["kind"], "powerline")
 
 
+class MoreMakers(unittest.TestCase):
+    """The same for makers that are recognised by how they answer. Each login is checked with a wrong password too."""
+
+    def refuses_then_reads(self, read, address, user="admin"):
+        with self.assertRaises(scan.Refused):
+            read(address, user, "wrong")
+        return read(address, user, "secret")
+
+    def test_omada_with_a_switch_and_a_wireless_access_point(self):
+        boxes = [{"mac": mac(n).replace(":", "-").upper(), "type": kind, "name": name, "ip": f"10.0.0.{n}", "statusCategory": state}
+                 for n, kind, name, state in [(1, "gateway", "Gate", 1), (2, "switch", "Rack", 1), (3, "ap", "Hall", 1), (4, "ap", "Garden", 1), (8, "ap", "Off", 0)]]
+        link = lambda n, kind, port=None, below=(): {"type": kind, "mac": boxes[n - 1]["mac"], "successors": list(below),
+                                                     **({"wiredUpInfo": {"port": {"port": "1"}, "upLinkPort": {"port": port}}} if port else {})}
+        tree = [link(1, "gateway", None, [link(2, "switch", "4", [link(3, "ap", "7", [link(4, "ap")])])])]
+        clients = [{"mac": mac(5), "wireless": True, "apMac": mac(4), "radioId": 1, "name": "Phone"},
+                   {"mac": mac(6), "wireless": False, "switchMac": mac(2), "port": 3, "name": "Desk"},
+                   {"mac": mac(7), "wireless": True, "apMac": mac(3), "radioId": 3, "name": "Laptop"}]
+        seen = []
+
+        def controller(path, body, headers):
+            seen.append(path)
+            ok = lambda result: (200, {"Set-Cookie": "TPOMADA_SESSIONID=s; Path=/"}, json.dumps({"errorCode": 0, "msg": "Success.", "result": result}))
+            if path == "/api/info":
+                return ok({"controllerVer": "5.15.24.19", "apiVer": "3", "omadacId": "abc"})
+            if path == "/abc/api/v2/login":
+                return ok({"token": "t"}) if json.loads(body)["password"] == "secret" else (200, {}, json.dumps({"errorCode": -30109, "msg": "Invalid"}))
+            self.assertEqual((headers["Csrf-Token"], headers["Cookie"]), ("t", "TPOMADA_SESSIONID=s"))
+            site = "/abc/api/v2/sites/home/"
+            if path == "/abc/api/v2/users/current":
+                return ok({"privilege": {"sites": [{"name": "Home", "key": "home"}]}})
+            if path == site + "topology":
+                return ok({"topologyArray": tree})
+            if path.startswith(site + "devices"):
+                return ok(boxes)
+            if path.startswith(site + "eaps/"):
+                return ok({"wirelessLinked": path.endswith(boxes[3]["mac"])})
+            if path.startswith(site + "clients"):
+                return ok({"totalRows": len(clients), "data": clients})
+            return ok({})
+
+        address = serve(self, controller)
+        self.assertEqual(scan.maker_of(address), "Omada")
+        devices = {"gw": {"id": "gw", "mac": mac(1), "kind": "router", "guess": False}}
+        self.assertEqual(placed(self.refuses_then_reads(scan.omada_read, address), devices), {
+            2: (1, "wired", None, False), 3: (2, "wired", None, False), 4: (3, "wifi", None, False),
+            5: (4, "wifi", "5GHz", False), 6: (2, "wired", None, False), 7: (3, "wifi", "6GHz", False)})
+        self.assertEqual((devices[mac(3)]["port"], devices[mac(6)]["port"]), ("7", "3"))
+        self.assertEqual(seen[-1], "/abc/api/v2/logout")
+
+    def openwrt(self, n, stations, uplink=None):
+        """An access point with one radio (address n, last byte 2), and maybe a second one that is a guest of uplink."""
+        radio = f"02:00:00:{n:02X}:00:02"
+        calls = {
+            ("system", "board"): {"hostname": f"ap{n}", "model": "Test board"},
+            ("luci-rpc", "getWirelessDevices"): {"radio0": {"interfaces": [
+                {"ifname": "ap0", "config": {"mode": "ap"}}, *([{"ifname": "sta0", "config": {"mode": "sta"}}] if uplink else [])]}},
+            ("iwinfo", "info", "ap0"): {"bssid": radio, "frequency": 5180}, ("iwinfo", "info", "sta0"): {"bssid": uplink, "frequency": 2412},
+            ("iwinfo", "assoclist", "ap0"): {"results": [{"mac": mac(s).upper(), "signal": -50} for s in stations]},
+            ("iwinfo", "assoclist", "sta0"): {"results": [{"mac": uplink}]},
+            ("luci-rpc", "getHostHints"): {mac(5).upper(): {"ipaddrs": ["10.0.0.5"], "name": "phone.lan"}, mac(6).upper(): {"ipaddrs": [], "name": "desk"}},
+            ("luci-rpc", "getNetworkDevices"): {"br-lan": {"mac": mac(n).upper()}},
+        }
+
+        def box(path, body, headers):
+            if path != "/ubus":
+                return 404, {}, ""
+            session, thing, method, values = json.loads(body)["params"]
+            if (thing, method) == ("session", "login"):
+                result = [0, {"ubus_rpc_session": "s"}] if values["password"] == "secret" else [6]
+            elif session != "s":
+                return 200, {}, json.dumps({"jsonrpc": "2.0", "id": 1, "error": {"code": -32002, "message": "Access denied"}})
+            else:
+                result = [0, calls.get((thing, method, values.get("device")), calls.get((thing, method), {}))]
+            return 200, {}, json.dumps({"jsonrpc": "2.0", "id": 1, "result": result})
+
+        return serve(self, box)
+
+    def test_openwrt_access_points_are_all_asked(self):
+        first, second = self.openwrt(2, [5]), self.openwrt(3, [6], uplink="02:00:00:02:00:02")
+        self.assertEqual(scan.maker_of(first), "OpenWrt")
+        self.refuses_then_reads(scan.openwrt_read, first, "root")
+        system = {"label": "OpenWrt", "ips": [first, second], "user": "root", "read": scan.openwrt_read}
+        with mock.patch("builtins.input", lambda _: ""), mock.patch.object(scan.getpass, "getpass", lambda _: "secret"):
+            view = scan.ask_each(system, print)
+        devices = {"gw": {"id": "gw", "mac": mac(1), "ip": "10.0.0.1", "kind": "router", "parent": None, "guess": False},
+                   "d2": {**device(2), "ip": first}, "d3": {**device(3), "ip": second}, "d5": device(5), "d6": device(6)}
+        self.assertEqual(placed(view, devices), {2: (1, None, None, True), 3: (2, "wifi", "2.4GHz", False),
+                                                 5: (2, "wifi", "5GHz", False), 6: (3, "wifi", "5GHz", False)})
+        self.assertEqual((devices["d2"]["kind"], devices["d3"]["kind"], devices["d5"]["name"]), ("ap", "repeater", "phone"))
+
+    def test_only_boxes_that_refused_are_asked_again(self):
+        asked, typed = [], iter(["first", "second"])
+
+        def read(ip, user, password):
+            asked.append((ip, password))
+            if (ip, password) not in (("a", "first"), ("b", "second")):
+                raise scan.Refused
+            return {"nodes": [{"ip": ip}], "clients": []}
+
+        with mock.patch("builtins.input", lambda _: ""), mock.patch.object(scan.getpass, "getpass", lambda _: next(typed)):
+            view = scan.ask_each({"label": "X", "ips": ["a", "b"], "user": "root", "read": read}, lambda _: None)
+        self.assertEqual(asked, [("a", "first"), ("b", "first"), ("b", "second")])
+        self.assertEqual([n["ip"] for n in view["nodes"]], ["a", "b"])
+
+    def test_mikrotik_radios_and_sockets(self):
+        menus = {
+            "system/identity": {"name": "Attic"}, "system/resource": {"board-name": "hAP ax2"},
+            "interface/ethernet": [{"name": f"ether{i}", "mac-address": mac(2).upper()} for i in (1, 2, 3)],
+            "interface/ethernet/poe": [{"name": "ether2", "poe-out-status": "powered-on"}],
+            "interface/wifi": [{"name": "wifi1", "mac-address": "02:00:00:02:00:05", "channel.band": "5ghz-ax"}],
+            "interface/wifi/registration-table": [{"interface": "wifi1", "mac-address": mac(5).upper(), "signal": "-50"}],
+            "interface/bridge/host": [{"mac-address": mac(n).upper(), "on-interface": port, "local": "false"}
+                                      for n, port in [(1, "ether1"), (3, "ether2"), (5, "wifi1"), (6, "ether3")]],
+            "ip/dhcp-server/lease": [{"mac-address": mac(6).upper(), "address": "10.0.0.6", "host-name": "desk"}],
+        }
+
+        def box(path, body, headers):
+            if headers["Authorization"] != "Basic " + base64.b64encode(b"admin:secret").decode():
+                return 401, {"WWW-Authenticate": 'Basic realm="RouterOS"', "Content-Type": "application/json"}, '{"error":401}'
+            menu = path.replace("/rest/", "")
+            return (200, {}, json.dumps(menus[menu])) if menu in menus else (400, {}, '{"detail":"no such command","error":400}')
+
+        address = serve(self, box)
+        self.assertEqual(scan.maker_of(address), "MikroTik")
+        view = self.refuses_then_reads(scan.mikrotik_read, address)
+        devices = {"gw": {"id": "gw", "mac": mac(1), "ip": "10.0.0.1", "kind": "router", "parent": None, "guess": False},
+                   "d2": {**device(2), "ip": address}, "d3": device(3, "ap"), "d5": device(5), "d6": device(6)}
+        self.assertEqual(placed(view, devices)[5], (2, "wifi", "5GHz", False))
+        scan.snmp_apply(devices, {"d2": view["tables"][0][1]}, "gw")
+        self.assertEqual([(devices[k]["parent"], devices[k].get("port"), devices[k].get("poe")) for k in ("d3", "d5", "d6")],
+                         [("d2", "ether2", True), ("d2", None, None), ("d2", "ether3", None)])
+        self.assertEqual(devices["d6"]["name"], "desk")
+
+    def test_keenetic_with_an_extender(self):
+        hosts = [{"mac": mac(5), "ip": "10.0.0.5", "name": "Phone", "active": "yes", "mws": {"cid": "c2", "ap": "WifiMaster1/AccessPoint0"}},
+                 {"mac": mac(6), "ip": "10.0.0.6", "name": "Laptop", "active": True, "ap": "WifiMaster0/AccessPoint0"},
+                 {"mac": mac(7), "ip": "10.0.0.7", "name": "Desk", "active": True}, {"mac": mac(8), "active": False}]
+        members = [{"cid": "c2", "mac": mac(2), "ip": "10.0.0.2", "known-host": "Attic", "model": "Extender",
+                    "backhaul": {"ap": "WifiMaster1/Backhaul0", "root": "8000." + mac(1), "bridge": "8000." + mac(1)}}]
+        proof = hashlib.sha256(("ch" + hashlib.md5(b"admin:Router:secret").hexdigest()).encode()).hexdigest()
+        inside = []
+
+        def router(path, body, headers):
+            if path == "/auth" and body:
+                inside.append(json.loads(body) == {"login": "admin", "password": proof} and headers["Cookie"] == "s=1")
+                return (200 if inside[-1] else 401), {}, ""
+            if path == "/auth":
+                return 401, {"X-NDM-Realm": "Router", "X-NDM-Challenge": "ch", "Set-Cookie": "s=1; path=/"}, ""
+            return 200, {}, json.dumps({"host": hosts} if "hotspot" in path else members)
+
+        address = serve(self, router)
+        self.assertEqual(scan.maker_of(address), "Keenetic")
+        view = self.refuses_then_reads(scan.keenetic_read, address)
+        view["nodes"][0]["ip"] = "10.0.0.1"
+        self.assertEqual(placed(view), {2: (1, "wifi", "5GHz", False), 5: (2, "wifi", "5GHz", False), 6: (1, "wifi", "2.4GHz", False),
+                                        7: (1, None, None, True)})
+
+    def test_xiaomi_mesh(self):
+        rows = [{"mac": mac(2), "name": "Attic", "isap": 8, "parent": "", "online": 1, "type": 2, "ip": [{"ip": "10.0.0.2"}]},
+                {"mac": mac(5), "name": "Phone", "isap": 0, "parent": mac(2), "online": 1, "type": 1, "ip": [{"ip": "10.0.0.5"}]},
+                {"mac": mac(6), "name": "Desk", "isap": 0, "parent": "", "online": 1, "type": 0, "ip": []}, {"mac": mac(7), "online": 0}]
+
+        def router(path, body, headers):
+            if path.endswith("topo_graph"):
+                return 200, {}, '{"graph": {}, "code": 0}'
+            if path.endswith("init_info"):
+                return 200, {}, '{"newEncryptMode": 1}'
+            if path.endswith("login"):
+                form = dict(urllib.parse.parse_qsl(body))
+                sha = lambda text: hashlib.sha256(text.encode()).hexdigest()
+                right = form["password"] == sha(form["nonce"] + sha("secret" + "a2ffa5c9be07488bbb04a3a47d3c5f6a"))
+                return 200, {}, '{"code": 0, "token": "t"}' if right else '{"code": 401, "msg": "not auth"}'
+            return 200, {}, json.dumps({"list": rows} if ";stok=t/" in path else {"code": 401})
+
+        address = serve(self, router)
+        self.assertEqual(scan.maker_of(address), "Xiaomi")
+        view = self.refuses_then_reads(scan.xiaomi_read, address)
+        view["nodes"][0]["ip"] = "10.0.0.1"
+        self.assertEqual(placed(view), {2: (1, "wifi", "5GHz", False), 5: (2, "wifi", "2.4GHz", False), 6: (1, "wired", None, False)})
+
+    def test_huawei_mesh(self):
+        tree = [{"MACAddress": mac(2), "HiLinkType": "Device", "ConnectedDevices": [{"MACAddress": mac(5), "HiLinkType": "None"}]},
+                {"MACAddress": mac(6), "HiLinkType": "None"}]
+        hosts = [{"MACAddress": mac(n), "ActualName": name, "IPAddress": f"10.0.0.{n}", "InterfaceType": way, "Active": True}
+                 for n, name, way in [(2, "Attic", "5GHz"), (5, "Phone", "2.4GHz"), (6, "Desk", "LAN2")]]
+        salt, state = "aa" * 32, {}
+
+        def router(path, body, headers):
+            token = {"csrf_param": "p", "csrf_token": f"t{len(state)}"}
+            if path == "/html/index.html":
+                return 200, {"Set-Cookie": "s=1; path=/"}, '<meta name="csrf_param" content="p"/><meta name="csrf_token" content="t"/>'
+            data = json.loads(body)["data"] if body else {}
+            if path.endswith("login_nonce"):
+                state.update(first=data["firstnonce"], server=data["firstnonce"] + "ff")
+                return 200, {}, json.dumps({"servernonce": state["server"], "salt": salt, "iterations": 100, **token})
+            if path.endswith("login_proof"):
+                # Checked the way the router does it: only the stored key is known there, never the password.
+                salted = hashlib.pbkdf2_hmac("sha256", b"secret", bytes.fromhex(salt), 100, 32)
+                stored = hashlib.sha256(hmac.new(b"Client Key", salted, hashlib.sha256).digest()).digest()
+                sign = hmac.new(",".join([state["first"], state["server"], state["server"]]).encode(), stored, hashlib.sha256).digest()
+                key = bytes(a ^ b for a, b in zip(bytes.fromhex(data["clientproof"]), sign))
+                return 200, {}, json.dumps({"err": 0 if hashlib.sha256(key).digest() == stored else 1, **token})
+            return 200, {}, "while(1); /*" + json.dumps(tree if "topology" in path else hosts if "HostInfo" in path else {}) + "*/"
+
+        address = serve(self, router)
+        self.assertEqual(scan.maker_of(address), "Huawei")
+        view = self.refuses_then_reads(scan.huawei_read, address)
+        view["nodes"][0]["ip"] = "10.0.0.1"
+        self.assertEqual(placed(view), {2: (1, "wifi", "5GHz", False), 5: (2, "wifi", "2.4GHz", False), 6: (1, "wired", None, False)})
+
+    def test_synology_says_when_it_does_not_know(self):
+        rows = [{"mac": mac(5), "hostname": "Phone", "ip_addr": "10.0.0.5", "is_online": True, "is_wireless": True, "band": "5G-2", "mesh_node_id": 0},
+                {"mac": mac(6), "hostname": "Tablet", "ip_addr": "10.0.0.6", "is_online": True, "is_wireless": True, "band": "2.4G", "mesh_node_id": 3,
+                 "mesh_node_name": "Attic"}, {"mac": mac(7), "is_online": False}]
+
+        def router(path, body, headers):
+            form = dict(urllib.parse.parse_qsl(body))
+            if form["method"] == "login" and form["passwd"] != "secret":
+                return 200, {}, '{"success": false, "error": {"code": 400}}'
+            data = {"query": {"SYNO.Core.Network.NSM.Device": {"maxVersion": 5}}, "login": {"sid": "s"}, "get": {"devices": rows}}
+            return 200, {}, json.dumps({"success": True, "data": data.get(form["method"], {})})
+
+        address = serve(self, router)
+        with mock.patch.object(scan, "synology_base", lambda ip: f"http://{ip}/webapi"), mock.patch.object(scan, "NOTES", []) as notes:
+            view = self.refuses_then_reads(scan.synology_read, address)
+            self.assertIn("Attic", " ".join(notes))
+        view["nodes"][0]["ip"] = "10.0.0.1"
+        self.assertEqual(placed(view), {5: (1, "wifi", "5GHz", False), 6: (1, "wifi", "2.4GHz", True)})
+
+    def test_ruckus_login_stays_on_this_network(self):
+        def box(target):
+            def answer(url, *_, **__):
+                raise scan.urllib.error.HTTPError(url, 302, "", {"Location": target}, None)
+            with mock.patch.object(scan, "ask_box", answer):
+                return scan.ruckus_login_page("10.0.0.2")
+
+        self.assertEqual(box("https://10.0.0.3/admin/login.jsp?x=1"), "https://10.0.0.3/admin/login.jsp")
+        self.assertIsNone(box("https://example.com/admin/login.jsp"))
+        self.assertIsNone(box("http://10.0.0.3/admin/login.jsp"))
+
+    def test_ruckus_devices(self):
+        view = scan.ruckus_view([{"mac": mac(2), "ip": "10.0.0.2", "devname": "Hall"}, {"mac": mac(3), "ip": "10.0.0.3", "devname": "Attic"}],
+                                [{"mac": mac(5), "ap": mac(3), "hostname": "phone", "radio-band": "5g"}])
+        self.assertEqual(placed(view), {2: (1, None, None, True), 3: (1, None, None, True), 5: (3, "wifi", "5GHz", False)})
+
+
+class TwoSystems(unittest.TestCase):
+    """A router of one maker and access points of another both know the same devices. The order of asking must not matter."""
+
+    def views(self):
+        router = {"nodes": [{"mac": mac(1), "kind": "router", "base": True}], "clients": [
+            {"mac": mac(3), "at": mac(1), "link": "wired", "port": "2", "name": "access-point"},
+            {"mac": mac(5), "at": mac(1), "link": "wired", "port": "2", "name": "Phone"}, {"mac": mac(6), "at": mac(1), "link": "wired", "port": "1"}]}
+        points = {"nodes": [{"mac": mac(3), "macs": ["02:00:00:03:00:02"], "kind": "ap", "name": "Hall"}],
+                  "clients": [{"mac": mac(5), "at": "02:00:00:03:00:02", "link": "wifi", "band": "5GHz"}]}
+        return router, points
+
+    def test_the_closer_measurement_wins_in_both_orders(self):
+        for turned in (False, True):
+            devices = {"gw": {"id": "gw", "mac": mac(1), "ip": "10.0.0.1", "kind": "router", "parent": None, "guess": False},
+                       **{f"d{n}": device(n) for n in (3, 5, 6)}}
+            for view in self.views()[::-1] if turned else self.views():
+                found = placed(view, devices)
+            self.assertEqual({n: p[:2] + p[3:] for n, p in found.items()},
+                             {3: (1, "wired", False), 5: (3, "wifi", False), 6: (1, "wired", False)}, f"turned: {turned}")
+            self.assertEqual(devices["d3"]["name"], "Hall")
+
+    def test_a_repeater_with_two_addresses_becomes_one_device(self):
+        devices = {"gw": {"id": "gw", "mac": mac(1), "ip": "10.0.0.1", "kind": "router", "parent": None, "guess": False}, "d2": device(2),
+                   mac(9): {"id": mac(9), "mac": mac(9), "parent": "gw", "link": "wifi", "band": "5GHz", "guess": False}}
+        found = placed({"nodes": [{"ip": "10.0.0.2", "mac": None, "macs": [mac(2), mac(9)], "kind": "repeater"}], "clients": []}, devices)
+        self.assertEqual(found, {2: (1, "wifi", "5GHz", False)})
+
+    def test_a_router_used_as_access_point_does_not_become_the_middle(self):
+        devices = {"gw": {"id": "gw", "mac": mac(1), "ip": "10.0.0.1", "kind": "router", "parent": None, "guess": False}, "d2": device(2), "d6": device(6)}
+        view = {"nodes": [{"ip": "10.0.0.2", "mac": None, "kind": "router", "base": True}],
+                "clients": [{"mac": mac(5), "at": "base", "link": "wifi", "band": "5GHz"}]}
+        self.assertEqual(scan.apply_view(devices, view, "gw", "gw"), "gw")
+        self.assertEqual((devices["d2"]["kind"], devices[mac(5)]["parent"], devices["d6"]["parent"]), ("ap", "d2", "gw"))
+
+    def test_a_port_does_not_beat_the_box_behind_it(self):
+        def network(at):
+            devices = {"gw": {"id": "gw", "mac": mac(1), "kind": "router"}, "d2": device(2, "switch"), "d3": device(3, "powerline"),
+                       "d5": {**device(5, "pc", at), "link": "wired", "guess": False}}
+            scan.snmp_apply(devices, {"d2": {"ports": {mac(1): 1, mac(3): 2, mac(5): 2 if at == "d3" else 4}}}, "gw")
+            return devices["d5"]["parent"], devices["d3"]["parent"]
+        self.assertEqual(network("d3"), ("d3", "d2"))
+        self.assertEqual(network("gw"), ("d2", "d2"))
+
+
 class Encryption(unittest.TestCase):
     """Published test values of FIPS 197 and NIST SP 800-38A."""
 
