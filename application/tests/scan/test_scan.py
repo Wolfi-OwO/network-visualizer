@@ -310,6 +310,18 @@ class OtherMakers(unittest.TestCase):
         self.assertEqual((devices[mac(3)]["port"], devices[mac(3)]["poe"], devices[mac(3)]["kind"]), ("3", True, "ap"))
         self.assertIsNone(devices[mac(5)].get("poe"))
 
+    def test_asus_newer_radios(self):
+        boxes = [{"mac": mac(1), "ap6g": mac(61), "ap5g_fh": mac(51)},
+                 {"mac": mac(2), "online": "1", "re_path": "128", "pap6g": mac(61), "pap5g": mac(51)},
+                 {"mac": mac(3), "online": "1", "re_path": "512", "papmlo": mac(2)},
+                 {"mac": mac(4), "online": "1", "re_path": "10", "pap5g": mac(51), "ap5g_fh": mac(51)},
+                 {"mac": mac(5), "online": "1", "re_path": "1", "plc_status": {"link": "1"}}]
+        clients = {"maclist": [mac(20)], mac(2): {"isOnline": "1", "isWL": "0", "amesh_isRe": "1"},
+                   **{mac(20 + n): {"isOnline": "1", "isWL": str(n), "amesh_papMac": mac(2)} for n in (3, 4, 5)}}
+        self.assertEqual(placed(scan.asus_view(boxes, clients)), {
+            2: (1, "wifi", "6GHz", False), 3: (2, "wifi", None, False), 4: (1, "wifi", "5GHz", False), 5: (1, "powerline", None, True),
+            23: (2, "wifi", "5GHz", False), 24: (2, "wifi", "6GHz", False), 25: (2, "wifi", "6GHz", False)})
+
     def test_asus_login_and_aimesh(self):
         nodes = [{"mac": mac(1), "alias": mac(1), "model_name": "RT-AX88U", "ap5g": mac(1), "wired_mac": [mac(3)]},
                  {"mac": mac(2), "alias": "Attic", "model_name": "RT-AX58U", "online": "1", "re_path": "4", "pap5g": mac(1), "ap2g": "02:00:00:02:00:08"},

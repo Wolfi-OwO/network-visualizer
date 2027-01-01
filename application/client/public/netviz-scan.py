@@ -11,9 +11,14 @@ the result in the part of the address after "#", which a browser never sends to 
 A scan alone cannot know which access point or socket a device hangs on. The device in the middle knows, so this
 asks for its password here. The password goes only to that device and is not saved. It can read:
   * Netgear, Orbi            * FRITZ!Box with its repeaters and powerline
-  * ASUS AiMesh, ZenWiFi     * TP-Link Deco          * Linksys Velop
-  * UniFi (access points, PoE switches, gateways)    * devolo powerline
+  * ASUS AiMesh, ZenWiFi     * TP-Link Deco, Omada   * Linksys Velop
+  * OpenWrt                  * MikroTik              * Keenetic
+  * Huawei                   * Xiaomi                * Synology
+  * Ruckus Unleashed         * devolo powerline      * UniFi (access points, PoE switches, gateways)
   * Managed switches of any maker, with SNMP:  --snmp COMMUNITY
+
+eero boxes tell nothing at home, only eero's servers know. If you have eero, this asks first, signs in there with a
+code eero sends you, reads your network once and signs out. Press Enter and nothing is sent to eero.
 """
 import argparse
 import base64
@@ -899,6 +904,16 @@ def asus_view(boxes, clients):
     radios = {"2g": "2.4GHz", "5g": "5GHz", "5g1": "5GHz", "6g": "6GHz", "6g1": "6GHz"}
     view = {"nodes": [], "clients": []}
     online = [b for i, b in enumerate(boxes) if i == 0 or str(b.get("online", "1")) == "1"]
+
+    def sender(b, radio):
+        """The box whose radio this one is connected to. A box can repeat the addresses its parent uses for devices ("_fh"), so those come last."""
+        address = norm_mac(b.get("pap" + radio))
+        for end in ("", "_fh"):
+            for o in online:
+                if address and o is not b and address in [norm_mac(o.get(f"ap{r}{end}")) for r in radios if r[:2] == radio[:2]]:
+                    return norm_mac(o.get("mac"))
+        return address
+
     for i, b in enumerate(online):
         mac = norm_mac(b.get("mac"))
         node = {"mac": mac, "macs": [m for m in (norm_mac(b.get("ap" + r)) for r in radios) if m], "ip": b.get("ip"),
@@ -906,22 +921,24 @@ def asus_view(boxes, clients):
                 "kind": "mesh_satellite" if i else "mesh_router", "base": i == 0}
         if i:
             path = int(b.get("re_path") or 0)
-            uplinks = [(norm_mac(b.get("pap" + r)), band) for r, band in radios.items() if norm_mac(b.get("pap" + r))]
+            uplinks = [(sender(b, r), band) for r, band in radios.items() if norm_mac(b.get("pap" + r))]
             if path in (1, 16, 32, 64):
-                node["link"] = "powerline" if str(b.get("plc_status") or "0") == "1" else "wired"
+                node["link"] = "powerline" if str(b.get("plc_status") or "0") != "0" else "wired"
                 node["parent"] = next((norm_mac(o["mac"]) for o in online if mac in [norm_mac(m) for m in o.get("wired_mac") or []]), None)
+            elif path == 512:  # Wi-Fi 7, several bands at once
+                node.update(link="wifi", parent=norm_mac(b.get("papmlo")))
             elif path:
-                want = {2: "2.4GHz", 4: "5GHz", 6: "5GHz", 8: "5GHz"}.get(path)
+                want = {2: "2.4GHz", 4: "5GHz", 6: "5GHz", 8: "5GHz", 10: "5GHz", 128: "6GHz"}.get(path)
                 uplinks = [u for u in uplinks if not want or u[1] == want] or uplinks
                 node.update(link="wifi", parent=uplinks[0][0] if uplinks else None, band=want or "+".join(dict.fromkeys(u[1] for u in uplinks)) or None)
         view["nodes"].append(node)
     for mac, c in clients.items():
-        if norm_mac(mac) is None or not isinstance(c, dict) or str(c.get("isOnline", "1")) != "1":
-            continue
+        if norm_mac(mac) is None or not isinstance(c, dict) or str(c.get("isOnline", "1")) != "1" or str(c.get("amesh_isRe")) == "1":
+            continue  # the last one is a mesh box, and the list above knows better where it hangs
         wireless = str(c.get("isWL") or "0")
         behind = norm_mac(c.get("amesh_papMac"))
         view["clients"].append({"mac": norm_mac(mac), "ip": c.get("ip"), "name": c.get("nickName") or c.get("name"), "at": behind or view["nodes"][0]["mac"],
-                                "link": "wired" if wireless == "0" else "wifi", "band": {"1": "2.4GHz", "2": "5GHz"}.get(wireless)})
+                                "link": "wired" if wireless == "0" else "wifi", "band": {"1": "2.4GHz", "2": "5GHz", "3": "5GHz", "4": "6GHz", "5": "6GHz"}.get(wireless)})
     return view
 
 
