@@ -868,5 +868,238 @@ class Result(unittest.TestCase):
         self.assertEqual(json.loads(data)["netvizScan"], 1)
 
 
+def answers(routes, status=200, headers=None):
+    """A fake box: the first route whose text is in the path (and, if given, in the body) answers with its JSON."""
+    def answer(path, body, _):
+        for key, out in routes:
+            where, _, what = key.partition(" ")
+            if where in path and what in body:
+                if isinstance(out, tuple):
+                    return out
+                return status, headers or {}, out if isinstance(out, str) else json.dumps(out)
+        return 404, {}, "{}"
+    return answer
+
+
+def behind(where):
+    """A network whose gateway is the fake box: a reader that gives no hardware address for itself is found by this."""
+    return {"gw": {"id": "gw", "mac": mac(1), "ip": where, "kind": "router", "parent": None, "guess": False}}
+
+
+class HiddenDevices(unittest.TestCase):
+    """Switches, access points and extenders that answer nothing, found by what they leave behind."""
+
+    def behind_one_port(self, *devices_, labels=None):
+        devices = {"gw": {"id": "gw", "mac": mac(1), "kind": "router"}, "d2": device(2, "switch")}
+        devices.update({d["id"]: d for d in devices_})
+        ports = {mac(1): 1, **{d["mac"]: 3 for d in devices_ if d["mac"]}}
+        scan.snmp_apply(devices, {"d2": {"ports": ports, "labels": labels or {}}}, "gw")
+        return devices, [d for k, d in devices.items() if k.startswith("hidden")]
+
+    def test_two_computers_on_one_socket_mean_a_switch(self):
+        devices, hidden = self.behind_one_port(device(3, "pc"), device(4, "pc"))
+        self.assertEqual([h["kind"] for h in hidden], ["switch"])
+        self.assertEqual({devices["d3"]["parent"], devices["d4"]["parent"]}, {hidden[0]["id"]})
+
+    def test_virtual_machines_are_not_a_switch(self):
+        vm = {**device(4, "unknown"), "mac": "00:0c:29:00:00:04"}
+        container = {**device(5), "mac": "02:11:22:00:00:05", "weak_kind": True}
+        _, hidden = self.behind_one_port(device(3, "pc"), vm, container)
+        self.assertEqual(hidden, [])
+
+    def test_a_phone_on_a_socket_means_an_access_point(self):
+        devices, hidden = self.behind_one_port(device(3, "phone"))
+        self.assertEqual([h["kind"] for h in hidden], ["ap"])
+        self.assertEqual((devices["d3"]["parent"], devices["d3"]["link"]), (hidden[0]["id"], "wifi"))
+
+    def test_a_guessed_phone_is_not_enough(self):
+        _, hidden = self.behind_one_port({**device(3, "phone"), "weak_kind": True})
+        self.assertEqual(hidden, [])
+
+    def test_a_known_access_point_on_the_socket_explains_the_phone(self):
+        devices, hidden = self.behind_one_port(device(3, "ap"), device(4, "phone"))
+        self.assertEqual(hidden, [])
+        self.assertEqual(devices["d4"]["parent"], "d3")
+
+    def test_a_radio_of_the_box_is_not_a_socket(self):
+        devices, hidden = self.behind_one_port(device(3, "pc"), device(4, "pc"), labels={3: "wlan0"})
+        self.assertEqual(hidden, [])
+        self.assertEqual((devices["d3"]["parent"], devices["d3"]["link"], devices["d3"]["guess"]), ("d2", "wifi", True))
+
+    def test_the_socket_of_a_sagemcom_is_not_a_radio(self):
+        _, hidden = self.behind_one_port(device(3, "pc"), device(4, "pc"), labels={3: "PHY1"})
+        self.assertEqual([h["kind"] for h in hidden], ["switch"])
+
+    def shared(self, *names, weak=False, me=None):
+        devices = {"gw": {"id": "gw", "mac": mac(1), "kind": "router"}}
+        for n, name in enumerate(names, 3):
+            devices[f"d{n}"] = {**device(n), "mac": mac(9), "name": name, "weak": weak}
+        scan.share_addresses(devices, "gw", me)
+        return devices
+
+    def test_two_names_behind_one_hardware_address_mean_an_extender(self):
+        devices = self.shared("anna-phone", "printer")
+        box = devices[f"hidden-{mac(9)}"]
+        self.assertEqual((box["kind"], devices["d3"]["parent"], devices["d4"]["parent"]), ("repeater", box["id"], box["id"]))
+
+    def test_one_device_with_two_addresses_is_no_extender(self):
+        self.assertFalse([k for k in self.shared("nas.local", "nas.fritz.box") if k.startswith("hidden")])
+        self.assertFalse([k for k in self.shared("a", "b", weak=True) if k.startswith("hidden")])
+        self.assertFalse([k for k in self.shared("a", "b", me="d3") if k.startswith("hidden")])
+
+
+class Livebox(unittest.TestCase):
+    def box(self, password="right", tree=None):
+        def answer(path, body, headers):
+            asked = json.loads(body)
+            if asked["method"] == "createContext":
+                ok = asked["parameters"]["password"] == password
+                return 200, {"Set-Cookie": "sid=1"}, json.dumps({"data": {"contextID": "c"}} if ok else {"errors": [{"error": 1}]})
+            if asked["method"] == "buildTopology":
+                return 200, {}, json.dumps({"status": tree or []})
+            return 200, {}, "{}"
+        return serve(self, answer)
+
+    def test_a_wrong_password(self):
+        with self.assertRaises(scan.Refused):
+            scan.livebox_read(self.box(), None, "wrong")
+
+    def test_places_devices_on_the_box_and_on_the_repeater(self):
+        node = lambda n, tags, children=(), **more: {"Key": mac(n), "Tags": tags, "Children": list(children), "Name": f"n{n}", **more}
+        interface = lambda tags, children, **more: {"Key": "if", "Tags": f"interface {tags}", "Children": children, **more}
+        radio = lambda *children: interface("vap", list(children), OperatingFrequencyBand="5GHz")
+        tree = [{"Key": "root", "Tags": "physical", "Children": [
+            interface("eth", [node(2, "physical", [radio(node(3, "physical", Active=True))], Active=True)], Name="eth1"),
+            interface("eth", [node(4, "physical", Active=True), node(5, "physical", Active=False)], Name="eth2"),
+            radio(node(6, "physical", Active=True)),
+            {"Key": "phone", "Tags": "voice", "Children": [node(7, "physical", Active=True)]},
+        ]}]
+        where = self.box(tree=tree)
+        view = scan.livebox_read(where, None, "right")
+        self.assertEqual(placed(view, behind(where)), {2: (1, "wired", None, False), 3: (2, "wifi", "5GHz", False),
+                                        4: (1, "wired", None, False), 6: (1, "wifi", "5GHz", False)})
+        self.assertEqual(view["tables"][0][1]["ports"], {mac(2): "eth1", mac(4): "eth2"})
+
+
+class Freebox(unittest.TestCase):
+    def read(self, state="granted"):
+        def host(n, point=None, **more):
+            return {"l2ident": {"id": mac(n), "type": "mac_address"}, "primary_name": f"n{n}", "active": True,
+                    "access_point": point, **more}
+        gateway = {"type": "gateway", "mac": mac(1), "connectivity_type": "wifi", "wifi_information": {"band": "5g"}}
+        hosts = [host(2, {"type": "gateway", "connectivity_type": "ethernet"}), host(3, {"type": "repeater", "mac": mac(2), "connectivity_type": "wifi"}),
+                 host(4, gateway), host(5, gateway, active=False), host(6)]
+        ok = lambda result: {"success": True, "result": result}
+        where = serve(self, answers([
+            ("/api_version", {"api_base_url": "/api/", "api_version": "11.0"}),
+            ("/login/authorize/7", ok({"status": state})), ("/login/authorize/", ok({"app_token": "t", "track_id": 7})),
+            ("/login/session/", ok({"session_token": "s"})), ("/login/logout/", ok(None)), ("/login/", ok({"challenge": "c"})),
+            ("/lan/browser/pub/", ok(hosts)), ("/repeater/", ok([{"main_mac": mac(2), "name": "Upstairs"}])),
+            ("/lan/browser/wifiguest/", (403, {}, json.dumps({"success": False, "error_code": "insufficient_rights"}))),
+        ]))
+        with mock.patch("builtins.input", lambda _: "y"), mock.patch.object(scan, "NOTES", []):
+            return scan.ask_freebox({"ips": [where]}, lambda _: None), behind(where)
+
+    def test_places_devices_and_keeps_an_unknown_one_a_guess(self):
+        self.assertEqual(placed(*self.read()), {2: (1, "wired", None, False), 3: (2, "wifi", None, False),
+                                               4: (1, "wifi", "5GHz", False), 6: (1, None, None, True)})
+
+    def test_not_allowed_on_the_box(self):
+        self.assertIsNone(self.read("denied")[0])
+
+
+class Sagemcom(unittest.TestCase):
+    def box(self, password="right"):
+        def answer(path, body, headers):
+            if path != "/cgi/json-req":
+                return 404, {}, "{}"
+            request = json.loads(urllib.parse.parse_qs(body)["req"][0])["request"]
+            reply = lambda error, value=None: (200, {}, json.dumps({"reply": {"error": {"description": error}, "actions": [
+                {"callbacks": [{"parameters": {"id": 5, "nonce": "n", "value": value}}]}]}}))
+            if not request["actions"]:
+                return reply("XMO_INVALID_SESSION_ERR")
+            if request["actions"][0]["method"] == "logIn":
+                digest = lambda text: hashlib.md5(text.encode()).hexdigest()
+                right = digest(f"{digest(f'admin::{digest(password)}')}:0:{request['cnonce']}:JSON:/cgi/json-req")
+                return reply("XMO_REQUEST_NO_ERR" if request["auth-key"] == right else "XMO_AUTHENTICATION_ERR")
+            wifi = lambda n, ssid, **more: {"PhysAddress": mac(n), "InterfaceType": "WiFi", "Active": True, "Layer1Interface": "Device/WiFi/Radios/Radio[RADIO5G]",
+                                           "AssociatedDevice": f"Device/WiFi/AccessPoints/AccessPoint[Alias='{ssid}']/AssociatedDevices/AssociatedDevice[1]", **more}
+            return reply("XMO_REQUEST_NO_ERR", [wifi(2, "PRIV0"), wifi(3, "VID1_BH"), wifi(4, "PRIV0", Active=False),
+                                                {"PhysAddress": mac(5), "InterfaceType": "Ethernet", "Layer1Interface": "Device/Ethernet/Interfaces/Interface[PHY1]"}])
+        return serve(self, answer)
+
+    def setUp(self):
+        scan.SAGEMCOM_OTHER_WAY.clear()
+
+    def test_only_its_own_wifi_is_sure(self):
+        where = self.box()
+        view = scan.sagemcom_read(where, "admin", "right")
+        self.assertEqual(placed(view, behind(where)), {2: (1, "wifi", "5GHz", False), 3: (1, "wifi", "5GHz", True), 5: (1, "wired", None, True)})
+        self.assertEqual(view["tables"][0][1]["ports"], {mac(5): "LAN 1"})
+
+    def test_a_wrong_password_is_tried_once(self):
+        with self.assertRaises(scan.Refused), mock.patch("sys.stderr", io.StringIO()):
+            scan.sagemcom_read(self.box(), "admin", "wrong")
+
+
+class Vodafone(unittest.TestCase):
+    def setUp(self):
+        scan.vodafone_kind.cache_clear()
+
+    def read(self, routes, password="pw"):
+        with mock.patch.object(scan, "NOTES", []):
+            self.where = serve(self, answers(routes))
+            return scan.vodafone_read(self.where, "vodafone", password)
+
+    def found(self, view):
+        return {c["mac"]: (c["link"], c["band"], c["at"]) for c in view["clients"]}
+
+    def technicolor(self, result="ok"):
+        row = lambda n, layer, active="true": {"physaddress": mac(n), "layer1interface": layer, "active": active}
+        return [("/login_conf", {"data": {"ModelName": "CGA"}}), ("/session/login seeksalthash", {"salt": "a", "saltwebui": "b"}),
+                ("/session/login", {"error": result}), ("/session/", {}), ("/wifi/", {"token": "t"}),
+                ("/host/hostTbl", {"data": {"hostTbl": [row(2, "Device.WiFi.1"), row(3, "Ethernet"), row(4, "Ethernet", "false")]}})]
+
+    def test_technicolor(self):
+        self.assertEqual(self.found(self.read(self.technicolor())), {mac(2): ("wifi", None, None), mac(3): ("wired", None, None)})
+        with self.assertRaises(scan.Refused):
+            self.read(self.technicolor("error"))
+
+    def sercomm(self, login="1"):
+        overview = [{"wifi_user": f"on|laptop|Anna|{mac(2)}|10.0.0.2|x|x|5GHz;off|laptop|Old|{mac(4)}|10.0.0.4"},
+                    {"wifi_guest": ""}, {"ethernet": f"pc|Desk|{mac(3)}|10.0.0.3"}]
+        return [("/login.html", "var csrf_token = 'abc';"), ("/user_lang.json", [{"encryption_key": "k"}, {"delay_time": "0"}]),
+                ("/reset.json", "1"), ("/login.json", login), ("/overview.json", overview)]
+
+    def test_sercomm(self):
+        self.assertEqual(self.found(self.read(self.sercomm())), {mac(2): ("wifi", "5GHz", None), mac(3): ("wired", None, None)})
+        with self.assertRaises(scan.Refused):
+            self.read(self.sercomm("3"))
+
+    def test_ultrahub_names_an_extender_when_it_says_so(self):
+        row = lambda n, **more: {"PhysAddress": mac(n), "Active": "true", "Layer1Interface": "Device.WiFi.SSID.1", **more}
+        rows = [row(2, X_RDKCENTRAL_COM_DeviceType="x"), row(3, **{"X_RDKCENTRAL-COM_DeviceType": "extender"}),
+                row(4, **{"X_RDKCENTRAL-COM_Parent": mac(3)}), row(5, Active="false")]
+        view = self.read([("X_VODAFONE_ServiceStatus_1", {"X_VODAFONE_ServiceStatus_1": "1"}), ("/config/details.jst", {"csrf_token": "t"}),
+                          ("/users/details.jst", {"X_VODAFONE_WebUISecret": "x" * 20}), ("/users/login.jst", {}),
+                          ("/device/bulk/details.jst", {"hosts": rows}), ("/users/logout.jst", {})])
+        self.assertEqual(placed(view, behind(self.where)), {2: (1, "wifi", None, True), 3: (1, "wifi", None, True), 4: (3, "wifi", None, False)})
+
+    def test_homeware(self):
+        routes = [("getSessionStatus", {"status": "alive"}), ("getcsrf", "token"), ("/authenticate &M=", {"M": "ok"}),
+                  ("/authenticate", {"s": "00ff", "B": "1234"}), ("/home.lp", {}),
+                  ("/overview.lp", {"ethList": [{"MACAddress": mac(2), "State": "1", "InterfaceType": "ethernet"},
+                                                {"MACAddress": mac(3), "State": "0"}],
+                                    "wifiList24": [{"MACAddress": mac(4), "State": "1", "InterfaceType": "wireless"}]})]
+        self.assertEqual(self.found(self.read(routes)), {mac(2): ("wired", None, None), mac(4): ("wifi", "2.4GHz", None)})
+
+
+class Nest(unittest.TestCase):
+    def test_a_nest_point_says_what_it_is_and_nothing_else(self):
+        where = serve(self, answers([("/api/v1/status", {"system": {"modelId": "AC-1304", "groupRole": "root"}})]))
+        with mock.patch.object(scan, "port_open", lambda *_: True):
+            self.assertEqual(scan.nest_status(where), {"model": "AC-1304", "main": True})
+
+
 if __name__ == "__main__":
     unittest.main()

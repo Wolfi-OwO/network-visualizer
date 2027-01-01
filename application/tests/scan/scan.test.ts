@@ -22,6 +22,25 @@ describe('home network tree', () => {
       ],
     })!
 
+  it('lets the switch you added take the place of the one the scan only guessed', () => {
+    const net = (devices: object[]) => ({ devices }) as unknown as Parameters<typeof keepEdits>[0]
+    const sw = device('sw', 'switch')
+    const hidden = device('hidden-sw-3', 'switch', 'sw')
+    const first = net([sw, hidden, device('a', 'pc', hidden.id), device('bb', 'pc', hidden.id)])
+    const mine = { ...device('added-1', 'switch', 'sw'), edited: true }
+    const old = net([
+      sw,
+      mine,
+      ...first.devices.filter((d) => d.parent === hidden.id).map((d) => change(d, { parent: mine.id })),
+    ])
+
+    const next = keepEdits(net([...first.devices, device('ccc', 'pc', hidden.id)]), old)
+    const parent = Object.fromEntries(next.devices.map((d) => [d.id, d.parent]))
+    assert.deepEqual([parent.a, parent.bb, parent.ccc], ['added-1', 'added-1', 'added-1'])
+    assert.equal(hidden.id in parent, false)
+    assert.ok(hidden.id in Object.fromEntries(keepEdits(first, first).devices.map((d) => [d.id, d.parent])))
+  })
+
   it('puts no two devices on the same place, however deep', () => {
     const places = [...layout(deep().devices).values()].map((p) => `${p.x},${p.y}`)
     assert.equal(places.length, 18)
