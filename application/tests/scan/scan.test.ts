@@ -22,6 +22,20 @@ describe('home network tree', () => {
       ],
     })!
 
+  it('does not move your change from a speaker to the soundbar that owns the shared address', () => {
+    const net = (devices: object[]) => ({ devices }) as unknown as Parameters<typeof keepEdits>[0]
+    const speaker = { ...device('a', 'speaker', 'r'), mac: 'shared', ip: '10.0.0.20' }
+    const bar = { ...device('b', 'speaker', 'r'), mac: 'shared', ip: '10.0.0.21' }
+    const old = net([device('r', 'router'), change(speaker, { name: 'Kitchen' })])
+    const next = keepEdits(net([device('r', 'router'), bar, { ...speaker, mac: undefined, parent: 'b' }]), old)
+    const at = (id: string) => next.devices.find((d) => d.id === id)!
+    assert.equal(at('a').name, 'Kitchen')
+    assert.ok(!at('b').edited)
+    // the other way round: the soundbar is asleep and the speaker holds the address again
+    const bare = net([device('r', 'router'), change(bar, { name: 'Living room' }), { ...speaker, mac: undefined, parent: 'b' }])
+    assert.ok(!keepEdits(net([device('r', 'router'), speaker]), bare).devices.find((d) => d.id === 'a')!.edited)
+  })
+
   it('keeps your change on a device when its hardware address turns out to belong to an unseen extender', () => {
     const net = (devices: object[]) => ({ devices }) as unknown as Parameters<typeof keepEdits>[0]
     const sw = device('sw', 'switch')

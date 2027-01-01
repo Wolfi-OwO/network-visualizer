@@ -75,7 +75,7 @@ class WholeScan(unittest.TestCase):
             "gateway_and_interface": lambda: ("10.0.0.1", None), "own_address": lambda _: "10.0.0.9",
             "upstream_routers": lambda _: list(hops), "sweep": lambda _: None, "neighbours": lambda: dict(table),
             "mdns": lambda _: {}, "ssdp": lambda: {}, "web_page": web_page, "reverse_dns": lambda _: None,
-            "netbios": lambda _: None, "vendor_table": lambda: {}, "own_access_point": lambda *_: (False, None, None),
+            "netbios": lambda _: None, "http_get": lambda *_: ({}, ""), "vendor_table": lambda: {}, "own_access_point": lambda *_: (False, None, None),
             "own_link": lambda _: None, "systems": lambda *_: [], "NOTES": [], **other,
         }
         args = argparse.Namespace(subnet=[], snmp=None, no_password=no_password)
@@ -155,6 +155,18 @@ class WholeScan(unittest.TestCase):
         with mock.patch.object(scan.socket, "socket", Answer), mock.patch.object(scan, "http_get", lambda _: (200, body)):
             found = scan.ssdp(0.05)
         self.assertEqual(found["10.0.0.5"]["mac"], mac(5))
+
+    def test_the_rear_speakers_hang_on_the_soundbar(self):
+        hosts = {"10.0.0.1": ("Box", "plain", mac(1)), "10.0.0.5": ("", "plain", mac(5)), "10.0.0.6": ("", "plain", mac(5)),
+                 "10.0.0.9": ("Desk", "plain", mac(9))}
+        names = {"10.0.0.5": "rear", "10.0.0.6": "soundbar"}.get
+        described = f"<root><serialNum>{mac(5).replace(':', '-').upper()}:E</serialNum></root>"
+        # found by the search, and found by asking directly when the search missed it
+        for found in ({"ssdp": lambda: {"10.0.0.6": {"mac": mac(5)}}},
+                      {"http_get": lambda url, *_: ({}, described if url.startswith("http://10.0.0.6:1400/") else "")}):
+            devices = self.run_scan(hosts, netbios=names, **found)
+            self.assertEqual((devices["10.0.0.5"]["parent"], devices["10.0.0.6"]["mac"]), ("10.0.0.6", mac(5)))
+            self.assertFalse([k for k in devices if k.startswith("hidden")])
 
     def test_an_eero_is_only_asked_after_the_notice(self):
         hosts = {"10.0.0.1": ("", "plain", "f0:00:00:00:00:01"), "10.0.0.9": ("Desk", "plain", mac(9))}
@@ -977,6 +989,17 @@ class HiddenDevices(unittest.TestCase):
         scan.share_addresses(devices, "gw", None, {mac(9): "d4"})
         self.assertFalse([k for k in devices if k.startswith("hidden")])
         self.assertEqual((devices["d3"]["parent"], devices["d3"]["mac"], devices["d4"]["mac"]), ("d4", None, mac(9)))
+
+    def test_the_router_moves_the_soundbar_and_its_speakers_stay_on_it(self):
+        devices = {"gw": {"id": "gw", "mac": mac(1), "kind": "router", "ip": "10.0.0.1"}}
+        for n, name in ((3, "rear"), (4, "soundbar")):
+            devices[f"d{n}"] = {**device(n, "speaker"), "mac": mac(9), "name": name, "weak": False, "ip": f"10.0.0.{n}"}
+        scan.share_addresses(devices, "gw", None, {mac(9): "d4"})
+        view = {"nodes": [{"mac": mac(2), "kind": "mesh_satellite", "name": "Attic", "parent": None, "ip": None}],
+                "clients": [{"mac": mac(9), "at": mac(2), "link": "wifi", "name": None, "ip": None}], "names": {}, "tables": []}
+        scan.apply_view(devices, view, "gw", "gw")
+        self.assertNotEqual(devices["d4"]["parent"], "gw")
+        self.assertEqual(devices["d3"]["parent"], "d4")
 
     def test_one_device_with_two_addresses_is_no_extender(self):
         self.assertFalse([k for k in self.shared("nas.local", "nas.fritz.box") if k.startswith("hidden")])

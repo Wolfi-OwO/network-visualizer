@@ -284,6 +284,21 @@ def mdns(ips, seconds=4):
     return found
 
 
+def upnp_description(url):
+    """What a UPnP device says about itself."""
+    body = http_get(url)[1]
+    fields = {}
+    for tag in ("roomName", "friendlyName", "manufacturer", "modelName", "modelDescription", "deviceType"):
+        value = re.search(rf"<{tag}>([^<]*)</{tag}>", body)
+        if value:
+            fields[tag] = value.group(1).strip()
+    # The hardware address the device calls its own, where it says one. Sonos puts it in the serial number as well.
+    own = re.search(r"<(?:MACAddress|serialNum|serialNumber)>\s*((?:[0-9A-Fa-f]{2}[:-]?){5}[0-9A-Fa-f]{2})(?![0-9A-Za-z])", body)
+    if own:
+        fields["mac"] = norm_mac(":".join(re.findall(r"[0-9A-Fa-f]{2}", own.group(1))))
+    return fields
+
+
 def ssdp(seconds=3):
     """ip -> description of UPnP devices."""
     locations = {}
@@ -291,12 +306,16 @@ def ssdp(seconds=3):
                "ST: ssdp:all\r\n\r\n").encode()
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(0.5)
-        try:
-            s.sendto(message, ("239.255.255.250", 1900))
-        except OSError:
-            return {}
         deadline = time.time() + seconds
+        sent, next_send = 0, 0.0
         while time.time() < deadline:
+            # The question travels as single packets that Wi-Fi loses easily, so it is asked three times.
+            if sent < 3 and time.time() >= next_send:
+                try:
+                    s.sendto(message, ("239.255.255.250", 1900))
+                except OSError:
+                    return {}
+                sent, next_send = sent + 1, time.time() + seconds / 4
             try:
                 data, (ip, _) = s.recvfrom(4000)
             except (socket.timeout, OSError):
@@ -307,16 +326,7 @@ def ssdp(seconds=3):
                 locations.setdefault(ip, url.group(1))
     found = {}
     for ip, url in locations.items():
-        body = http_get(url)[1]
-        fields = {}
-        for tag in ("roomName", "friendlyName", "manufacturer", "modelName", "modelDescription", "deviceType"):
-            value = re.search(rf"<{tag}>([^<]*)</{tag}>", body)
-            if value:
-                fields[tag] = value.group(1).strip()
-        # The hardware address the device calls its own, where it says one. Sonos puts it in the serial number as well.
-        own = re.search(r"<(?:MACAddress|serialNum|serialNumber)>\s*((?:[0-9A-Fa-f]{2}[:-]?){5}[0-9A-Fa-f]{2})(?![0-9A-Za-z])", body)
-        if own:
-            fields["mac"] = norm_mac(":".join(re.findall(r"[0-9A-Fa-f]{2}", own.group(1))))
+        fields = upnp_description(url)
         if fields:
             found[ip] = fields
     return found
@@ -3022,6 +3032,16 @@ def choose_root(ips, devices, pages, gateway):
     return root, [ip for ip in mesh if ip != root]
 
 
+def address_owners(devices, upnp):
+    """hardware address -> the device that calls it its own. A Sonos that the search above missed is asked directly."""
+    macs = [d["mac"] for d in devices.values() if d.get("mac")]
+    silent = [ip for ip, d in devices.items() if macs.count(d.get("mac")) > 1 and d.get("ip") and not upnp.get(ip, {}).get("mac")]
+    with futures.ThreadPoolExecutor(8) as pool:
+        asked = pool.map(lambda ip: upnp_description(f"http://{ip}:1400/xml/device_description.xml"), silent)
+        said = {**upnp, **{ip: d for ip, d in zip(silent, asked) if d}}
+    return {d["mac"]: ip for ip, d in said.items() if d.get("mac") and ip in devices}
+
+
 def share_addresses(devices, gateway, me=None, owners=None):
     """Several addresses with one hardware address: the gateway under a second name, or devices behind a repeater
     that puts its own address in front of theirs. The second works for any maker, without a password, and even when
@@ -3123,7 +3143,7 @@ def scan(args):
     for device in devices.values():
         device["link"] = {"hub": "wired", "phone": "wifi", "iot": "wifi"}.get(device["kind"])
 
-    share_addresses(devices, gateway, me, {u["mac"]: ip for ip, u in upnp.items() if u.get("mac") and ip in devices})
+    share_addresses(devices, gateway, me, address_owners(devices, upnp))
     ips = [ip for ip in ips if ip in devices]
     root, satellites = choose_root(ips, devices, pages, gateway)
 

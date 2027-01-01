@@ -173,12 +173,16 @@ export function keepEdits(next: HomeNet, old: HomeNet | null): HomeNet {
   const key = (d: Device) => (d.id.startsWith('hidden-') ? d.id : (d.mac ?? d.ip ?? d.id))
   // Behind an extender a device shows no address of its own, and one scan may see the extender and the next may not.
   // Then only the IP address says it is still the same device.
+  // Several devices can answer with one hardware address (an extender, a soundbar). Only one of them keeps it, and which
+  // one can change between scans. A device without an address of its own shows that this one was borrowed.
+  const bare = new Set([...next.devices, ...old.devices].filter((d) => d.ip && !d.mac).map((d) => d.ip))
+  const borrowed = (a: Device, b: Device) => !!a.ip && !!b.ip && a.ip !== b.ip && (bare.has(a.ip) || bare.has(b.ip))
   const matcher = (devices: Device[]) => {
     const byKey = new Map(devices.map((d) => [key(d), d]))
     const byIp = new Map(devices.filter((d) => d.ip && !d.id.startsWith('hidden-')).map((d) => [d.ip, d]))
     return (d: Device) => {
       const same = byKey.get(key(d))
-      if (same) return same
+      if (same && !borrowed(same, d)) return same
       const there = d.ip ? byIp.get(d.ip) : undefined
       return there && (!there.mac || !d.mac) ? there : undefined
     }
