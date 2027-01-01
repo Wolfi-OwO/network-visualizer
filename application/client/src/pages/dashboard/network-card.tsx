@@ -5,7 +5,7 @@ import type { NetworkEdge, NetworkTopology } from '../../types/index.ts'
 import { Skeleton } from '../../components/skeleton.tsx'
 import { meta as deviceMeta } from '../network/device-catalog.tsx'
 import { isPowerType } from '../network/power-types.ts'
-import { layoutPlan, PLAN_FONT } from '../network/plan-layout.ts'
+import { labelRect, layoutPlan, PLAN_FONT } from '../network/plan-layout.ts'
 
 // three.js is fetched only after the visitor does something: on the first load the flat plan is enough, and building the
 // scene there cost seconds of blocked main thread on a phone. A chunk that fails to load just leaves the plan.
@@ -138,23 +138,32 @@ function TopologyPlan({ topology }: { topology: NetworkTopology }) {
               </g>
             )
           })}
-          {labels.map((l) => (
-            <text
-              key={l.id}
-              x={l.x}
-              y={l.y}
-              textAnchor={l.anchor}
-              fontSize={PLAN_FONT}
-              fontFamily="JetBrains Mono, monospace"
-              fill="var(--text-primary)"
-              stroke="var(--bg-800)"
-              strokeWidth={4}
-              strokeLinejoin="round"
-              paintOrder="stroke"
-            >
-              {l.text}
-            </text>
-          ))}
+          {labels.map((l) => {
+            const r = labelRect(l)
+            return (
+              <g key={l.id}>
+                {/* A solid plate, not a text halo: a halo leaves the cables visible in the gaps between words. */}
+                <rect
+                  x={r.x0}
+                  y={r.y0}
+                  width={r.x1 - r.x0}
+                  height={r.y1 - r.y0}
+                  rx={2}
+                  fill="var(--bg-800)"
+                />
+                <text
+                  x={l.x}
+                  y={l.y}
+                  textAnchor={l.anchor}
+                  fontSize={PLAN_FONT}
+                  fontFamily="JetBrains Mono, monospace"
+                  fill="var(--text-primary)"
+                >
+                  {l.text}
+                </text>
+              </g>
+            )
+          })}
         </svg>
       )}
     </div>
@@ -312,7 +321,15 @@ export default function NetworkCard({
       <div className="flex min-h-16 items-center justify-between gap-4 border-b border-[var(--border)] px-4 py-3">
         <div className="min-w-0">
           <h2 id="network-heading" className="line-clamp-2 break-words text-base font-semibold leading-snug text-[var(--text-primary)]">
-            {loading ? <Skeleton className="my-0.5 h-4 w-36" /> : (network?.name ?? 'Your network')}
+            {loading ? (
+              <>
+                {/* The skeleton is hidden from screen readers, and this heading names the whole card. */}
+                <span className="sr-only">Loading your network…</span>
+                <Skeleton className="my-0.5 h-4 w-36" />
+              </>
+            ) : (
+              (network?.name ?? 'Your network')
+            )}
           </h2>
           {loading ? (
             <Skeleton className="mt-1.5 h-3 w-48" />
