@@ -530,11 +530,11 @@ def apply_view(devices, view, root, gateway):
         device, above = devices[key], node.get("parent")
         others = {k: m for k, m in boxes.items() if k != key}
         parent = base if above == "base" else near_box(others, above) or find_device(devices, above) if above else None
+        if parent in below(devices, key) or seen_closer(devices, device, parent, node.get("link")):
+            continue
         if parent:
             device.update(parent=parent, guess=False)
-        elif view.get("nested"):
-            pass  # powerline adapters and switches hang on a device of another maker: leave what is known
-        else:
+        elif not device.get("parent"):
             device.update(parent=root, guess=True)
         for field in ("link", "band", "backhaul", "port", "poe"):
             if node.get(field) is not None:
@@ -549,20 +549,34 @@ def apply_view(devices, view, root, gateway):
         parent = near_box({k: m for k, m in boxes.items() if k != key}, entry.get("at"))
         if view.get("nested") and device.get("guess") is False and (device.get("link") == "wifi" or device.get("parent") not in (root, gateway, None)):
             continue  # a mesh system already saw it closer by
-        if key == root or device.get("kind") in NODES and parent and parent in below(devices, key):
+        if key == root or parent in below(devices, key):
             continue
         wired = entry.get("link") == "wired"
         # Behind another router the base lists devices on its own sockets and on that router's the same way.
         unsure = parent is None or (wired and parent == base and base != gateway)
         if unsure and wired and parent:
             note("Your mesh router is connected behind another router. It cannot tell whether a device on a cable is plugged into itself or into that router, so those have a question mark.")
-        device.update(parent=parent or root, guess=unsure)
+        if seen_closer(devices, device, None if unsure else parent, entry.get("link")):
+            continue
+        device.update(parent=parent or device.get("parent") or root, guess=unsure)
         for field in ("link", "band", "port", "poe"):
             if entry.get(field) is not None:
                 device[field] = entry[field]
         if wired:
             device.pop("band", None)
     return root
+
+
+def seen_closer(devices, device, parent, link):
+    """Another system already measured this device, and the new answer is no better. Two systems often see the same
+    device: the router says "on my socket 2", the access point on that socket says "on my radio". The access point
+    is right, no matter which of the two was asked first."""
+    at = device.get("parent")
+    if device.get("guess") is not False or not at or parent == at:
+        return False
+    if parent is None or (device.get("link") == "wifi" and link == "wired"):
+        return True
+    return at in below(devices, parent)
 
 
 def below(devices, key):
