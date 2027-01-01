@@ -280,8 +280,8 @@ function HomeNetwork() {
           <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
             If it knows how to read your router, mesh, switch or powerline adapter, it asks for that device's password. Only
             the device itself knows what is connected where. The password goes to that device and nowhere else. Press Enter
-            to skip it. eero is different: only eero's servers know your network, so the script asks first, then signs in
-            there with a code eero sends you.
+            to skip it. A Freebox wants no password, you allow the access on the box itself. eero is different: only eero's
+            servers know your network, so the script asks first, then signs in there with a code eero sends you.
           </p>
           {waiting && (
             <p role="status" className="fade-in mt-3 flex items-center gap-2 rounded-[5px] bg-[var(--bg-950)] px-2.5 py-2 text-xs text-[var(--text-primary)]">
@@ -306,8 +306,9 @@ function HomeNetwork() {
             being able to read it, then deletes it. The drawing stays in your browser.
           </p>
           <p className="mt-1">
-            Simple switches and some brands do not say what is plugged into them. Those devices get a question mark. Click
-            a device to correct it, or drag it onto the one it connects to. New scans keep your changes.
+            Simple switches and some brands do not say what is plugged into them. The scan can sometimes tell that
+            one is there and then draws an unseen box. Anything it is not sure about gets a question mark. Click a device to correct it, or drag
+            it onto the one it connects to. New scans keep your changes.
           </p>
           {network?.notes.map((note) => (
             <p key={note} className="mt-1">{note}</p>
