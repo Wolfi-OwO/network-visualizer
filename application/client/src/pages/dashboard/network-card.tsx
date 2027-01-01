@@ -312,7 +312,15 @@ export default function NetworkCard({
       <div className="flex min-h-16 items-center justify-between gap-4 border-b border-[var(--border)] px-4 py-3">
         <div className="min-w-0">
           <h2 id="network-heading" className="line-clamp-2 break-words text-base font-semibold leading-snug text-[var(--text-primary)]">
-            {loading ? <Skeleton className="my-0.5 h-4 w-36" /> : (network?.name ?? 'Your network')}
+            {loading ? (
+              <>
+                {/* The skeleton is hidden from screen readers, and this heading names the whole card. */}
+                <span className="sr-only">Loading your network…</span>
+                <Skeleton className="my-0.5 h-4 w-36" />
+              </>
+            ) : (
+              (network?.name ?? 'Your network')
+            )}
           </h2>
           {loading ? (
             <Skeleton className="mt-1.5 h-3 w-48" />
