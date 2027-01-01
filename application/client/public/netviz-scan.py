@@ -11,14 +11,20 @@ the result in the part of the address after "#", which a browser never sends to 
 A scan alone cannot know which access point or socket a device hangs on. The device in the middle knows, so this
 asks for its password here. The password goes only to that device and is not saved. It can read:
   * Netgear, Orbi            * FRITZ!Box with its repeaters and powerline
-  * ASUS AiMesh, ZenWiFi     * TP-Link Deco          * Linksys Velop
-  * UniFi (access points, PoE switches, gateways)    * devolo powerline
+  * ASUS AiMesh, ZenWiFi     * TP-Link Deco, Omada   * Linksys Velop
+  * OpenWrt                  * MikroTik              * Keenetic
+  * Huawei                   * Xiaomi                * Synology
+  * Ruckus Unleashed         * devolo powerline      * UniFi (access points, PoE switches, gateways)
   * Managed switches of any maker, with SNMP:  --snmp COMMUNITY
+
+eero boxes tell nothing at home, only eero's servers know. If you have eero, this asks first, signs in there with a
+code eero sends you, reads your network once and signs out. Press Enter and nothing is sent to eero.
 """
 import argparse
 import base64
 import concurrent.futures as futures
 import csv
+import functools
 import getpass
 import gzip
 import hashlib
@@ -435,11 +441,14 @@ def kind_of(*texts):
 #   nodes:   the router, satellites, repeaters, access points, switches and powerline adapters of that system
 #            {mac, macs, ip, name, model, kind, base, parent, port, link, band, backhaul}
 #   clients: everything else {mac, ip, name, model, type, at, port, link, band, poe}
-# "parent" and "at" are the hardware address of the node it hangs on. apply_view() is the only place that
+#   names:   {mac: name} for devices whose place it does not know (optional)
+#   tables:  [(ip, {ports: {mac: port}, poe})] what its sockets see, in the format of snmp_read() (optional)
+# "parent" and "at" are the hardware address of the node it hangs on, or "base". apply_view() is the only place that
 # puts devices somewhere, so a new maker needs a reader and nothing else.
 
 class Refused(Exception):
     """The password (or user name) was wrong."""
+    headers = {}
 
 
 class Unreadable(Exception):
@@ -475,6 +484,7 @@ def near_box(boxes, mac):
 def find_device(devices, mac=None, ip=None):
     """By hardware address first: a router can list a device under an address it no longer has."""
     return (next((k for k, d in devices.items() if mac and d.get("mac") == mac), None)
+            or next((k for k, d in devices.items() if mac and mac in d.get("macs", ())), None)
             or next((k for k, d in devices.items() if ip and d.get("ip") == ip and not (mac and d.get("mac"))), None))
 
 
@@ -499,13 +509,17 @@ def apply_view(devices, view, root, gateway):
     keys, boxes = [], {}
     for node in view["nodes"]:
         macs = [m for m in [node.get("mac"), *node.get("macs", [])] if m]
-        key = next((k for k in (find_device(devices, m) for m in macs) if k), None) or find_device(devices, None, node.get("ip"))
+        # A reader that gives no hardware address talked to that address itself, so the address is certain.
+        asked = None if node.get("mac") else find_device(devices, None, node.get("ip"))
+        key = asked or next((k for k in (find_device(devices, m) for m in macs) if k), None) or find_device(devices, None, node.get("ip"))
         key = key or node.get("mac") or node.get("ip")
         if not key:
             continue
         device = devices.setdefault(key, {"id": key, "ip": node.get("ip"), "mac": node.get("mac"), "guess": True})
         own = [m for m in [device.get("mac"), *macs] if m]
         boxes[key] = own
+        device["macs"] = sorted({*device.get("macs", ()), *own})
+        one_box(devices, key, (root, gateway))
         keys.append((key, node))
         device["model"] = node.get("model") or device.get("model")
         # The name of a node is one the owner chose in the app ("Upstairs").
@@ -514,7 +528,11 @@ def apply_view(devices, view, root, gateway):
         if key != gateway:
             device["kind"] = node["kind"]
     base = next((key for key, node in keys if node.get("base")), None)
-    if base and base != root:
+    # A router with no nodes of its own that is not the gateway only works as an access point: it is the middle of nothing.
+    alone = bool(base) and base not in (root, gateway) and len(keys) == 1 and keys[0][1]["kind"] == "router"
+    if alone:
+        devices[base]["kind"] = "ap"
+    if base and base != root and not alone:
         old, root = root, base
         if base != gateway:
             devices[base].update(parent=gateway, link="wired", guess=False)
@@ -530,11 +548,13 @@ def apply_view(devices, view, root, gateway):
         device, above = devices[key], node.get("parent")
         others = {k: m for k, m in boxes.items() if k != key}
         parent = base if above == "base" else near_box(others, above) or find_device(devices, above) if above else None
+        if above and not parent:  # it uses the radio of another maker's access point
+            parent = near_box({k: [d["mac"]] for k, d in devices.items() if k != key and d.get("mac") and d.get("kind") in NODES}, above)
+        if parent in below(devices, key) or seen_closer(devices, device, parent, node.get("link")):
+            continue
         if parent:
             device.update(parent=parent, guess=False)
-        elif view.get("nested"):
-            pass  # powerline adapters and switches hang on a device of another maker: leave what is known
-        else:
+        elif not device.get("parent"):
             device.update(parent=root, guess=True)
         for field in ("link", "band", "backhaul", "port", "poe"):
             if node.get(field) is not None:
@@ -546,23 +566,55 @@ def apply_view(devices, view, root, gateway):
             continue
         device = devices.setdefault(key, {"id": key, "ip": entry.get("ip"), "mac": entry.get("mac"), "guess": True})
         describe(device, entry)
-        parent = near_box({k: m for k, m in boxes.items() if k != key}, entry.get("at"))
+        parent = base if entry.get("at") == "base" else near_box({k: m for k, m in boxes.items() if k != key}, entry.get("at"))
         if view.get("nested") and device.get("guess") is False and (device.get("link") == "wifi" or device.get("parent") not in (root, gateway, None)):
             continue  # a mesh system already saw it closer by
-        if key == root or device.get("kind") in NODES and parent and parent in below(devices, key):
+        if key == root or parent in below(devices, key):
             continue
         wired = entry.get("link") == "wired"
         # Behind another router the base lists devices on its own sockets and on that router's the same way.
         unsure = parent is None or (wired and parent == base and base != gateway)
         if unsure and wired and parent:
             note("Your mesh router is connected behind another router. It cannot tell whether a device on a cable is plugged into itself or into that router, so those have a question mark.")
-        device.update(parent=parent or root, guess=unsure)
+        if seen_closer(devices, device, None if unsure else parent, entry.get("link")):
+            continue
+        device.update(parent=parent or device.get("parent") or root, guess=unsure)
         for field in ("link", "band", "port", "poe"):
             if entry.get(field) is not None:
                 device[field] = entry[field]
         if wired:
             device.pop("band", None)
+    for mac, name in view.get("names", {}).items():
+        key = find_device(devices, mac)
+        if key and key not in boxes:
+            describe(devices[key], {"name": name})
     return root
+
+
+def one_box(devices, key, fixed):
+    """A repeater logs in to the router with another hardware address than its own, so the router listed it as a second
+    device. Once the repeater told us that address, the two become one and it keeps the place the router measured."""
+    device = devices[key]
+    for twin in [k for k, d in devices.items() if k != key and k not in fixed and d.get("mac") in device["macs"]
+                 and d.get("ip") in (None, device.get("ip"))]:
+        other = devices.pop(twin)
+        if device.get("guess") is not False and other.get("guess") is False and other.get("parent") != key and key not in fixed:
+            device.update({f: other[f] for f in ("parent", "link", "band", "port", "guess") if f in other})
+        for d in devices.values():
+            if d.get("parent") == twin:
+                d["parent"] = key
+
+
+def seen_closer(devices, device, parent, link):
+    """Another system already measured this device, and the new answer is no better. Two systems often see the same
+    device: the router says "on my socket 2", the access point on that socket says "on my radio". The access point
+    is right, no matter which of the two was asked first."""
+    at = device.get("parent")
+    if device.get("guess") is not False or not at or parent == at:
+        return False
+    if parent is None or (device.get("link") == "wifi" and link == "wired"):
+        return True
+    return at in below(devices, parent)
 
 
 def below(devices, key):
@@ -594,7 +646,9 @@ def ask_box(url, body=None, headers=None, login=None, timeout=20):
             return r.read(), r.headers
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
-            raise Refused from None
+            refused = Refused()
+            refused.headers = e.headers
+            raise refused from None
         raise
 
 
@@ -779,8 +833,13 @@ def unifi_read(ip, user, password):
             raise Unreadable("it wants a second factor: use a local account without one") from None
         raise
     cookie = "; ".join(c.split(";")[0] for c in headers.get_all("Set-Cookie") or [])
-    api = base + ("" if old else "/proxy/network") + "/api/s/default/stat/"
-    return unifi_view(ask_json(api + "device", headers={"Cookie": cookie})[0]["data"], ask_json(api + "sta", headers={"Cookie": cookie})[0]["data"])
+    api, headers = base + ("" if old else "/proxy/network") + "/api/", {"Cookie": cookie}
+    try:
+        sites = [site["name"] for site in ask_json(api + "self/sites", headers=headers)[0]["data"]] or ["default"]
+    except (OSError, ValueError, KeyError, Refused):
+        sites = ["default"]
+    rows = lambda table: [row for site in sites for row in ask_json(f"{api}s/{urllib.parse.quote(site)}/stat/{table}", headers=headers)[0]["data"]]
+    return unifi_view(rows("device"), rows("sta"))
 
 
 def unifi_view(boxes, stations):
@@ -845,6 +904,16 @@ def asus_view(boxes, clients):
     radios = {"2g": "2.4GHz", "5g": "5GHz", "5g1": "5GHz", "6g": "6GHz", "6g1": "6GHz"}
     view = {"nodes": [], "clients": []}
     online = [b for i, b in enumerate(boxes) if i == 0 or str(b.get("online", "1")) == "1"]
+
+    def sender(b, radio):
+        """The box whose radio this one is connected to. A box can repeat the addresses its parent uses for devices ("_fh"), so those come last."""
+        address = norm_mac(b.get("pap" + radio))
+        for end in ("", "_fh"):
+            for o in online:
+                if address and o is not b and address in [norm_mac(o.get(f"ap{r}{end}")) for r in radios if r[:2] == radio[:2]]:
+                    return norm_mac(o.get("mac"))
+        return address
+
     for i, b in enumerate(online):
         mac = norm_mac(b.get("mac"))
         node = {"mac": mac, "macs": [m for m in (norm_mac(b.get("ap" + r)) for r in radios) if m], "ip": b.get("ip"),
@@ -852,22 +921,24 @@ def asus_view(boxes, clients):
                 "kind": "mesh_satellite" if i else "mesh_router", "base": i == 0}
         if i:
             path = int(b.get("re_path") or 0)
-            uplinks = [(norm_mac(b.get("pap" + r)), band) for r, band in radios.items() if norm_mac(b.get("pap" + r))]
+            uplinks = [(sender(b, r), band) for r, band in radios.items() if norm_mac(b.get("pap" + r))]
             if path in (1, 16, 32, 64):
-                node["link"] = "powerline" if str(b.get("plc_status") or "0") == "1" else "wired"
+                node["link"] = "powerline" if str(b.get("plc_status") or "0") != "0" else "wired"
                 node["parent"] = next((norm_mac(o["mac"]) for o in online if mac in [norm_mac(m) for m in o.get("wired_mac") or []]), None)
+            elif path == 512:  # Wi-Fi 7, several bands at once
+                node.update(link="wifi", parent=norm_mac(b.get("papmlo")))
             elif path:
-                want = {2: "2.4GHz", 4: "5GHz", 6: "5GHz", 8: "5GHz"}.get(path)
+                want = {2: "2.4GHz", 4: "5GHz", 6: "5GHz", 8: "5GHz", 10: "5GHz", 128: "6GHz"}.get(path)
                 uplinks = [u for u in uplinks if not want or u[1] == want] or uplinks
                 node.update(link="wifi", parent=uplinks[0][0] if uplinks else None, band=want or "+".join(dict.fromkeys(u[1] for u in uplinks)) or None)
         view["nodes"].append(node)
     for mac, c in clients.items():
-        if norm_mac(mac) is None or not isinstance(c, dict) or str(c.get("isOnline", "1")) != "1":
-            continue
+        if norm_mac(mac) is None or not isinstance(c, dict) or str(c.get("isOnline", "1")) != "1" or str(c.get("amesh_isRe")) == "1":
+            continue  # the last one is a mesh box, and the list above knows better where it hangs
         wireless = str(c.get("isWL") or "0")
         behind = norm_mac(c.get("amesh_papMac"))
         view["clients"].append({"mac": norm_mac(mac), "ip": c.get("ip"), "name": c.get("nickName") or c.get("name"), "at": behind or view["nodes"][0]["mac"],
-                                "link": "wired" if wireless == "0" else "wifi", "band": {"1": "2.4GHz", "2": "5GHz"}.get(wireless)})
+                                "link": "wired" if wireless == "0" else "wifi", "band": {"1": "2.4GHz", "2": "5GHz", "3": "5GHz", "4": "6GHz", "5": "6GHz"}.get(wireless)})
     return view
 
 
@@ -1200,6 +1271,604 @@ def devolo_view(answer):
     return view
 
 
+# ---------------------------------------------------------------- reader: TP-Link Omada (access points, switches, gateways)
+
+@functools.lru_cache(maxsize=None)
+def port_open(host, port):
+    """Asked before each guess, so a device that answers nothing costs a second and not one timeout per maker."""
+    try:
+        socket.create_connection((host, port), 1).close()
+        return True
+    except OSError:
+        return False
+
+
+@functools.lru_cache(maxsize=None)
+def speaks_tls(host, port):
+    """Some plain web servers stay silent when asked in TLS. Found out once, not once per maker."""
+    try:
+        with socket.create_connection((host, port), 4) as plain:
+            UNVERIFIED.wrap_socket(plain, server_hostname=host).close()
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def working_base(bases, question):
+    """The first of these addresses where question(base) gets the answer it knows, or None."""
+    for base in bases:
+        try:
+            address = urllib.parse.urlsplit(base)
+            where = address.hostname, address.port or {"http": 80, "https": 443}[address.scheme]
+            if port_open(*where) and (address.scheme == "http" or speaks_tls(*where)) and question(base):
+                return base
+        except (Refused, OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+            continue
+    return None
+
+
+def cookies(headers):
+    return "; ".join(c.split(";")[0] for c in headers.get_all("Set-Cookie") or [])
+
+
+def omada_base(ip):
+    """Hardware controllers answer on the usual port, the software on 8043."""
+    return working_base((f"https://{ip}", f"https://{ip}:8043", f"http://{ip}:8088", f"http://{ip}"),
+                        lambda base: ask_json(base + "/api/info", timeout=3)[0]["result"]["omadacId"])
+
+
+def omada_read(ip, user, password):
+    base = omada_base(ip)
+    if not base:
+        raise Unreadable("no controller")
+    info = ask_json(base + "/api/info")[0]["result"]
+    headers = {"Content-Type": "application/json", "Referer": base + "/", "Origin": base, "Omada-Request-Source": "web-local"}
+
+    def ask(path, body=None):
+        answer, got = ask_json(base + path, None if body is None else json.dumps(body), headers)
+        if answer.get("errorCode"):
+            raise (Refused if answer["errorCode"] in (-30109, -30110) else Unreadable)(str(answer.get("msg")))
+        return answer.get("result") or {}, got
+
+    def rows(path, size=500):
+        found, page = [], 1
+        while True:
+            result = ask(f"{path}{'&' if '?' in path else '?'}currentPage={page}&currentPageSize={size}")[0]
+            if isinstance(result, list):
+                return result
+            found += result.get("data") or []
+            if not result.get("data") or len(found) >= int(result.get("totalRows") or 0):
+                return found
+            page += 1
+
+    api = f"/{info['omadacId']}/api/v2"
+    result, got = ask(api + "/login", {"username": user, "password": password})
+    headers.update({"Csrf-Token": result["token"], "Cookie": cookies(got)})
+    view = {"nodes": [], "clients": []}
+    try:
+        for site in ask(api + "/users/current")[0]["privilege"]["sites"]:
+            at = f"{api}/sites/{site['key']}"
+            boxes = [b for b in rows(at + "/devices") if b.get("statusCategory", 1) == 1]
+            try:
+                tree = ask(at + "/topology")[0].get("topologyArray") or []
+            except (OSError, ValueError, Unreadable):
+                tree = []  # older controllers: who uses which access point is still known
+            radios = {}
+            for b in boxes:
+                if b.get("type") == "ap":
+                    try:
+                        radios[b["mac"]] = ask(f"{at}/eaps/{b['mac']}")[0]
+                    except (OSError, ValueError, Unreadable):
+                        pass  # its place is in the tree, only the kind of its uplink is missing
+            if tuple(int(n) for n in re.findall(r"\d+", info.get("controllerVer") or "0")[:2]) >= (6, 2):
+                clients, page = [], 1
+                while True:
+                    result = ask(f"/openapi/v2/{info['omadacId']}/sites/{site['key']}/clients", {
+                        "filters": {"active": True}, "sorts": {}, "hideHealthUnsupported": True, "scope": 1, "page": page, "pageSize": 500})[0]
+                    clients += result.get("data") or []
+                    if not result.get("data") or len(clients) >= int(result.get("totalRows") or 0):
+                        break
+                    page += 1
+            else:
+                clients = rows(at + "/clients?filters.active=true")
+            part = omada_view(boxes, tree, radios, clients)
+            view["nodes"] += part["nodes"]
+            view["clients"] += part["clients"]
+    finally:
+        try:
+            ask(api + "/logout", {})
+        except (OSError, ValueError, Refused, Unreadable):
+            pass
+    return view
+
+
+def omada_view(boxes, tree, radios, clients):
+    places = {}  # mac -> (the box above it, its port)
+
+    def walk(entries, above):
+        for entry in entries:
+            port = ((entry.get("wiredUpInfo") or {}).get("upLinkPort") or {}).get("port")
+            places[norm_mac(entry.get("mac"))] = (above, port)
+            walk(entry.get("successors") or [], norm_mac(entry.get("mac")))
+
+    walk(tree, None)
+    view = {"nodes": [], "clients": []}
+    for b in boxes:
+        mac = norm_mac(b.get("mac"))
+        above, port = places.get(mac, (None, None))
+        wireless = bool(radios.get(b.get("mac"), {}).get("wirelessLinked"))
+        kind = {"gateway": "router", "ap": "ap"}.get(b.get("type"), "switch")
+        view["nodes"].append({"mac": mac, "ip": b.get("ip"), "name": b.get("name") if norm_mac(b.get("name")) is None else None,
+                              "model": b.get("showModel") or b.get("model"), "kind": kind, "base": kind == "router" and above is None, "parent": above,
+                              "link": "wifi" if wireless else "wired" if port is not None else None,
+                              "port": None if wireless or port is None else str(port)})
+    for c in clients:
+        wireless = bool(c.get("wireless"))
+        at = c.get("apMac") if wireless else c.get("switchMac") or c.get("gatewayMac")
+        port = None if wireless else c.get("port")
+        view["clients"].append({"mac": norm_mac(c.get("mac")), "ip": c.get("ip"), "name": c.get("name") or c.get("hostName"), "at": norm_mac(at),
+                                "link": "wifi" if wireless else "wired", "port": None if port is None else str(port),
+                                "band": {0: "2.4GHz", 1: "5GHz", 2: "5GHz", 3: "6GHz"}.get(c.get("radioId")) if wireless else None})
+    return view
+
+
+# ---------------------------------------------------------------- reader: OpenWrt (each access point only knows its own devices)
+
+def ubus(base, session, thing, method, values=None, timeout=20):
+    body = {"jsonrpc": "2.0", "id": 1, "method": "call", "params": [session, thing, method, values or {}]}
+    answer = ask_json(base + "/ubus", json.dumps(body), {"Content-Type": "application/json"}, timeout=timeout)[0]
+    if "error" in answer:
+        raise Unreadable(f"{thing} {method}: {answer['error'].get('message')}")
+    code, *data = answer["result"]
+    if code:
+        raise (Refused if code == 6 else Unreadable)(f"{thing} {method}: {code}")
+    return data[0] if data else {}
+
+
+def openwrt_base(ip):
+    def known(base):  # without a login the answer is "access denied", in this format
+        question = {"jsonrpc": "2.0", "id": 1, "method": "call", "params": ["0" * 32, "session", "access", {}]}
+        answer = ask_json(base + "/ubus", json.dumps(question), {"Content-Type": "application/json"}, timeout=3)[0]
+        return answer.get("jsonrpc") == "2.0" and ("result" in answer or "error" in answer)
+    return working_base((f"https://{ip}", f"http://{ip}"), known)
+
+
+def openwrt_read(ip, user, password):
+    base = openwrt_base(ip)
+    if not base:
+        raise Unreadable("no ubus")
+    session = ubus(base, "0" * 32, "session", "login", {"username": user or "root", "password": password})["ubus_rpc_session"]
+
+    def ask(thing, method, values=None):
+        try:
+            return ubus(base, session, thing, method, values)
+        except (Unreadable, Refused):
+            return None
+
+    try:
+        radios = ask("luci-rpc", "getWirelessDevices")
+        radios = ask("network.wireless", "status") if radios is None else radios
+        if radios is None:
+            raise Unreadable("this user may not read the Wi-Fi state")
+        air = []
+        for radio in radios.values():
+            for interface in radio.get("interfaces") or [] if isinstance(radio, dict) else []:
+                name = {"device": interface.get("ifname")}
+                if name["device"]:
+                    stations = ask("iwinfo", "assoclist", name)
+                    if stations is None:  # a slim build without iwinfo: the access point service knows them as well
+                        known = (ask(f"hostapd.{name['device']}", "get_clients") or {}).get("clients") or {}
+                        stations = {"results": [{"mac": mac} for mac in known]}
+                    air.append((interface.get("config", {}).get("mode"), {"ifname": name["device"], **(ask("iwinfo", "info", name) or {})},
+                                stations.get("results") or []))
+        return openwrt_view(ip, ask("system", "board") or {}, air, ask("luci-rpc", "getHostHints") or {}, ask("luci-rpc", "getNetworkDevices") or {})
+    finally:
+        try:
+            ask("session", "destroy", {"ubus_rpc_session": session})
+        except (OSError, ValueError):
+            pass
+
+
+def band_of(frequency):
+    """From MHz."""
+    return None if not frequency else "2.4GHz" if frequency < 3000 else "5GHz" if frequency < 5925 else "6GHz"
+
+
+def openwrt_view(ip, board, air, hints, network):
+    own = {norm_mac(d.get("mac")) for d in network.values() if isinstance(d, dict)}
+    node = {"ip": ip, "mac": None, "name": board.get("hostname") if board.get("hostname") != "OpenWrt" else None,
+            "model": board.get("model"), "kind": "ap" if air else "router"}
+    view, names = {"nodes": [node], "clients": []}, {}
+    for address, hint in hints.items():
+        names[norm_mac(address)] = (re.sub(r"\.(lan|local|home)$", "", hint.get("name") or ""), next(iter(hint.get("ipaddrs") or []), None))
+    for mode, info, stations in air:
+        radio = norm_mac(info.get("bssid")) or (mode == "ap" and norm_mac((network.get(info.get("ifname")) or {}).get("mac"))) or None
+        band = band_of(info.get("frequency"))
+        if mode == "sta":
+            if radio:  # it is itself a guest of this access point
+                node.update(parent=radio, link="wifi", band=band, kind="repeater")
+            continue
+        if mode != "ap":
+            continue
+        own.add(radio)
+        for station in stations:
+            mac = norm_mac(station.get("mac"))
+            name, address = names.get(mac, (None, None))
+            view["clients"].append({"mac": mac, "ip": address, "name": name, "at": radio, "link": "wifi", "band": band})
+    node["macs"] = sorted(own - {None, node.get("parent")})
+    view["names"] = {mac: name for mac, (name, _) in names.items() if mac and name}
+    return view
+
+
+# ---------------------------------------------------------------- reader: MikroTik RouterOS 7 (access points, switches, routers)
+
+def mikrotik_base(ip):
+    def known(base):
+        try:
+            ask_json(base + "/rest/system/identity", timeout=3)
+            return False  # nobody gets in without a login
+        except Refused as e:
+            return "json" in e.headers.get("Content-Type", "") and "Basic" in e.headers.get("WWW-Authenticate", "")
+    return working_base((f"https://{ip}", f"http://{ip}"), known)
+
+
+def mikrotik_read(ip, user, password):
+    base = mikrotik_base(ip)
+    if not base:
+        raise Unreadable("no REST interface")
+    login = {"Authorization": "Basic " + base64.b64encode(f"{user or 'admin'}:{password}".encode()).decode()}
+
+    def ask(menu):
+        try:
+            return ask_json(f"{base}/rest/{menu}", headers=login)[0]
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 404, 500):
+                return []  # this device does not have that menu
+            raise
+
+    return mikrotik_view(ip, {menu: ask(menu) for menu in (
+        "system/identity", "system/resource", "interface/ethernet", "interface/ethernet/poe", "interface/bridge/host", "ip/dhcp-server/lease", "ip/arp",
+        "interface/wifi", "interface/wifi/registration-table", "interface/wifi/capsman/remote-cap",
+        "interface/wifiwave2", "interface/wifiwave2/registration-table", "interface/wifiwave2/capsman/remote-cap",
+        "interface/wireless", "interface/wireless/registration-table",
+        "caps-man/interface", "caps-man/registration-table", "caps-man/remote-cap")})
+
+
+def mikrotik_view(ip, menus):
+    rows = lambda *names: [row for name in names for row in menus.get(name) or [] if isinstance(row, dict)]
+    band = lambda *texts: next((b for b in (bands(re.sub(r"\b([256])ghz", lambda m: {"2": "2.4"}.get(m[1], m[1]) + "ghz", str(t or ""), flags=re.I))
+                                            for t in texts) if b), None)
+    radios = {r.get("name"): r for r in rows("interface/wifi", "interface/wifiwave2", "interface/wireless", "caps-man/interface")}
+    remote = rows("interface/wifi/capsman/remote-cap", "interface/wifiwave2/capsman/remote-cap", "caps-man/remote-cap")
+    wires = rows("interface/ethernet")
+    own = {norm_mac(w.get(field)) for w in wires for field in ("mac-address", "orig-mac-address")}
+    if not remote:
+        own |= {norm_mac(r.get(field)) for r in radios.values() for field in ("mac-address", "radio-mac")}
+    own.discard(None)
+    identity, resource = (menus.get(m) if isinstance(menus.get(m), dict) else {} for m in ("system/identity", "system/resource"))
+    node = {"ip": ip, "mac": None, "macs": sorted(own), "name": identity.get("name") if identity.get("name") != "MikroTik" else None,
+            "model": " ".join(t for t in ("MikroTik", resource.get("board-name")) if t), "kind": "ap" if radios else "switch"}
+    view = {"nodes": [node], "clients": [], "names": {}}
+    for cap in remote:
+        address = re.match(r"\d+\.\d+\.\d+\.\d+", str(cap.get("address") or ""))
+        view["nodes"].append({"mac": norm_mac(cap.get("base-mac")), "ip": address and address[0], "name": cap.get("identity"),
+                              "model": cap.get("board-name") or cap.get("board"), "kind": "ap"})
+
+    leases = {norm_mac(l.get("mac-address")): l for l in rows("ip/dhcp-server/lease")}
+    addresses = {norm_mac(a.get("mac-address")): a.get("address") for a in rows("ip/arp")}
+    for row in rows("interface/wifi/registration-table", "interface/wifiwave2/registration-table", "interface/wireless/registration-table",
+                    "caps-man/registration-table"):
+        mac, radio = norm_mac(row.get("mac-address")), radios.get(row.get("interface"), {})
+        if not mac or mac in own:
+            continue
+        on = band(row.get("band"), radio.get("channel.band"), radio.get("band"), radio.get("channel.frequency") and band_of(int(re.sub(r"\D.*", "", str(radio["channel.frequency"])) or 0)))
+        if row.get("ap") == "true" or str(radio.get("configuration.mode") or radio.get("mode") or "").startswith("station"):
+            node.update(parent=mac, link="wifi", band=on)
+            continue
+        # A controller lists the devices of all its access points. The address of the radio tells them apart.
+        at = norm_mac(radio.get("radio-mac")) or norm_mac(radio.get("mac-address")) or (None if remote else next(iter(sorted(own)), None))
+        lease = leases.get(mac, {})
+        view["clients"].append({"mac": mac, "ip": lease.get("address") or row.get("dhcp-address") or addresses.get(mac),
+                                "name": lease.get("comment") or lease.get("host-name") or row.get("dhcp-hostname"), "at": at, "link": "wifi", "band": on})
+    view["names"] = {mac: l.get("comment") or l.get("host-name") for mac, l in leases.items() if mac and (l.get("comment") or l.get("host-name"))}
+    wired = {w.get("name") for w in wires}
+    view["tables"] = [(ip, {"ports": {norm_mac(h.get("mac-address")): h["on-interface"] for h in rows("interface/bridge/host")
+                                      if norm_mac(h.get("mac-address")) and h.get("local") != "true" and h.get("on-interface") in wired},
+                            "poe": {p.get("name") for p in rows("interface/ethernet/poe") if p.get("poe-out-status") == "powered-on"}})]
+    return view
+
+
+# ---------------------------------------------------------------- reader: Keenetic
+
+def keenetic_question(base):
+    """(realm, challenge, cookie) of its login, or None."""
+    try:
+        ask_box(base + "/auth", timeout=4)
+    except Refused as e:
+        if e.headers.get("X-NDM-Challenge"):
+            return e.headers["X-NDM-Realm"], e.headers["X-NDM-Challenge"], cookies(e.headers)
+    return None
+
+
+def keenetic_read(ip, user, password):
+    base = working_base((f"http://{ip}", f"https://{ip}"), keenetic_question)
+    if not base:
+        raise Unreadable("no login")
+    realm, challenge, cookie = keenetic_question(base)
+    user = user or "admin"
+    inner = hashlib.md5(f"{user}:{realm}:{password}".encode()).hexdigest()
+    headers = {"Content-Type": "application/json", "Cookie": cookie}
+    ask_box(base + "/auth", json.dumps({"login": user, "password": hashlib.sha256((challenge + inner).encode()).hexdigest()}), headers)
+    hosts = ask_json(base + "/rci/show/ip/hotspot", headers=headers)[0]["host"]
+    try:
+        extenders = ask_json(base + "/rci/show/mws/member", headers=headers)[0]
+    except urllib.error.HTTPError:
+        extenders = []  # models without the mesh controller
+    return keenetic_view(ip, hosts, extenders)
+
+
+def keenetic_view(ip, hosts, extenders):
+    band = lambda ap: {"0": "2.4GHz", "1": "5GHz", "2": "6GHz"}.get((re.match(r"WifiMaster(\d)", str(ap or "")) or [None, None])[1])
+    extenders = extenders.get("member", []) if isinstance(extenders, dict) else extenders
+    view = {"nodes": [{"ip": ip, "mac": None, "kind": "mesh_router" if extenders else "router", "base": True}], "clients": []}
+    members = {}
+    for e in extenders:
+        members[e.get("cid")] = norm_mac(e.get("mac"))
+        up = e.get("backhaul") or {}
+        above = up.get("bridge")
+        view["nodes"].append({"mac": norm_mac(e.get("mac")), "ip": e.get("ip"), "name": e.get("known-host"), "model": e.get("model"), "kind": "mesh_satellite",
+                              "parent": "base" if above and above == up.get("root") else norm_mac(str(above or "").split(".", 1)[-1]),
+                              "link": "wifi" if up.get("ap") else "wired" if up.get("uplink") else None, "band": band(up.get("ap"))})
+    for h in hosts:
+        if str(h.get("active")).lower() not in ("true", "yes"):
+            continue
+        behind, ap = h.get("mws") or {}, h.get("ap")
+        at = members.get(behind.get("cid")) if behind else "base" if ap else None
+        ap = behind.get("ap") or ap
+        view["clients"].append({"mac": norm_mac(h.get("mac")), "ip": h.get("ip"), "name": h.get("name") or h.get("hostname"), "at": at,
+                                "link": "wifi" if ap else None, "band": band(ap)})
+    return view
+
+
+# ---------------------------------------------------------------- reader: Xiaomi and Redmi routers
+
+def xiaomi_known(base):
+    return "graph" in ask_json(base + "/cgi-bin/luci/api/misystem/topo_graph", timeout=4)[0]
+
+
+def xiaomi_read(ip, user, password):
+    base = f"http://{ip}/cgi-bin/luci"
+    try:
+        newer = ask_json(base + "/api/xqsystem/init_info")[0].get("newEncryptMode")
+    except (OSError, ValueError, Refused):
+        newer = None
+    sha = lambda text: (hashlib.sha256 if newer else hashlib.sha1)(text.encode()).hexdigest()
+    nonce = f"0_02:00:00:00:00:01_{int(time.time())}_{secrets.randbelow(9000) + 1000}"
+    form = {"username": "admin", "logtype": 2, "nonce": nonce, "password": sha(nonce + sha(password + "a2ffa5c9be07488bbb04a3a47d3c5f6a"))}
+    answer = ask_json(base + "/api/xqsystem/login", urllib.parse.urlencode(form))[0]
+    if not answer.get("token"):
+        raise Refused
+    inside = f"{base}/;stok={answer['token']}"
+    try:
+        return xiaomi_view(ip, ask_json(inside + "/api/misystem/devicelist")[0]["list"])
+    finally:
+        try:
+            ask_box(inside + "/web/logout", timeout=5)
+        except (OSError, Refused):
+            pass
+
+
+def xiaomi_view(ip, rows):
+    view = {"nodes": [{"ip": ip, "mac": None, "kind": "mesh_router" if any(r.get("isap") for r in rows) else "router", "base": True}], "clients": []}
+    for r in rows:
+        if str(r.get("online", 1)) != "1":
+            continue
+        address = next((a.get("ip") for a in r.get("ip") or [] if isinstance(a, dict)), None)
+        kind = str(r.get("type"))
+        entry = {"mac": norm_mac(r.get("mac")), "ip": address, "name": r.get("name") or r.get("oname"),
+                 "link": "wired" if kind == "0" else "wifi" if kind in "123" else None, "band": {"1": "2.4GHz", "2": "5GHz"}.get(kind)}
+        above = norm_mac(r.get("parent")) or "base"
+        if r.get("isap"):
+            view["nodes"].append({**entry, "kind": "mesh_satellite", "parent": above})
+        else:
+            view["clients"].append({**entry, "at": above})
+    return view
+
+
+# ---------------------------------------------------------------- reader: Huawei and Honor mesh routers
+
+def huawei_json(data):
+    """Some answers are wrapped in "while(1); /* ... */"."""
+    text = data.decode("utf-8", "replace")
+    found = re.search(r"[\[{].*[\]}]", text, re.S)
+    return json.loads(found.group(0) if found else text)
+
+
+def huawei_page(base):
+    data, headers = ask_box(base + "/html/index.html", timeout=4)
+    found = {name: re.search(rf'name="{name}"\s+content="([^"]+)"', data.decode("utf-8", "replace")) for name in ("csrf_param", "csrf_token")}
+    return all(found.values()) and ({name: m.group(1) for name, m in found.items()}, cookies(headers))
+
+
+def huawei_proof(password, first, servernonce, salt, rounds):
+    """The password itself is never sent, only the proof of knowing it (SCRAM)."""
+    salted = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), int(rounds), 32)
+    client = hmac.new(b"Client Key", salted, hashlib.sha256).digest()
+    signature = hmac.new(f"{first},{servernonce},{servernonce}".encode(), hashlib.sha256(client).digest(), hashlib.sha256).digest()
+    return bytes(a ^ b for a, b in zip(client, signature)).hex()
+
+
+def huawei_read(ip, user, password):
+    base = working_base((f"http://{ip}", f"https://{ip}"), huawei_page)
+    if not base:
+        raise Unreadable("no login")
+    csrf, cookie = huawei_page(base)
+    headers = {"Content-Type": "application/json;charset=UTF-8", "X-Requested-With": "XMLHttpRequest"}
+    if cookie:
+        headers["Cookie"] = cookie
+
+    def ask(path, data=None):
+        nonlocal csrf
+        body = None if data is None else json.dumps({"csrf": csrf, "data": data})
+        raw, got = ask_box(f"{base}/api/{path}", body, headers)
+        if cookies(got):
+            headers["Cookie"] = cookies(got)
+        answer = huawei_json(raw)
+        if isinstance(answer, dict) and answer.get("csrf_param"):
+            csrf = {name: answer[name] for name in ("csrf_param", "csrf_token")}
+        return answer
+
+    first = secrets.token_hex(32)
+    asked = ask("system/user_login_nonce", {"username": user or "admin", "firstnonce": first})
+    if not asked.get("servernonce"):
+        raise Unreadable("no login question")
+    answer = ask("system/user_login_proof", {"clientproof": huawei_proof(password, first, asked["servernonce"], asked["salt"], asked["iterations"]),
+                                             "finalnonce": asked["servernonce"]})
+    if answer.get("err") or answer.get("errcode"):
+        raise Refused
+    try:
+        return huawei_view(ip, ask("device/topology"), ask("system/HostInfo"))
+    finally:
+        try:
+            ask("system/user_logout", {})
+        except (OSError, ValueError, Refused):
+            pass
+
+
+def huawei_view(ip, tree, hosts):
+    nodes, places = {}, {}
+
+    def walk(entries, above):
+        for entry in entries or []:
+            mac = norm_mac(entry.get("MACAddress"))
+            places[mac] = above
+            if entry.get("HiLinkType") == "Device":
+                nodes[mac] = above
+                walk(entry.get("ConnectedDevices"), mac)
+
+    walk(tree if isinstance(tree, list) else [tree], "base")
+    view = {"nodes": [{"ip": ip, "mac": None, "kind": "mesh_router" if nodes else "router", "base": True}], "clients": []}
+    for h in hosts:
+        if h.get("Active") is False or str(h.get("Active")).lower() in ("0", "false"):
+            continue
+        mac, way = norm_mac(h.get("MACAddress")), str(h.get("InterfaceType") or "")
+        wireless = re.search(r"ssid|wlan|wi-?fi|802\.11|(2\.4|[256]) ?g", way, re.I)
+        entry = {"mac": mac, "ip": h.get("IPAddress"), "name": h.get("ActualName") or h.get("HostName"),
+                 "link": "wifi" if wireless else "wired" if re.search("lan|ethernet", way, re.I) else None,
+                 "band": bands(re.sub(r"(2\.4|5|6) ?g(hz)?", r"\1ghz", way, flags=re.I)) if wireless else None}
+        if mac in nodes:
+            view["nodes"].append({**entry, "kind": "mesh_satellite", "parent": nodes[mac]})
+        else:
+            view["clients"].append({**entry, "at": places.get(mac, "base")})
+    return view
+
+
+# ---------------------------------------------------------------- reader: Synology routers (SRM)
+
+def synology_base(ip):
+    return working_base((f"https://{ip}:8001/webapi", f"http://{ip}:8000/webapi"), lambda base: ask_json(
+        base + "/query.cgi", "api=SYNO.API.Info&version=1&method=query&query=SYNO.Core.Network.NSM.Device", timeout=3)[0]["data"]["SYNO.Core.Network.NSM.Device"])
+
+
+def synology_read(ip, user, password):
+    base = synology_base(ip)
+    if not base:
+        raise Unreadable("no SRM")
+
+    def ask(cgi, **form):
+        answer = ask_json(f"{base}/{cgi}", urllib.parse.urlencode(form))[0]
+        if not answer.get("success"):
+            code = (answer.get("error") or {}).get("code")
+            if code in (403, 404, 406):
+                raise Unreadable("it wants a second factor: use a local account without one")
+            raise (Refused if code in (400, 401, 402, 408, 409, 410) else Unreadable)(f"error {code}")
+        return answer.get("data") or {}
+
+    sid = ask("auth.cgi", api="SYNO.API.Auth", version=2, method="login", account=user, passwd=password, format="sid", session="netviz")["sid"]
+    try:
+        about = ask("query.cgi", api="SYNO.API.Info", version=1, method="query", query="SYNO.Core.Network.NSM.Device")
+        newest = min(5, int(about["SYNO.Core.Network.NSM.Device"]["maxVersion"]))
+        return synology_view(ip, ask("entry.cgi", api="SYNO.Core.Network.NSM.Device", version=newest, method="get", _sid=sid)["devices"])
+    finally:
+        try:
+            ask("auth.cgi", api="SYNO.API.Auth", version=2, method="logout", session="netviz", _sid=sid)
+        except (OSError, ValueError, Refused, Unreadable):
+            pass
+
+
+def synology_view(ip, rows):
+    view = {"nodes": [{"ip": ip, "mac": None, "kind": "router", "base": True}], "clients": []}
+    for r in rows:
+        if r.get("is_online") is False:
+            continue
+        wireless = bool(r.get("is_wireless")) or r.get("connection") == "wifi"
+        # The list gives mesh points a number and a name, but no address to recognise them by.
+        here = str(r.get("mesh_node_id", 0)) == "0"
+        if not here:
+            note(f"{r.get('mesh_node_name') or 'A Synology mesh point'} has devices on it, but the router does not say which address it has. Hang those on it by hand.")
+        view["clients"].append({"mac": norm_mac(r.get("mac")), "ip": r.get("ip_addr"), "name": r.get("hostname"), "at": "base" if here else None,
+                                "link": "wifi" if wireless else "wired",
+                                "band": {"2": "2.4GHz", "5": "5GHz", "6": "6GHz"}.get(str(r.get("band") or " ")[0]) if wireless else None})
+    return view
+
+
+# ---------------------------------------------------------------- reader: Ruckus Unleashed
+
+def ruckus_login_page(ip):
+    """(address of its login page) or None. A member sends us on to the access point that leads the group."""
+    url = f"https://{ip}/"
+    for _ in range(3):
+        try:
+            ask_box(url, timeout=4)
+            return None
+        except urllib.error.HTTPError as e:
+            url = urllib.parse.urljoin(url, e.headers.get("Location") or "")
+        if urllib.parse.urlsplit(url).scheme != "https" or not private(urllib.parse.urlsplit(url).hostname or ""):
+            return None  # the password goes to this page, so it has to be on this network
+        if re.search(r"/admin\d*/login\.jsp", url, re.I):
+            return url.split("?")[0]
+    return None
+
+
+def ruckus_read(ip, user, password):
+    page = ruckus_login_page(ip)
+    if not page:
+        raise Unreadable("no login page")
+    where = page.rsplit("/", 1)[0]
+    try:
+        ask_box(page + "?" + urllib.parse.urlencode({"username": user, "password": password, "ok": "Log In"}))
+        raise Refused  # the login page again
+    except urllib.error.HTTPError as e:
+        if e.code not in (301, 302, 303, 307):
+            raise
+        headers = {"Content-Type": "text/xml", "Cookie": cookies(e.headers)}
+        token = e.headers.get("HTTP_X_CSRF_TOKEN")
+    if not token:
+        try:
+            token = (re.search(r"[A-Za-z0-9]{10,}", ask_box(where + "/_csrfTokenVar.jsp", headers=headers)[0].decode("utf-8", "replace").split("=")[-1]) or [None])[0]
+        except (OSError, Refused):
+            token = None
+    if token:
+        headers["X-CSRF-Token"] = token
+
+    def ask(what):
+        body = f"<ajax-request action='getstat' comp='stamgr' enable-gzip='0'><{what} LEVEL='1' /></ajax-request>"
+        return [dict(e.attrib) for e in ET.fromstring(ask_box(where + "/_cmdstat.jsp", body, headers)[0]).iter(what) if e.get("mac")]
+
+    return ruckus_view(ask("ap"), ask("client"))
+
+
+def ruckus_view(boxes, clients):
+    view = {"nodes": [], "clients": []}
+    for b in boxes:
+        view["nodes"].append({"mac": norm_mac(b.get("mac")), "ip": b.get("ip"), "name": b.get("devname") or b.get("ap-name"), "model": b.get("model"), "kind": "ap"})
+    for c in clients:
+        radio = str(c.get("radio-type") or c.get("radio-band") or "")
+        view["clients"].append({"mac": norm_mac(c.get("mac")), "ip": c.get("ip"), "name": c.get("hostname"), "at": norm_mac(c.get("ap")), "link": "wifi",
+                                "band": bands(re.sub(r"(2\.4|5|6) ?g(hz)?", r"\1ghz", radio, flags=re.I))})
+    return view
+
+
 # ---------------------------------------------------------------- reader: SNMP (managed switches, routers)
 
 def ber(tag, value):
@@ -1305,6 +1974,147 @@ def snmp_read(ip, community, port=161):
             "beside": beside, "labels": {p: labels[i] for p, i in index.items() if labels.get(i)}, "poe": poe}
 
 
+# ---- eero: the only maker whose boxes say nothing at home. The answer is in the owner's account on eero's servers. ----
+
+EERO = "https://api-user.e2ro.com"
+
+
+def eero_ask(path, token=None, form=None):
+    """One question to eero's servers. Unlike a box at home they have a real certificate, so it is checked."""
+    headers = {"User-Agent": "netviz-scan", "Accept": "application/json"}
+    if token:
+        headers.update({"X-User-Token": token, "Cookie": f"s={token}"})
+    body = None if form is None else urllib.parse.urlencode(form).encode()
+    request = urllib.request.Request(EERO + path, body, headers)
+    try:
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=20) as r:
+            return json.loads(r.read().decode("utf-8", "replace")).get("data")
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 401, 403, 404):
+            raise Refused() from None
+        raise
+
+
+def eero_rows(data):
+    """A list, or the same list wrapped in {count, data}."""
+    return [row for row in (data.get("data") if isinstance(data, dict) else data) or [] if isinstance(row, dict)]
+
+
+def eero_read(token, macs):
+    """The view of the network this computer is on. An account can hold more than one, and the others are not read."""
+    account = eero_ask("/2.2/account", token)
+    for network in eero_rows(account.get("networks")):
+        url = network.get("url") or ""
+        if not re.fullmatch(r"/[\d.]+/networks/\w+", url):
+            continue
+        boxes = eero_rows(eero_ask(f"{url}/eeros", token))
+        if any(norm_mac(m) in macs for b in boxes for m in [b.get("mac_address"), *(b.get("ethernet_addresses") or [])] if m):
+            return eero_view(boxes, eero_rows(eero_ask(f"{url}/devices", token)))
+    raise Unreadable("no network in this account has the eeros found here")
+
+
+def eero_view(boxes, clients):
+    def place(box):
+        where = box.get("location")
+        return where.get("name") if isinstance(where, dict) else where
+
+    def which(hint):
+        """The box a hint means: by its address in the account, its serial number, or a name only one box has."""
+        hint = hint if isinstance(hint, dict) else {}
+        for field, other in (("url", "url"), ("serial", "serial"), ("serial_number", "serial")):
+            found = [i for i, b in enumerate(boxes) if hint.get(field) and b.get(other) == hint[field]]
+            if found:
+                return found[0]
+        name = hint.get("location") or hint.get("name") or hint.get("display_name")
+        found = [i for i, b in enumerate(boxes) if name and place(b) == name]
+        return found[0] if len(found) == 1 else None
+
+    boxes = [b for b in boxes if b.get("heartbeat_ok") is not False and norm_mac(b.get("mac_address"))]
+    above, cables = {}, {i: set() for i in range(len(boxes))}
+    for i, box in enumerate(boxes):
+        up = which(box.get("wireless_upstream_node"))
+        if up not in (None, i) and not box.get("gateway"):
+            above[i] = (up, "wifi")
+        for socket_ in (box.get("ethernet_status") or {}).get("statuses") or []:
+            next_to = socket_.get("neighbor") or {}
+            other = which(next_to.get("metadata")) if next_to.get("type") == "EERO" else None
+            if other not in (None, i):
+                cables[i].add(other)
+                cables[other].add(i)
+    # A cable joins two boxes but does not say which is the upper one. Following the cables from the gateway does.
+    queue = [i for i, box in enumerate(boxes) if box.get("gateway")] + list(above)
+    reached = set(queue)
+    for i in queue:
+        for other in sorted(cables[i] - reached):
+            above[other] = (i, "wired")
+            reached.add(other)
+            queue.append(other)
+
+    address = lambda i: None if i is None else norm_mac(boxes[i]["mac_address"])
+    view = {"nodes": [], "clients": []}
+    for i, box in enumerate(boxes):
+        up, link = above.get(i, (None, None))
+        kind = str(box.get("connection_type") or "").lower()
+        link = link or ("wifi" if kind == "wireless" else "wired" if kind == "wired" else None)
+        view["nodes"].append({"mac": address(i), "macs": [m for m in map(norm_mac, [*(box.get("ethernet_addresses") or []), *(box.get("wifi_bssids") or [])]) if m],
+                              "ip": box.get("ip_address"), "name": place(box), "model": box.get("model"), "kind": "mesh_router" if box.get("gateway") else "mesh_satellite",
+                              "base": bool(box.get("gateway")), "parent": address(up), "link": None if box.get("gateway") else link})
+    for c in clients:
+        if not c.get("connected"):
+            continue
+        kind = str(c.get("connection_type") or "").lower()
+        wifi = kind == "wireless" or (kind != "wired" and c.get("wireless") is True)
+        link = "wifi" if wifi else "wired" if kind == "wired" or c.get("wireless") is False else None
+        radio = c.get("interface") or {}
+        view["clients"].append({"mac": norm_mac(c.get("mac")), "ip": c.get("ip"), "name": c.get("nickname") or c.get("hostname"),
+                                "type": c.get("device_type"), "at": address(which(c.get("source"))), "link": link,
+                                "band": eero_band(radio.get("frequency"), radio.get("frequency_unit")) if wifi else None})
+    return view
+
+
+def eero_band(number, unit):
+    try:
+        ghz = float(number) / (1000 if str(unit).lower() == "mhz" else 1)
+    except (TypeError, ValueError):
+        return None
+    return "2.4GHz" if 2 <= ghz < 3 else "5GHz" if 4.9 <= ghz < 5.925 else "6GHz" if 5.925 <= ghz < 7.2 else None
+
+
+def ask_eero(say, macs):
+    """Signs in with a code that eero sends, reads once and signs out. Nothing is asked before the owner agrees."""
+    who = input("Email or phone number (+43...) of your eero account (Enter to skip): ").strip()
+    if not who:
+        return None
+    token = None
+    try:
+        pending = (eero_ask("/2.2/login", form={"login": who}) or {}).get("user_token")
+        if not pending:
+            raise Unreadable("no sign-in was started")
+        for attempt in range(2):
+            code = input("Code that eero sent you (Enter to skip): ").strip()
+            if not code:
+                return None
+            try:
+                eero_ask("/2.2/login/verify", pending, {"code": code})
+                token = pending
+                break
+            except Refused:
+                say("That code was not accepted." + (" Try once more." if attempt == 0 else " Drawing without it."))
+        return eero_read(token, macs) if token else None
+    except Refused:
+        say("eero did not accept that account. Accounts that sign in with Amazon do not work here. Drawing without it.")
+    except Exception as e:  # not an official interface, so it can change at any time
+        say(f"eero could not be read ({type(e).__name__}: {e}). Drawing without it.")
+        note("eero could not be read: its servers answered in a way the scan does not know, or were out of reach.")
+    finally:
+        if token:
+            try:
+                eero_ask("/2.2/logout", token, {})
+            except (Refused, OSError, ValueError, AttributeError):
+                say("Signing out of eero did not work. You can end the session in the eero app.")
+    return None
+
+
 def snmp_apply(devices, tables, root_id):
     """Hangs each device on the switch port that sees the fewest others: the one nearest to it."""
     for switch, table in tables.items():
@@ -1331,6 +2141,9 @@ def snmp_apply(devices, tables, root_id):
                 for port, members in ports.items() if key in members]
         if seen:
             _, switch, port = min(seen)
+            # A box behind this very port was asked and said "on me": that is nearer than the port.
+            if device.get("guess") is False and device.get("parent") in downward[switch][port]:
+                continue
             nearest[key] = (switch, port)
             if switch in below(devices, key):  # the switch itself was only guessed to be behind this device
                 devices[switch].update(parent=root_id, guess=True)
@@ -1409,7 +2222,88 @@ def systems(ips, devices, pages, upnp, bonjour, gateway):
     if adapters:
         found.append({"label": "devolo", "ips": [next(iter(adapters))], "user": None,
                       "read": lambda ip, user, password: devolo_read(adapters, password)})
+
+    eeros = [ip for ip in order if says(ip, r"\beero\b")]
+    if eeros:
+        macs = {devices[ip]["mac"] for ip in eeros if devices[ip].get("mac")}
+        found.append({"label": "eero", "ips": eeros, "ask": lambda system, say: ask_eero(say, macs), "about": (
+            "An eero does not say at home which device uses it. Only eero's servers know.",
+            "If you want, I can ask them: eero sends you a code, I read the list once and sign out again.",
+            "For this the scan connects to eero's servers (api-user.e2ro.com). This way is not official and can stop working.",
+            "Your email or phone number and the code go only to eero. Nothing is saved.")})
+
+    # These answer one harmless question in their own way, so nobody has to recognise the maker first.
+    taken = {ip for system in found for ip in system["ips"]} | {ip for ip in ips if pages[ip].get("netgear")}
+    with futures.ThreadPoolExecutor(32) as pool:
+        makers = list(pool.map(lambda ip: None if ip in taken else maker_of(ip), order))
+    for label, _, user, read, each in PROBES:
+        where = [ip for ip, maker in zip(order, makers) if maker == label]
+        if where:
+            found.append({"label": label, "ips": where, "user": user, "read": read, "each": each})
     return found
+
+
+# (label, does it answer, user name, reader, every one has to be asked). The special ones first: Xiaomi builds on OpenWrt.
+# A mesh answers for all its nodes. Single access points only know their own devices, so each of them is asked.
+PROBES = [
+    ("Xiaomi", lambda ip: working_base((f"http://{ip}",), xiaomi_known), None, xiaomi_read, False),
+    ("Keenetic", lambda ip: working_base((f"http://{ip}", f"https://{ip}"), keenetic_question), "admin", keenetic_read, False),
+    ("Huawei", lambda ip: working_base((f"http://{ip}", f"https://{ip}"), huawei_page), None, huawei_read, False),
+    ("Synology", synology_base, "", synology_read, False),
+    ("Omada", omada_base, "", omada_read, False),
+    ("Ruckus", lambda ip: port_open(ip, 443) and ruckus_login_page(ip), "", ruckus_read, False),
+    ("MikroTik", mikrotik_base, "admin", mikrotik_read, True),
+    ("OpenWrt", openwrt_base, "root", openwrt_read, True),
+]
+
+
+def maker_of(ip):
+    for label, answers, *_ in PROBES:
+        try:
+            if answers(ip):
+                return label
+        except (Refused, OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+            continue
+    return None
+
+
+def merged(views):
+    """One view from several boxes of one maker that each know a part."""
+    whole = {"nodes": [], "clients": [], "names": {}, "tables": []}
+    for view in views:
+        whole["nodes"] += view["nodes"]
+        whole["clients"] += view["clients"]
+        whole["names"].update(view.get("names", {}))
+        whole["tables"] += view.get("tables", [])
+    return whole
+
+
+def ask_each(system, say):
+    """Asks several access points that only know their own devices. One password often fits all, so it is tried on
+    each of them, and only those that refused it are asked about again."""
+    label, left, views, tries = system["label"], list(system["ips"]), [], 0
+    while left and tries < 2:
+        where = ", ".join(left)
+        name = input(f"User name for {label} at {where} (Enter for {system['user']}): ").strip() or system["user"]
+        password = getpass.getpass(f"Password for {label} at {where} (Enter to skip): ")
+        if not password:
+            break
+        refused = []
+        for ip in left:
+            try:
+                views.append(system["read"](ip, name, password))
+            except Refused:
+                refused.append(ip)
+            except Exception as e:  # firmware we have never seen can answer with anything at all
+                say(f"{label} at {ip} answered in a way this script does not know ({type(e).__name__}: {e}). Drawing without it.")
+                note(f"{label} at {ip} could not be read: it answered in a way the scan does not know yet.")
+        tries = 0 if len(refused) < len(left) else tries + 1
+        left = refused
+        if left:
+            say(f"{', '.join(left)} did not accept that password." + (" Try another one." if tries < 2 else " Drawing without it."))
+    if left and views:
+        note(f"{label} at {', '.join(left)} was not read, so devices on it may be drawn in the wrong place.")
+    return merged(views) if views else None
 
 
 def ask_system(system, say):
@@ -1558,15 +2452,24 @@ def scan(args):
             device.update(parent=above, guess=True)
 
     known = systems(ips, devices, pages, upnp, bonjour, gateway)
-    unread = []
+    unread, tables = [], {}
     for system in known:
         view = None
         if not args.no_password and sys.stdin.isatty():
-            say(f"\nFound {system['label']} at {system['ips'][0]}. With its password I can read which device hangs where.")
-            say("The password goes only to that device. It is not saved.")
-            view = ask_system(system, say)
+            where = system["ips"] if system.get("each") else system["ips"][:1]
+            say("")
+            for line in system.get("about") or (
+                    f"Found {system['label']} at {', '.join(where)}. With its password I can read which device hangs where.",
+                    f"The password goes only to {'these devices' if len(where) > 1 else 'that device'}. It is not saved."):
+                say(line)
+            view = (system.get("ask") or (ask_each if system.get("each") else ask_system))(system, say)
         if view:
             root = apply_view(devices, view, root, gateway)
+            for ip, table in view.get("tables", []):
+                key = find_device(devices, None, ip)
+                # Without the gateway in its table nobody can say which of its sockets leads up.
+                if key and (key == gateway or devices[gateway].get("mac") in table["ports"]):
+                    tables[key] = table
         else:
             unread.append(system["label"])
     if unread:
@@ -1588,7 +2491,7 @@ def scan(args):
             own["band"] = band
 
     if args.snmp:
-        tables, queue, asked = {}, list(devices), set()
+        queue, asked, answered = list(devices), set(), len(tables)
         while queue:  # a router's address table can name devices we have not met: ask those too, once each
             key = queue.pop(0)
             ip = devices[key].get("ip")
@@ -1606,16 +2509,17 @@ def scan(args):
                 if address not in devices and not find_device(devices, mac) and len(devices) < MAX_DEVICES:
                     devices[address] = {"id": address, "ip": address, "mac": mac, "kind": "unknown", "parent": key, "guess": True}
                     queue.append(address)
-        if tables:
-            snmp_apply(devices, tables, gateway)
-        else:
+        if len(tables) == answered and not any("arp" in table for table in tables.values()):
             note("No device answered SNMP with that community.")
+    if tables:
+        snmp_apply(devices, tables, gateway)
 
     note("Simple switches and adapters without a web page cannot be seen. Add them by hand where you know there is one: the next scan keeps them.")
     note("Devices that are off or asleep are missing.")
     for device in devices.values():
         device.pop("weak", None)
         device.pop("weak_kind", None)
+        device.pop("macs", None)
     return {"netvizScan": 1, "self": me, "devices": list(devices.values()), "notes": NOTES}
 
 

@@ -280,7 +280,8 @@ function HomeNetwork() {
           <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
             If it knows how to read your router, mesh, switch or powerline adapter, it asks for that device's password. Only
             the device itself knows what is connected where. The password goes to that device and nowhere else. Press Enter
-            to skip it.
+            to skip it. eero is different: only eero's servers know your network, so the script asks first, then signs in
+            there with a code eero sends you.
           </p>
           {waiting && (
             <p role="status" className="fade-in mt-3 flex items-center gap-2 rounded-[5px] bg-[var(--bg-950)] px-2.5 py-2 text-xs text-[var(--text-primary)]">
