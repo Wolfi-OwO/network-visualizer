@@ -166,7 +166,9 @@ export function deliveryProblem(
 
   const iface = primary(src);
   const target = primary(dst);
-  if (!iface?.ipAddress) return null;
+  if (!iface?.ipAddress) {
+    return src.config.dhcpClient ? { reason: `${name} got no address from DHCP, so it cannot send anything`, blockedBy: 'No IP address' } : null;
+  }
 
   const twin = segmentOf(topology, src.id).find((n) => !isInternet(n) && n.config.powered !== false && n.config.interfaces?.some((i) => i.ipAddress === iface.ipAddress));
   if (twin) {
@@ -194,4 +196,121 @@ export function deliveryProblem(
   return known.length && !known.includes(gateway)
     ? { reason: `Nobody answers ARP for gateway ${gateway}: no router on the way has that address`, blockedBy: 'Wrong default gateway' }
     : null;
+}
+
+/** Longest-prefix match; a default route counts as prefix 0. */
+function matchingRoute(n: NetworkNode, dstIp: string): RoutingTableEntry | undefined {
+  let best: RoutingTableEntry | undefined;
+  let length = -1;
+  for (const r of n.config.routingTable ?? []) {
+    const prefix = r.type === 'default' ? 0 : maskToPrefix(r.mask);
+    if (prefix > length && (prefix === 0 || inSubnet(dstIp, r.destination, prefix))) {
+      best = r;
+      length = prefix;
+    }
+  }
+  return best;
+}
+
+/**
+ * Why a router with `staticRouting` cannot forward to `dstIp`, or null when it can. Without the flag the trace
+ * only asks for some matching entry, so an emptied table or a wrong next hop would count as a repair.
+ * `next` is the following routing device or Internet node on the path.
+ */
+export function routeProblem(router: NetworkNode, dstIp: string, next: NetworkNode | undefined, family: Family): DeliveryProblem | null {
+  if (!router.config.staticRouting || (next && isInternet(next))) return null;
+  const name = nameOf(router);
+  const ports = router.config.interfaces ?? [];
+  if (family === 6) {
+    // Between routers IPv6 routes count as learned; the last router needs a port in the destination's prefix.
+    const target = parseIpv6(dstIp);
+    const onPort = target && ports.some((p) => {
+      const net = parseIpv6Cidr(p.ipv6);
+      return net && inPrefix(target, net);
+    });
+    return next || onPort ? null : { reason: `${name} has no port in the network of ${dstIp}`, blockedBy: `No route to ${dstIp}` };
+  }
+  const own = (ip: string) => ports.some((p) => p.ipAddress && inSubnet(ip, p.ipAddress, prefixOf(p)));
+  if (own(dstIp)) return null;
+  const route = matchingRoute(router, dstIp);
+  if (!route) return { reason: `${name} has no route to ${dstIp}`, blockedBy: `No route to ${dstIp}` };
+  const answers = next?.config.interfaces?.some((p) => p.ipAddress === route.gateway);
+  return answers && own(route.gateway)
+    ? null
+    : { reason: `${name} sends ${dstIp} to the next hop ${route.gateway}, and nothing on the way answers there`, blockedBy: `Bad next hop ${route.gateway}` };
+}
+
+const DHCP_HOSTS = new Set(['dhcp', 'router', 'l3switch', 'firewall']);
+
+/** Nodes joined to `start` by live links, through powered devices of any kind. */
+function connectedTo(topology: NetworkTopology, start: string): Set<string> {
+  const off = new Set(topology.nodes.filter((n) => n.config.powered === false).map((n) => n.id));
+  const seen = new Set([start]);
+  for (const id of seen) {
+    for (const e of topology.edges) {
+      if (!isDataLink(e)) continue;
+      const other = e.source === id ? e.target : e.target === id ? e.source : null;
+      if (other && !off.has(other)) seen.add(other);
+    }
+  }
+  return seen;
+}
+
+/**
+ * Gives every `dhcpClient` host the address its settings would get right now, replacing whatever it carries:
+ * the local server first, else one behind a relay whose scope is the subnet of the port facing the client. No server, no address.
+ */
+export function withLeases(topology: NetworkTopology): NetworkTopology {
+  if (!topology.nodes.some((n) => n.config.dhcpClient)) return topology;
+  const taken = new Map<string, number>();
+  const serves = (n: NetworkNode) => DHCP_HOSTS.has(n.type) && n.config.dhcp?.enabled === true && n.config.powered !== false;
+  const nodes = topology.nodes.map((client) => {
+    if (!client.config.dhcpClient || !client.config.interfaces?.length) return client;
+    const [first, ...rest] = client.config.interfaces;
+    const segment = segmentOf(topology, client.id);
+    const byId = new Set(segment.map((n) => n.id));
+    let server = topology.nodes.find((n) => byId.has(n.id) && serves(n));
+    if (!server) {
+      for (const relay of segment.filter((n) => n.config.dhcpRelay && isL3(n) && n.config.powered !== false)) {
+        const reach = connectedTo(topology, relay.id);
+        // The relay names the port the request came in on. Ports follow the order of the router's cables.
+        const port = topology.edges.filter((e) => e.source === relay.id || e.target === relay.id).findIndex((e) => byId.has(e.source === relay.id ? e.target : e.source));
+        const giaddr = relay.config.interfaces?.[port]?.ipAddress;
+        server = topology.nodes.find((n) => {
+          const gateway = n.config.dhcp?.gateway;
+          return serves(n) && reach.has(n.id) && !!gateway && gateway === giaddr;
+        });
+        if (server) break;
+      }
+    }
+    const pool = server?.config.dhcp;
+    const index = server ? (taken.get(server.id) ?? 0) : 0;
+    const ip = pool ? ipToInt(pool.poolStart) + index : 0;
+    const leased = !!pool && ip <= ipToInt(pool.poolEnd);
+    if (leased) taken.set(server!.id, index + 1);
+    const address = leased ? [24, 16, 8, 0].map((s) => (ip >>> s) & 255).join('.') : undefined;
+    const iface = {
+      ...first,
+      ipAddress: address,
+      subnetMask: leased ? pool.subnetMask : undefined,
+      cidr: leased ? `/${maskToPrefix(pool.subnetMask)}` : undefined,
+    };
+    const routingTable = leased
+      ? [{ id: `lease-${client.id}`, destination: '0.0.0.0', mask: '0.0.0.0', gateway: pool.gateway, interface: first.name, metric: 1, type: 'default' as const }]
+      : [];
+    return { ...client, config: { ...client.config, interfaces: [iface, ...rest], routingTable } };
+  });
+  return { ...topology, nodes };
+}
+
+/** The address a name stands for: the first running DNS server that has a record for it. */
+export function dnsLookup(topology: NetworkTopology, name: string, family: Family): { server: NetworkNode; ip: string } | undefined {
+  const lower = name.toLowerCase();
+  const type = family === 6 ? 'AAAA' : 'A';
+  for (const server of topology.nodes) {
+    if (!server.config.dns?.enabled || server.config.powered === false) continue;
+    const record = server.config.dns.records?.find((r) => r.hostname.toLowerCase() === lower && r.type === type);
+    if (record) return { server, ip: record.value };
+  }
+  return undefined;
 }

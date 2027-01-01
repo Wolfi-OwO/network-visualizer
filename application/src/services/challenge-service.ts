@@ -3,7 +3,8 @@
 import type { NetworkNode, NetworkTopology } from '../types/index.js';
 import { CHALLENGES, buildChallenge, type Challenge, type Goal } from '../db/challenges.js';
 import { tracePacket } from './packet-sender-service.js';
-import { attempt } from './shell-service.js';
+import { addressesOf, dnsLookup, withLeases } from './host-net.js';
+import { attempt, returnPath } from './shell-service.js';
 
 export interface GoalResult {
   text: string;
@@ -25,7 +26,9 @@ function shape({ key, goals }: Challenge) {
   };
 }
 
-export const listChallenges = () => CHALLENGES.map((c) => ({ ...summary(c), shape: shape(c) }));
+let listed: (ReturnType<typeof summary> & { shape: ReturnType<typeof shape> })[] | undefined;
+// Built once: every request would otherwise rebuild all the networks.
+export const listChallenges = () => (listed ??= CHALLENGES.map((c) => ({ ...summary(c), shape: shape(c) })));
 
 export function getChallenge(key: string) {
   const challenge = CHALLENGES.find((c) => c.key === key);
@@ -39,14 +42,34 @@ function checkGoal(topology: NetworkTopology, goal: Goal, unpowered: string[]): 
   const to = find(goal.to);
   if (!from || !to) return { text: goal.text, passed: false, detail: 'A device this goal needs was removed.' };
 
+  const unleased = [from, to].find((n) => n.config.dhcpClient && !n.config.interfaces?.[0]?.ipAddress);
+  if (unleased && !goal.blocked) return { text: goal.text, passed: false, detail: `${unleased.label} got no address from DHCP.` };
+
   let reached: boolean;
   let detail: string | undefined;
+  if (goal.name) {
+    const family = goal.family ?? 4;
+    const answer = dnsLookup(topology, goal.name, family);
+    if (!answer) return { text: goal.text, passed: false, detail: `No running DNS server has a record for ${goal.name}.` };
+    if (!attempt(topology, from, answer.server, family, unpowered).ok) {
+      return { text: goal.text, passed: false, detail: `${from.label} cannot reach the DNS server ${answer.server.label}.` };
+    }
+    if (!addressesOf(topology, to, family).includes(answer.ip)) {
+      return { text: goal.text, passed: false, detail: `${goal.name} resolves to ${answer.ip}, which is not ${to.label}.` };
+    }
+  }
   if (goal.port) {
     const trace = tracePacket(topology, { srcNodeId: from.id, dstNodeId: to.id, protocol: 'tcp', dstPort: goal.port, family: goal.family, unpoweredNodeIds: unpowered });
     // A port nobody listens on is not a connection, even though the packet arrived.
     const listening = to.config.services?.some((s) => s.enabled && s.port === goal.port);
     reached = trace.success && !!listening;
     detail = listening ? trace.hops.at(-1)?.detail : `${to.label} is not listening on TCP ${goal.port}.`;
+    // A connection needs the answer to get home. A blocked goal is already lost once the packet arrives.
+    if (reached && !goal.blocked) {
+      const answer = returnPath(topology, from, to, goal.family ?? 4, unpowered, trace);
+      reached = answer.ok;
+      if (!answer.ok) detail = answer.back?.hops.at(-1)?.detail;
+    }
   } else {
     const tried = attempt(topology, from, to, goal.family ?? 4, unpowered);
     reached = tried.ok;
@@ -72,6 +95,12 @@ function sameWiring(key: string, topology: NetworkTopology): boolean {
 export function checkChallenge(key: string, topology: NetworkTopology, unpowered: string[] = []) {
   const challenge = CHALLENGES.find((c) => c.key === key);
   if (!challenge) return null;
-  const goals = challenge.goals.map((g) => checkGoal(topology, g, unpowered));
+  // Which hosts use DHCP and which routers forward strictly is part of the ticket, not of the answer.
+  const original = new Map(buildChallenge(key)!.nodes.map((n) => [n.id, n.config]));
+  const pinned = withLeases({
+    ...topology,
+    nodes: topology.nodes.map((n) => ({ ...n, config: { ...n.config, dhcpClient: original.get(n.id)?.dhcpClient, staticRouting: original.get(n.id)?.staticRouting } })),
+  });
+  const goals = challenge.goals.map((g) => checkGoal(pinned, g, unpowered));
   return { solved: goals.every((g) => g.passed), goals, sameWiring: sameWiring(key, topology) };
 }

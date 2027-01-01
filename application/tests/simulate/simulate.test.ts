@@ -21,7 +21,8 @@ const REPAIRS: Record<string, (t: NetworkTopology) => void> = {
 };
 
 describe('simulate: challenges', () => {
-  for (const { key } of CHALLENGES) {
+  // Tickets built from a fault list are proved in tickets.test.ts.
+  for (const { key } of CHALLENGES.filter((c) => !c.faults)) {
     it(`${key} starts broken and the intended repair solves it`, () => {
       const t = load(key);
       assert.equal(checkChallenge(key, t)!.solved, false);
