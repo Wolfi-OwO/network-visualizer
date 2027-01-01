@@ -5,7 +5,7 @@ import type { NetworkEdge, NetworkTopology } from '../../types/index.ts'
 import { Skeleton } from '../../components/skeleton.tsx'
 import { meta as deviceMeta } from '../network/device-catalog.tsx'
 import { isPowerType } from '../network/power-model.ts'
-import { layoutPlan, PLAN_FONT } from '../network/preview-fit.ts'
+import { layoutPlan, PLAN_FONT } from '../network/plan-layout.ts'
 
 // three.js is fetched only after the visitor does something: on the first load the flat plan is enough, and building the
 // scene there cost seconds of blocked main thread on a phone. A chunk that fails to load just leaves the plan.
@@ -269,7 +269,7 @@ function Message({ title, text, children }: { title: string; text: string; child
   return (
     <>
       <h3 className="mt-4 text-[0.9375rem] font-semibold text-[var(--text-primary)]">{title}</h3>
-      <p className="mt-1 max-w-[40ch] text-[0.8125rem] leading-relaxed text-[var(--text-secondary)]">{text}</p>
+      <p className="mt-1 max-w-[40ch] text-balance text-[0.8125rem] leading-relaxed text-[var(--text-secondary)]">{text}</p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>
     </>
   )
@@ -278,7 +278,7 @@ function Message({ title, text, children }: { title: string; text: string; child
 const SOURCE = {
   browser: 'Pick up where you left off',
   account: 'Saved on your account',
-  sample: 'A sample network to look around in',
+  sample: 'Sample network to explore',
 }
 
 /** The network card on the home page. `network` is null while it loads and when it could not be loaded. */
@@ -317,7 +317,7 @@ export default function NetworkCard({
           {loading ? (
             <Skeleton className="mt-1.5 h-3 w-48" />
           ) : (
-            drawn && <p className="truncate text-xs text-[var(--text-secondary)]">{SOURCE[source]}</p>
+            drawn && <p className="text-xs text-[var(--text-secondary)]">{SOURCE[source]}</p>
           )}
         </div>
         {(loading || drawn) && (
@@ -340,7 +340,7 @@ export default function NetworkCard({
         ) : loading ? (
           <Skeleton className="h-full w-full rounded-none" />
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--bg-800)] p-4 text-center">
             {network ? (
               <>
                 <FirstSketch />

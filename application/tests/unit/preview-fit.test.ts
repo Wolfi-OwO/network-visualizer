@@ -1,6 +1,7 @@
 /// <reference types="mocha" />
 import { assert } from './common.ts';
-import { fitCamera, labelRect, layoutPlan, modelScales, project, type Solid } from '../../client/src/pages/network/preview-fit.ts';
+import { labelRect, layoutPlan } from '../../client/src/pages/network/plan-layout.ts';
+import { fitCamera, modelScales, project, type Solid } from '../../client/src/pages/network/preview-fit.ts';
 
 const atLeast = (v: number, min: number) => assert.ok(v >= min, `${v} is below ${min}`);
 const atMost = (v: number, max: number) => assert.ok(v <= max, `${v} is above ${max}`);

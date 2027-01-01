@@ -246,6 +246,8 @@ export default function DashboardPage() {
   const { tickets, board, failed: boardFailed, reload } = useBoard()
   const [local] = useState(readLocalNetwork)
   const shown = identifying ? null : !user && local ? local : topology
+  // Everyone starts with a copy of the sample, signed in or not, and every edit moves `updatedAt`.
+  const untouched = shown !== null && shown === topology && shown.createdAt === shown.updatedAt
   const tourSeen = (() => {
     try {
       return localStorage.getItem(TUTORIAL_SEEN_KEY) !== null
@@ -399,7 +401,7 @@ export default function DashboardPage() {
         <div className="grid gap-6 lg:grid-cols-12 3xl:flex-1">
           <NetworkCard
             network={shown}
-            source={user ? 'account' : local ? 'browser' : 'sample'}
+            source={untouched ? 'sample' : user ? 'account' : 'browser'}
             loading={identifying || (!shown && !topologySettled)}
             onRetry={loadTopology}
           />
