@@ -11,6 +11,7 @@ export const KIND_NAMES = {
   l3switch: 'Layer 3 switch',
   ap: 'Access point',
   repeater: 'Repeater',
+  powerline: 'Powerline adapter',
   pc: 'Computer',
   laptop: 'Laptop',
   phone: 'Phone or tablet',
@@ -28,8 +29,10 @@ export const KIND_NAMES = {
 } as const
 
 export type Kind = keyof typeof KIND_NAMES
-export type Link = 'wired' | 'wifi' | 'unknown'
+export type Link = 'wired' | 'wifi' | 'powerline' | 'unknown'
 export type Backhaul = 'dedicated' | 'shared' | undefined
+
+export type Field = 'name' | 'kind' | 'link' | 'backhaul' | 'parent'
 
 export interface Device {
   id: string
@@ -41,12 +44,17 @@ export interface Device {
   mac?: string
   model?: string
   band?: string
+  /** The socket it is plugged into, as the switch or router names it. */
+  port?: string
+  /** Gets its power over the network cable. */
+  poe?: boolean
   /** Mesh backhaul type for satellites/repeaters. */
   backhaul?: Backhaul
   /** Where it hangs is assumed, not seen. */
   guess?: boolean
-  /** Changed by hand: a newer scan keeps it. */
+  /** Changed by hand. `fixed` says what, and a newer scan keeps exactly that: a new name must not pin an old place. */
   edited?: boolean
+  fixed?: Field[]
   position?: { x: number; y: number }
 }
 
@@ -58,7 +66,7 @@ export interface HomeNet {
 
 const KEY = 'netviz.mynetwork'
 const MAX = 500
-const INFRA: Kind[] = ['router', 'mesh_router', 'mesh_satellite', 'switch', 'l3switch', 'ap', 'repeater']
+const INFRA: Kind[] = ['router', 'mesh_router', 'mesh_satellite', 'switch', 'l3switch', 'ap', 'repeater', 'powerline']
 
 const text = (value: unknown, length = 60) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, length) : undefined)
 
@@ -99,7 +107,7 @@ export function parseScan(raw: unknown): HomeNet | null {
     if (!id || seen.has(id)) continue
     seen.add(id)
     const ip = text(d.ip, 15)
-    const link = d.link === 'wired' || d.link === 'wifi' ? d.link : 'unknown'
+    const link = d.link === 'wired' || d.link === 'wifi' || d.link === 'powerline' ? d.link : 'unknown'
     const backhaul = d.backhaul === 'dedicated' || d.backhaul === 'shared' ? d.backhaul : undefined
     devices.push({
       id,
@@ -111,6 +119,8 @@ export function parseScan(raw: unknown): HomeNet | null {
       mac: text(d.mac, 17),
       model: text(d.model, 40),
       band: text(d.band, 20),
+      port: text(d.port, 30),
+      poe: d.poe === true,
       backhaul,
       guess: d.guess === true,
     })
@@ -119,7 +129,7 @@ export function parseScan(raw: unknown): HomeNet | null {
   const processed = tree(devices)
   return {
     devices: processed,
-    notes: Array.isArray(data.notes) ? data.notes.slice(0, 10).map((n) => text(n, 200) ?? '').filter(Boolean) : [],
+    notes: Array.isArray(data.notes) ? data.notes.slice(0, 10).map((n) => text(n, 400) ?? '').filter(Boolean) : [],
     self: text(data.self),
   }
 }
@@ -169,13 +179,31 @@ export function keepEdits(next: HomeNet, old: HomeNet | null): HomeNet {
     const parent = id ? oldById.get(id) : undefined
     return parent ? (newId.get(key(parent)) ?? (parent.id.startsWith('added-') ? parent.id : null)) : null
   }
-  const devices = [...next.devices, ...added.filter((a) => !next.devices.some((d) => d.id === a.id))].map((d) => {
+  const devices = [...next.devices, ...added.filter((a) => !next.devices.some((d) => d.id === a.id))].map((d): Device => {
     const mine = before.get(key(d))
     if (!mine) return { ...d }
-    return { ...d, name: mine.name, kind: mine.kind, link: mine.link, backhaul: mine.backhaul, parent: move(mine.parent) ?? d.parent, guess: false, edited: true, position: mine.position }
+    const place = move(mine.parent)
+    // Saved before `fixed` existed: nobody knows what was changed. What the new scan measured wins then, except below
+    // a switch you added, which no scan can see.
+    const fixed: Field[] = d.id.startsWith('added-') ? ['name', 'kind', 'link', 'backhaul', 'parent'] : mine.fixed ?? [
+      'name',
+      'kind',
+      ...(d.link === 'unknown' ? (['link'] as const) : []),
+      ...(d.backhaul ? [] : (['backhaul'] as const)),
+      ...(d.guess || place?.startsWith('added-') ? (['parent'] as const) : []),
+    ]
+    const kept = { ...d, edited: true, position: mine.position, fixed: fixed.filter((field) => field !== 'parent' || place) }
+    for (const field of kept.fixed) if (field !== 'parent') Object.assign(kept, { [field]: mine[field] })
+    return kept.fixed.includes('parent') ? { ...kept, parent: place, guess: false } : kept
   })
   const processed = tree(devices)
   return { ...next, devices: processed }
+}
+
+/** A change made by hand, remembered field by field. */
+export function change(device: Device, by: Partial<Pick<Device, Field>>): Device {
+  const fixed = [...new Set([...(device.fixed ?? []), ...(Object.keys(by) as Field[])])]
+  return { ...device, ...by, edited: true, fixed, guess: 'parent' in by ? false : device.guess }
 }
 
 export function below(devices: Device[], id: string): Set<string> {
@@ -193,7 +221,8 @@ export function below(devices: Device[], id: string): Set<string> {
 }
 
 export const WIDTH = 208
-const COLUMN = 260
+// Devices stand 36 in from their column, and the next column's line needs room beside them.
+const COLUMN = 288
 const ROW = 84
 
 /**

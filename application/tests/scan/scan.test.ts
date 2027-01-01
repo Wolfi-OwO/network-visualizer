@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { keepEdits, layout, parseScan, toBuilder } from '../../client/src/lib/home-net.ts'
+import { change, keepEdits, layout, parseScan, toBuilder } from '../../client/src/lib/home-net.ts'
 
 const device = (id: string, kind: string, parent?: string) => ({ id, kind, parent, name: id, mac: id, ip: `10.0.0.${id.length}` })
 
@@ -52,6 +52,54 @@ describe('home network tree', () => {
     assert.equal(next.devices.find((d) => d.id === 'leaf0')!.name, 'My PC')
     assert.equal(next.devices.find((d) => d.id === 'leaf0')!.parent, 'added-1')
     assert.equal(next.devices.find((d) => d.id === 'added-1')!.parent, 'sat')
+  })
+
+  it('moves a renamed device to where the new scan saw it', () => {
+    const old = deep()
+    old.devices = old.devices.map((d) => (d.id === 'leaf1' ? change(d, { name: 'TV upstairs' }) : d))
+    const scan = deep()
+    scan.devices.find((d) => d.id === 'leaf1')!.parent = 'mesh'
+    const next = keepEdits(scan, old).devices.find((d) => d.id === 'leaf1')!
+    assert.equal(next.name, 'TV upstairs')
+    assert.equal(next.parent, 'mesh')
+  })
+
+  it('keeps a place chosen by hand over every later scan, until that place is gone', () => {
+    let net = deep()
+    net.devices = net.devices.map((d) => (d.id === 'leaf1' ? change(d, { parent: 'isp' }) : d))
+    for (let scans = 0; scans < 2; scans++) net = keepEdits(deep(), net)
+    assert.equal(net.devices.find((d) => d.id === 'leaf1')!.parent, 'isp')
+
+    net.devices = net.devices.map((d) => (d.id === 'leaf0' ? change(d, { parent: 'sat' }) : d))
+    const without = deep()
+    without.devices = without.devices.filter((d) => d.id !== 'sat').map((d) => (d.parent === 'sat' ? { ...d, parent: 'mesh' } : d))
+    const back = keepEdits(deep(), keepEdits(without, net)).devices.find((d) => d.id === 'leaf0')!
+    assert.equal(back.parent, 'mesh')
+    assert.ok(!back.fixed!.includes('parent'))
+  })
+
+  it('lets a measured place win over one saved by an older version', () => {
+    const old = deep()
+    Object.assign(old.devices.find((d) => d.id === 'leaf1')!, { parent: 'mesh', edited: true })
+    assert.equal(keepEdits(deep(), old).devices.find((d) => d.id === 'leaf1')!.parent, 'sat')
+    const unsure = deep()
+    unsure.devices.find((d) => d.id === 'leaf1')!.guess = true
+    assert.equal(keepEdits(unsure, old).devices.find((d) => d.id === 'leaf1')!.parent, 'mesh')
+  })
+
+  it('reads powerline adapters, sockets and power over the cable', () => {
+    const [, plug, camera] = parseScan({
+      netvizScan: 1,
+      devices: [
+        { id: 'r', kind: 'router' },
+        { id: 'p', kind: 'powerline', parent: 'r', link: 'powerline' },
+        { id: 'c', kind: 'camera', parent: 'r', link: 'wired', port: 'Port 4', poe: true },
+      ],
+    })!.devices
+    assert.equal(plug.kind, 'powerline')
+    assert.equal(plug.link, 'powerline')
+    assert.equal(camera.port, 'Port 4')
+    assert.equal(camera.poe, true)
   })
 
   it('gives the builder a switch behind a router with several devices', () => {

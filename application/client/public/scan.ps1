@@ -5,7 +5,7 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$site = 'https://netviz.woofi-developments.at'
+$site = if ($env:NETVIZ_SITE) { $env:NETVIZ_SITE } else { 'https://netviz.woofi-developments.at' }
 $dir = Join-Path $env:TEMP 'netviz-scan'
 New-Item -ItemType Directory -Force $dir | Out-Null
 
