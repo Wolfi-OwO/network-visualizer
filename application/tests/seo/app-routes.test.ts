@@ -9,7 +9,7 @@ describe('seo: APP_ROUTES', () => {
   it('lists exactly the paths client/src/router.tsx declares', () => {
     const source = readFileSync('client/src/router.tsx', 'utf8');
     const declared = new Set<string>();
-    for (const m of source.matchAll(/path: '([^']+)'|legalRoute\('([^']+)'/g)) {
+    for (const m of source.matchAll(/path: '([^']+)'|(?:legalRoute|lazyPage)\('([^']+)'/g)) {
       const p = (m[1] ?? m[2])!;
       if (p === '*') continue;
       declared.add(p.startsWith('/') ? p : `/${p}`);
