@@ -2407,6 +2407,8 @@ export default function NetworkBuilderPage() {
         .openChallenge(key)
         .then(({ data }) => {
           clearTrace()
+          // A notice about the visitor's own network would read as part of the ticket.
+          clearStatus()
           setTerminalId(null)
           sessions.current.clear()
           setCheckResult(null)
@@ -2423,7 +2425,7 @@ export default function NetworkBuilderPage() {
         })
         .catch(() => notify('The ticket could not be loaded', 'error'))
     },
-    [clearTrace, enter, applyTopology, notify],
+    [clearTrace, enter, applyTopology, notify, clearStatus],
   )
 
   // Arriving from the home page or "My network". Waits until a ticket kept over a reload has been restored.
