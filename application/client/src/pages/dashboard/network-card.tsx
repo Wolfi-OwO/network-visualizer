@@ -4,7 +4,7 @@ import { ArrowUpRight, House, Monitor, Network, RefreshCw, Router } from 'lucide
 import type { NetworkEdge, NetworkTopology } from '../../types/index.ts'
 import { Skeleton } from '../../components/skeleton.tsx'
 import { meta as deviceMeta } from '../network/device-catalog.tsx'
-import { isPowerType } from '../network/power-model.ts'
+import { isPowerType } from '../network/power-types.ts'
 import { layoutPlan, PLAN_FONT } from '../network/plan-layout.ts'
 
 // three.js is fetched only after the visitor does something: on the first load the flat plan is enough, and building the
@@ -231,8 +231,8 @@ function NetworkPreview({ topology }: { topology: NetworkTopology }) {
 function Figure({ label, value, line, loading }: { label: string; value: number; line?: string; loading: boolean }) {
   return (
     <div>
-      <dt className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-        {line && <span aria-hidden="true" className="h-[3px] w-4 rounded-full" style={{ background: line }} />}
+      <dt className="flex items-center gap-2 whitespace-nowrap text-xs text-[var(--text-secondary)]">
+        {line && <span aria-hidden="true" className="h-[3px] w-4 shrink-0 rounded-full" style={{ background: line }} />}
         {label}
       </dt>
       <dd className="mt-1 font-mono text-lg leading-none tabular-nums text-[var(--text-primary)]">
@@ -311,7 +311,7 @@ export default function NetworkCard({
     >
       <div className="flex min-h-16 items-center justify-between gap-4 border-b border-[var(--border)] px-4 py-3">
         <div className="min-w-0">
-          <h2 id="network-heading" className="truncate text-base font-semibold leading-snug text-[var(--text-primary)]">
+          <h2 id="network-heading" className="line-clamp-2 break-words text-base font-semibold leading-snug text-[var(--text-primary)]">
             {loading ? <Skeleton className="my-0.5 h-4 w-36" /> : (network?.name ?? 'Your network')}
           </h2>
           {loading ? (
@@ -367,7 +367,7 @@ export default function NetworkCard({
       </div>
 
       {(loading || drawn) && (
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--border)] px-4 py-3 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-3 border-t border-[var(--border)] px-4 py-3 sm:grid-cols-[repeat(4,auto)]">
           <Figure label="Devices" value={network?.nodes.length ?? 0} loading={loading} />
           <Figure label="Data links" value={count.data} line={DATA} loading={loading} />
           <Figure label="Power cables" value={count.power} line={POWER} loading={loading} />

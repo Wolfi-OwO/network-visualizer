@@ -66,10 +66,10 @@ export default function Footer() {
             title={buildInfo}
             className="group inline-flex rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
-            <span className="inline-flex items-center gap-2 rounded-lg border border-transparent bg-[var(--bg-700)] px-2.5 py-1 font-mono text-[var(--text-muted)] transition-colors duration-200 group-hover:border-[var(--accent)]">
+            <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-transparent bg-[var(--bg-700)] px-2.5 py-1 font-mono text-[var(--text-muted)] transition-colors duration-200 group-hover:border-[var(--accent)]">
               <Code2 className="h-3.5 w-3.5 text-[var(--accent)]" />
-              <span className="text-[var(--text-primary)]">{appConfig.repoLabel}</span>
-              <span className="text-[var(--glass-border)]">·</span>
+              <span className="text-[var(--text-primary)] lg:max-xl:sr-only">{appConfig.repoLabel}</span>
+              <span className="text-[var(--glass-border)] lg:max-xl:hidden">·</span>
               <span>
                 {appConfig.mode === 'production' ? `v${appConfig.version}` : shortRev || 'dev'}
               </span>

@@ -24,16 +24,9 @@ import type {
   PowerConfig,
   PowerVoltage,
 } from '../../types/index.ts'
+import { isPowerType, POWER_TYPES } from './power-types.ts'
 
-export const POWER_TYPES: readonly NodeType[] = [
-  'power_grid',
-  'generator',
-  'solar',
-  'transformer',
-  'breaker',
-  'pdu',
-  'ups',
-]
+export { isPowerType, POWER_TYPES }
 
 /** Devices outside the user's building. They have their own supply, so they never need a power line. */
 const EXTERNAL_TYPES: readonly NodeType[] = ['isp', 'www', 'cloud']
@@ -42,10 +35,6 @@ const EXTERNAL_TYPES: readonly NodeType[] = ['isp', 'www', 'cloud']
 const BATTERY_TYPES: readonly NodeType[] = ['laptop', 'phone']
 
 const SOURCE_PRIORITY: readonly NodeType[] = ['power_grid', 'solar', 'generator']
-
-export function isPowerType(type: string): boolean {
-  return (POWER_TYPES as readonly string[]).includes(type)
-}
 
 export function needsPower(type: string): boolean {
   return (

@@ -808,6 +808,7 @@ function makeBuilder(
                 : '#4b5563'
             : '#58a6ff'
         curves.set(e.id, { curve, source: e.source })
+        const crowded = preview && snap.edges.length > 150
         // Thickness follows the camera distance: a fixed one was thinner than a pixel once the whole network was in view.
         const thick = preview
           ? view.current.fit.dist * (isPower ? 0.0007 : 0.0012)
@@ -816,7 +817,15 @@ function makeBuilder(
             : 0.03
         const geo = new THREE.TubeGeometry(curve, 28, thick, 8, false)
         const mat = preview
-          ? new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: false })
+          ? new THREE.MeshBasicMaterial({
+              color,
+              toneMapped: false,
+              fog: false,
+              // Hundreds of links from one switch would pile up into a solid sheet that hides the devices under it.
+              transparent: crowded,
+              opacity: crowded ? 0.5 : 1,
+              depthWrite: !crowded,
+            })
           : new THREE.MeshStandardMaterial({
               color,
               emissive: color,
