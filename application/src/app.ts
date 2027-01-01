@@ -23,12 +23,14 @@ import networksRouter from './routes/networks.routes.js';
 import { readFile } from 'node:fs/promises';
 import { renderIndex } from './seo/render.js';
 import { APP_ROUTES } from './seo/pages.js';
+import { adventDay } from './services/advent-service.js';
 import cidrRouter from './routes/cidr.routes.js';
 import packetsRouter from './routes/packets.routes.js';
 import captureRouter from './routes/capture.routes.js';
 import scanRouter from './routes/scan.routes.js';
 import sharesRouter from './routes/share.routes.js';
 import { challengesRouter, simulateRouter } from './routes/simulate.routes.js';
+import adventRouter from './routes/advent.routes.js';
 import leaderboardRouter from './routes/leaderboard.routes.js';
 
 // The built SPA is served from <cwd>/client/dist. In dev the cwd is the
@@ -152,6 +154,7 @@ app.use('/api/scans', scanRouter); // hands a scan to the tab that started it
 app.use('/api/shares', sharesRouter);
 app.use('/api/simulate', simulateRouter);
 app.use('/api/challenges', challengesRouter);
+app.use('/api/advent', adventRouter);
 app.use('/api/leaderboard', leaderboardRouter);
 
 // RFC 9116. A dot-directory is skipped by express.static, so this one file is served by hand.
@@ -172,7 +175,9 @@ app.get(/^(?!\/api|\/auth).*/, async (req, res, next) => {
     const html = renderIndex(await readFile(path.join(clientDist, 'index.html'), 'utf8'), req.path);
     // The shell is the answer for every URL, but only the routes the app knows are a 200: a made-up address gets
     // the shell with a 404 status, so crawlers drop it and the client renders its not-found page.
-    const known = APP_ROUTES.has(req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path);
+    const route = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
+    // The calendar page exists only during its season.
+    const known = APP_ROUTES.has(route) && (route !== '/advent' || adventDay() > 0);
     res
       .status(known ? 200 : 404)
       .set('Cache-Control', REVALIDATE)

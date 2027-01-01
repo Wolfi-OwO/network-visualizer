@@ -1,7 +1,8 @@
 // Checks a repaired network against a challenge's goals.
 
 import type { NetworkNode, NetworkTopology } from '../types/index.js';
-import { CHALLENGES, buildChallenge, type Challenge, type Goal } from '../db/challenges.js';
+import { CHALLENGES, buildNetwork, type Challenge, type Goal } from '../db/challenges.js';
+import { openDoor } from './advent-service.js';
 import { tracePacket } from './packet-sender-service.js';
 import { addressesOf, dnsLookup, withLeases } from './host-net.js';
 import { attempt, returnPath } from './shell-service.js';
@@ -16,9 +17,9 @@ export interface GoalResult {
 const summary = ({ key, name, level, area, story, goals }: Challenge) => ({ key, name, level, area, story, goals: goals.map((g) => g.text) });
 
 /** What the diagram on the card needs. It shows the symptom the goals already state, never where the fault is. */
-function shape({ key, goals }: Challenge) {
-  const failing = goals.find((g) => !g.blocked)!;
-  const { nodes, edges } = buildChallenge(key)!;
+function shape(challenge: Challenge) {
+  const failing = challenge.goals.find((g) => !g.blocked)!;
+  const { nodes, edges } = buildNetwork(challenge);
   return {
     nodes: nodes.map((n) => ({ id: n.id, type: n.type, label: n.label, x: n.position.x, y: n.position.y })),
     failing: [failing.from, failing.to],
@@ -26,14 +27,18 @@ function shape({ key, goals }: Challenge) {
   };
 }
 
-let listed: (ReturnType<typeof summary> & { shape: ReturnType<typeof shape> })[] | undefined;
+export const cardOf = (challenge: Challenge) => ({ ...summary(challenge), shape: shape(challenge) });
+
+// Advent doors are looked up separately: they never appear in the ticket list, and a locked one is not found.
+const find = (key: string) => CHALLENGES.find((c) => c.key === key) ?? openDoor(key);
+
+let listed: ReturnType<typeof cardOf>[] | undefined;
 // Built once: every request would otherwise rebuild all the networks.
-export const listChallenges = () => (listed ??= CHALLENGES.map((c) => ({ ...summary(c), shape: shape(c) })));
+export const listChallenges = () => (listed ??= CHALLENGES.map(cardOf));
 
 export function getChallenge(key: string) {
-  const challenge = CHALLENGES.find((c) => c.key === key);
-  const network = buildChallenge(key);
-  return challenge && network ? { ...summary(challenge), ...network } : null;
+  const challenge = find(key);
+  return challenge ? { ...summary(challenge), ...buildNetwork(challenge) } : null;
 }
 
 function checkGoal(topology: NetworkTopology, goal: Goal, unpowered: string[]): GoalResult {
@@ -85,22 +90,25 @@ function checkGoal(topology: NetworkTopology, goal: Goal, unpowered: string[]): 
  * Every ticket is a settings fault. A repair that swaps devices or cables (two PCs wired straight together pass most
  * goals) may count as solved, but not for the leaderboard.
  */
-function sameWiring(key: string, topology: NetworkTopology): boolean {
-  const original = buildChallenge(key)!;
+function sameWiring(challenge: Challenge, topology: NetworkTopology): boolean {
+  const original = buildNetwork(challenge);
   const shape = (t: Pick<NetworkTopology, 'nodes' | 'edges'>) =>
     [...t.nodes.map((n) => `${n.id}:${n.type}`), ...t.edges.map((e) => [e.source, e.target].sort().join('>'))].sort().join('|');
   return shape(topology) === shape(original);
 }
 
 export function checkChallenge(key: string, topology: NetworkTopology, unpowered: string[] = []) {
-  const challenge = CHALLENGES.find((c) => c.key === key);
-  if (!challenge) return null;
+  const challenge = find(key);
+  return challenge ? checkNetwork(challenge, topology, unpowered) : null;
+}
+
+export function checkNetwork(challenge: Challenge, topology: NetworkTopology, unpowered: string[] = []) {
   // Which hosts use DHCP and which routers forward strictly is part of the ticket, not of the answer.
-  const original = new Map(buildChallenge(key)!.nodes.map((n) => [n.id, n.config]));
+  const original = new Map(buildNetwork(challenge).nodes.map((n) => [n.id, n.config]));
   const pinned = withLeases({
     ...topology,
     nodes: topology.nodes.map((n) => ({ ...n, config: { ...n.config, dhcpClient: original.get(n.id)?.dhcpClient, staticRouting: original.get(n.id)?.staticRouting } })),
   });
   const goals = challenge.goals.map((g) => checkGoal(pinned, g, unpowered));
-  return { solved: goals.every((g) => g.passed), goals, sameWiring: sameWiring(key, topology) };
+  return { solved: goals.every((g) => g.passed), goals, sameWiring: sameWiring(challenge, topology) };
 }

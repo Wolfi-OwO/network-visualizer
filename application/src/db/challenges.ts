@@ -171,7 +171,10 @@ export const CHALLENGES: Challenge[] = [
 
 export function buildChallenge(key: string, faulty = true): { nodes: NetworkNode[]; edges: NetworkEdge[] } | null {
   const challenge = CHALLENGES.find((c) => c.key === key);
-  if (!challenge) return null;
+  return challenge ? buildNetwork(challenge, faulty) : null;
+}
+
+export function buildNetwork(challenge: Challenge, faulty = true): { nodes: NetworkNode[]; edges: NetworkEdge[] } {
   resetMacs();
   const sketch = new Sketch(0, 0);
   challenge.build(sketch);

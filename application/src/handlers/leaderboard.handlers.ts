@@ -8,9 +8,11 @@ import { listChallenges } from '../services/challenge-service.js';
 // GET /api/leaderboard — the fastest first repairs, per ticket and overall.
 export async function getLeaderboard(req: Request, res: Response): Promise<void> {
   const viewer = req.user?.id ?? req.guest?.ownerId;
-  const board = await runs.leaderboard(listChallenges().map((c) => c.key), viewer);
+  const keys = listChallenges().map((c) => c.key);
+  const board = await runs.leaderboard(keys, viewer);
   const me = viewer ? await runs.myRuns(viewer) : { name: null, solved: [] };
-  res.json({ ...board, me });
+  // Advent doors have their own board: their runs do not count among the tickets.
+  res.json({ ...board, me: { ...me, solved: me.solved.filter((s) => keys.includes(s.key)) } });
 }
 
 // PUT /api/leaderboard/name — show my times under this name.

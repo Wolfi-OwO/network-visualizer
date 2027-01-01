@@ -27,6 +27,7 @@ export const APP_ROUTES: ReadonlySet<string> = new Set([
   '/network',
   '/cidr',
   '/my-network',
+  '/advent',
   '/leaderboard',
   '/account',
   '/privacy',

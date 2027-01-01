@@ -53,6 +53,11 @@ x-netviz: &netviz-base
   cap_drop: [ALL]
   env_file:
     - .env
+  # The advent calendar's doors are not in the public repo or the image: advent/doors.mjs next to this file.
+  environment:
+    ADVENT_DOORS_FILE: /app/advent/doors.mjs
+  volumes:
+    - ./advent:/app/advent:ro
   # MEASURED: `docker stats --no-stream netviz` on the VPS, 2026-09-05 —
   # once right after boot (idle, DB connected, no requests yet) and again
   # after firing 30 concurrent requests at /api/live: 37.1 MiB and 37.2 MiB
