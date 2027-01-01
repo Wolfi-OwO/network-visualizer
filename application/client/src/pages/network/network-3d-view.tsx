@@ -24,6 +24,10 @@ export interface Live {
 }
 
 interface Props {
+  /** A small look-at-only card: cheaper shadows. */
+  preview?: boolean
+  /** Called once, after the first frame is drawn. */
+  onReady?: () => void
   live?: { current: Live }
   nodes: NetworkNode[]
   edges: NetworkEdge[]
@@ -49,6 +53,8 @@ const WORLD = 3000
 
 /** Camera state shared between the React controls and the scene loop. */
 interface View {
+  shadowSize: number
+  ready?: () => void
   yaw: number
   pitch: number
   dist: number
@@ -82,6 +88,7 @@ interface View {
 }
 
 const newView = (): View => ({
+  shadowSize: 4096,
   pick: null,
   selectedId: null,
   yaw: 0.6,
@@ -107,7 +114,7 @@ const newView = (): View => ({
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 /** A read-only isometric view of the same network. Editing stays in the 2D diagram. */
-export default function Network3DView({ nodes, edges, power, live, selectedId, onSelect }: Props) {
+export default function Network3DView({ nodes, edges, power, live, selectedId, onSelect, preview, onReady }: Props) {
   // The page hands over fresh arrays on every render (a packet moving re-renders it). Rebuilding the scene each
   // time would tear every mesh down mid-flight, so the snapshot only changes when something visible does.
   const signature = JSON.stringify([
@@ -129,6 +136,8 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
   ref.current = useMemo(() => ({ nodes, edges, power }), [signature])
   const view = useRef<View>(newView())
   view.current.selectedId = selectedId ?? null
+  view.current.shadowSize = preview ? 1024 : 4096
+  view.current.ready = onReady
   const build = useMemo<SceneBuilder>(() => makeBuilder(ref, view, live), [live])
   const [help, setHelp] = useState(false)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -441,7 +450,7 @@ function makeBuilder(
     const sun = new THREE.DirectionalLight(0xffffff, 2.2)
     sun.position.set(6, 12, 8)
     sun.castShadow = true
-    sun.shadow.mapSize.set(4096, 4096)
+    sun.shadow.mapSize.set(view.current.shadowSize, view.current.shadowSize)
     sun.shadow.bias = -0.0004
     sun.shadow.normalBias = 0.02
     sun.shadow.camera.left = -20
@@ -889,6 +898,11 @@ function makeBuilder(
         if (view.current.walk) view.current.advance?.(0.016)
         // With reduced motion this is the only frame, so it has to land on the framed view, not 14% of the way.
         applyCamera(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0.14)
+        if (view.current.ready) {
+          // After this frame is on screen, so the plan underneath is never faded out over an empty canvas.
+          requestAnimationFrame(view.current.ready)
+          view.current.ready = undefined
+        }
       },
       dispose() {
         clear()

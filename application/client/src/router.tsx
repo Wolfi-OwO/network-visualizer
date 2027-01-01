@@ -4,27 +4,20 @@ import RegularLayout from './layouts/regular-layout.tsx'
 import AdminLayout from './layouts/admin-layout.tsx'
 import ErrorPage from './layouts/error-page.tsx'
 import DashboardPage from './pages/dashboard/dashboard-page.tsx'
-import PacketCapturePage from './pages/packets/packet-capture-page.tsx'
-import NetworkBuilderPage from './pages/network/network-builder-page.tsx'
-import CIDRCalculatorPage from './pages/cidr/cidr-calculator-page.tsx'
-import MyNetworkPage from './pages/my-network/my-network-page.tsx'
-import LeaderboardPage from './pages/leaderboard-page.tsx'
-import AdminPage from './pages/admin/admin-page.tsx'
-import LoginPage from './pages/auth/login-page.tsx'
-import LegalPage from './pages/legal/legal-page.tsx'
-import AccountPage from './pages/account/account-page.tsx'
 import NotFoundPage from './pages/error/not-found-page.tsx'
+import { lazyPage } from './lib/lazy-page.tsx'
 
 // § 5 ECG requires the legal information to be available on the service itself,
 // so each document gets an in-app route. The HTML is produced from the repo-root
 // markdown at build time and lazy-loaded, so it costs the main bundle nothing.
-const legalRoute = (path: string, load: () => Promise<{ title: string; html: string }>) => ({
-  path,
-  lazy: async () => {
-    const { title, html } = await load()
-    return { Component: () => <LegalPage title={title} html={html} /> }
-  },
-})
+const legalRoute = (path: string, load: () => Promise<{ title: string; html: string }>) =>
+  lazyPage(path, async () => {
+    const [{ title, html }, { default: LegalPage }] = await Promise.all([
+      load(),
+      import('./pages/legal/legal-page.tsx'),
+    ])
+    return { default: () => <LegalPage title={title} html={html} /> }
+  })
 
 // URL <-> layout/page mapping (React Browser Router).
 // NOTE: the status page is not a route here — it is served on its own `status.`
@@ -36,8 +29,7 @@ export const router = createBrowserRouter([
     errorElement: <ErrorPage />,
     children: [
       {
-        path: '/login',
-        element: <LoginPage />,
+        ...lazyPage('/login', () => import('./pages/auth/login-page.tsx')),
         errorElement: <ErrorPage />,
       },
       {
@@ -46,12 +38,12 @@ export const router = createBrowserRouter([
         errorElement: <ErrorPage />,
         children: [
           { index: true, element: <DashboardPage /> },
-          { path: 'packets', element: <PacketCapturePage /> },
-          { path: 'network', element: <NetworkBuilderPage /> },
-          { path: 'cidr', element: <CIDRCalculatorPage /> },
-          { path: 'my-network', element: <MyNetworkPage /> },
-          { path: 'leaderboard', element: <LeaderboardPage /> },
-          { path: 'account', element: <AccountPage /> },
+          lazyPage('packets', () => import('./pages/packets/packet-capture-page.tsx')),
+          lazyPage('network', () => import('./pages/network/network-builder-page.tsx')),
+          lazyPage('cidr', () => import('./pages/cidr/cidr-calculator-page.tsx')),
+          lazyPage('my-network', () => import('./pages/my-network/my-network-page.tsx')),
+          lazyPage('leaderboard', () => import('./pages/leaderboard-page.tsx')),
+          lazyPage('account', () => import('./pages/account/account-page.tsx')),
           legalRoute('privacy', () => import('virtual:legal/privacy')),
           legalRoute('impressum', () => import('virtual:legal/impressum')),
           legalRoute('terms', () => import('virtual:legal/terms')),
@@ -62,7 +54,7 @@ export const router = createBrowserRouter([
         path: '/admin',
         element: <AdminLayout />,
         errorElement: <ErrorPage />,
-        children: [{ index: true, element: <AdminPage /> }],
+        children: [{ ...lazyPage('', () => import('./pages/admin/admin-page.tsx'), '/admin'), path: undefined, index: true }],
       },
     ],
   },

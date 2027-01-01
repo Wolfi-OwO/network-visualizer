@@ -13,8 +13,12 @@ import Leaderboard from '../../components/board/leaderboard.tsx'
 import TicketGrid from '../../components/board/ticket-grid.tsx'
 import FeaturedTicket from '../../components/board/featured-ticket.tsx'
 
-// three.js stays out of the dashboard bundle until the card is on screen.
-const Network3DView = lazy(() => import('../network/network-3d-view.tsx'))
+// three.js is fetched only after the visitor does something: on the first load the flat plan is enough, and building the
+// scene there cost seconds of blocked main thread on a phone. A chunk that fails to load just leaves the plan.
+const Network3DView = lazy(() =>
+  import('../network/network-3d-view.tsx').catch(() => ({ default: () => <></> })),
+)
+const INTENT = ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'scroll', 'keydown'] as const
 
 function hasWebGL(): boolean {
   try {
@@ -225,14 +229,200 @@ const TOOLS = [
   { to: '/cidr', name: 'CIDR calculator', hint: 'Subnets, supernets, ranges', Icon: Calculator },
 ]
 
-export default function DashboardPage() {
-  const [webgl] = useState(hasWebGL)
-  const [stats, setStats] = useState<PacketStats | null>(null)
-  const [topology, setTopology] = useState<NetworkTopology | null>(null)
+/** Live rate and protocol mix. It redraws about 12 times a second, so it keeps that state to itself. */
+function LiveTraffic({ stats }: { stats: PacketStats | null }) {
   const arrivals = useRef<{ t: number; n: number }[]>([])
   const [tick, setTick] = useState(() => Date.now())
   const [live, setLive] = useState(false)
   const [rate, setRate] = useState(0)
+
+  useEffect(() => {
+    // The live feed the capture page uses: every batch of new packets is one arrival. The first message is the
+    // backlog already in the buffer, so it is not counted as traffic happening now.
+    const es = new EventSource('/api/packets/stream?summary=1')
+    let first = true
+    es.onopen = () =>  setLive(true)
+    es.onerror = () =>  setLive(false)
+    es.onmessage = (ev) => {
+      if (first) {
+        first = false
+        return
+      }
+      try {
+        const batch = JSON.parse(ev.data) as unknown[]
+        arrivals.current.push({ t: Date.now(), n: batch.length })
+      } catch {
+        /* a malformed frame is skipped */
+      }
+    }
+
+    // ~12 frames a second: slide the graph window and ease the number toward the recent average
+    let shown = 0
+    const frame = setInterval(() => {
+      if (document.hidden) return
+      const t = Date.now()
+      const keep = t - (HISTORY + 2) * 1000
+      while (arrivals.current.length && arrivals.current[0].t < keep) arrivals.current.shift()
+      let n = 0
+      for (const a of arrivals.current) if (a.t > t - SMOOTH_WINDOW_MS) n += a.n
+      const target = n / (SMOOTH_WINDOW_MS / 1000)
+      shown += (target - shown) * 0.25
+      setTick(t)
+      setRate(shown)
+    }, 80)
+
+    return () => {
+      clearInterval(frame)
+      es.close()
+    }
+  }, [])
+
+  const protocols = stats
+    ? Object.entries(stats.byProtocol)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+    : []
+
+  return (
+    <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-900)] p-4">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)]">
+            On the wire
+            <span
+              className="h-[6px] w-[6px] rounded-[1px]"
+              style={{
+                background: live ? 'var(--green)' : 'var(--bg-600)',
+                animation: live ? 'live-pulse 2.4s ease-in-out infinite' : undefined,
+              }}
+              title={live ? 'Live' : 'Not connected'}
+            />
+          </h2>
+          <p className="mt-1 font-mono text-2xl leading-none tabular-nums text-[var(--text-primary)]">
+            {live ? rate.toFixed(1) : '–'}
+            <span className="ml-1 text-xs text-[var(--text-muted)]">pkt/s</span>
+          </p>
+        </div>
+        <p className="text-right font-mono text-xs text-[var(--text-muted)]">
+          {stats ? `${stats.total.toLocaleString()} captured` : ''}
+        </p>
+      </div>
+      <div className="mt-3">
+        <LiveGraph arrivals={arrivals.current} now={tick} />
+      </div>
+      {/* The protocol mix arrives late; its room is held from the start. */}
+      <div className="min-h-[5.75rem]">
+      {protocols.length > 0 && stats && (
+        <>
+          <div
+            className="mt-4 flex h-2 overflow-hidden rounded-[2px] bg-[var(--bg-800)]"
+            aria-hidden="true"
+          >
+            {protocols.map(([proto, count]) => (
+              <div
+                key={proto}
+                style={{
+                  width: `${(count / stats.total) * 100}%`,
+                  background: PROTO_COLORS[proto] ?? '#8a887e',
+                }}
+              />
+            ))}
+          </div>
+          <ul className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1">
+            {protocols.map(([proto, count]) => (
+              <li
+                key={proto}
+                className="flex items-center justify-between font-mono text-xs"
+              >
+                <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+                  <span
+                    className="h-[7px] w-[7px] rounded-[1px]"
+                    style={{ background: PROTO_COLORS[proto] ?? '#8a887e' }}
+                  />
+                  {proto}
+                </span>
+                <span className="tabular-nums text-[var(--text-muted)]">
+                  {((count / stats.total) * 100).toFixed(0)}%
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      </div>
+    </section>
+  )
+}
+
+/** The saved network as a flat plan first, in 3D from the visitor's first move while the card is on screen. */
+function NetworkPreview({ topology }: { topology: NetworkTopology }) {
+  const card = useRef<HTMLDivElement>(null)
+  const [wanted, setWanted] = useState(false)
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    let moved = false
+    let visible = false
+    const decide = () => {
+      if (moved && visible && hasWebGL()) setWanted(true)
+      if (moved && visible) stop()
+    }
+    let quiet: number | undefined
+    const start = () => {
+      moved = true
+      decide()
+    }
+    // A touch or wheel is usually the start of a scroll, and building the scene then would freeze it: wait until
+    // scrolling has stopped. A mouse or a key cannot be interrupted that way, so those start at once.
+    const onIntent = (e: Event) => {
+      if (e instanceof KeyboardEvent || (e instanceof PointerEvent && e.pointerType === 'mouse')) return start()
+      window.clearTimeout(quiet)
+      quiet = window.setTimeout(start, 500)
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      decide()
+    })
+    const stop = () => {
+      window.clearTimeout(quiet)
+      observer.disconnect()
+      INTENT.forEach((type) => window.removeEventListener(type, onIntent, true))
+    }
+    if (card.current) observer.observe(card.current)
+    INTENT.forEach((type) => window.addEventListener(type, onIntent, { capture: true, passive: true }))
+    return stop
+  }, [])
+
+  return (
+    <div ref={card} className="absolute inset-0">
+      <div
+        aria-hidden={ready}
+        className={`absolute inset-0 transition-opacity duration-300 ease-out motion-reduce:transition-none ${ready ? 'pointer-events-none opacity-0' : ''}`}
+      >
+        <TopologyPlan topology={topology} />
+      </div>
+      {wanted && (
+        <div
+          className={`absolute inset-0 transition-opacity duration-300 ease-out motion-reduce:transition-none ${ready ? '' : 'opacity-0'}`}
+        >
+          <Suspense fallback={null}>
+            <Network3DView
+              nodes={topology.nodes}
+              edges={topology.edges}
+              power={null}
+              preview
+              onReady={() => setReady(true)}
+            />
+          </Suspense>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function DashboardPage() {
+  const [stats, setStats] = useState<PacketStats | null>(null)
+  const [topology, setTopology] = useState<NetworkTopology | null>(null)
   const [reachable, setReachable] = useState<boolean | null>(null)
   const [topologySettled, setTopologySettled] = useState(false)
   const { user, loading: identifying } = useAuth()
@@ -274,57 +464,15 @@ export default function DashboardPage() {
       .catch(() => {})
       .finally(() => alive.current && setTopologySettled(true))
 
-    // The live feed the capture page uses: every batch of new packets is one arrival. The first message is the
-    // backlog already in the buffer, so it is not counted as traffic happening now.
-    const es = new EventSource('/api/packets/stream?summary=1')
-    let first = true
-    es.onopen = () => alive.current && setLive(true)
-    es.onerror = () => alive.current && setLive(false)
-    es.onmessage = (ev) => {
-      if (first) {
-        first = false
-        return
-      }
-      try {
-        const batch = JSON.parse(ev.data) as unknown[]
-        arrivals.current.push({ t: Date.now(), n: batch.length })
-      } catch {
-        /* a malformed frame is skipped */
-      }
-    }
-
-    // ~12 frames a second: slide the graph window and ease the number toward the recent average
-    let shown = 0
-    const frame = setInterval(() => {
-      if (!alive.current) return
-      const t = Date.now()
-      const keep = t - (HISTORY + 2) * 1000
-      while (arrivals.current.length && arrivals.current[0].t < keep) arrivals.current.shift()
-      let n = 0
-      for (const a of arrivals.current) if (a.t > t - SMOOTH_WINDOW_MS) n += a.n
-      const target = n / (SMOOTH_WINDOW_MS / 1000)
-      shown += (target - shown) * 0.25
-      setTick(t)
-      setRate(shown)
-    }, 80)
-
     return () => {
       alive.current = false
       clearInterval(t)
-      clearInterval(frame)
-      es.close()
     }
   }, [])
 
   const firewallRules = shown
     ? shown.nodes.reduce((sum, n) => sum + (n.config.firewallRules?.length ?? 0), 0)
     : '–'
-
-  const protocols = stats
-    ? Object.entries(stats.byProtocol)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 6)
-    : []
 
   const now = new Date()
   const today = now.toLocaleDateString(undefined, {
@@ -337,9 +485,13 @@ export default function DashboardPage() {
     <div className="h-full overflow-y-auto">
       <div className="stagger mx-auto flex max-w-[1240px] flex-col gap-6 p-4 sm:p-8 3xl:min-h-full 3xl:max-w-none 3xl:px-12">
         <header className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
-            <span>{user ? today : `${greetingFor(now.getHours())} · ${today}`}</span>
-            <span className="flex items-center gap-1.5">
+          {/* One line at every width: a wrap here, when the status text changes, would move the whole page. */}
+          <div className="flex items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
+            <span className="min-w-0 truncate">
+              {!user && <span className="max-sm:hidden">{greetingFor(now.getHours())} · </span>}
+              {today}
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
               <span
                 className="h-[7px] w-[7px] rounded-[2px]"
                 style={{
@@ -351,11 +503,8 @@ export default function DashboardPage() {
                         : 'var(--bg-600)',
                 }}
               />
-              {reachable === false
-                ? 'backend unreachable'
-                : reachable
-                  ? 'backend connected'
-                  : 'connecting'}
+              {reachable !== null && <span className="max-sm:sr-only">backend </span>}
+              {reachable === false ? 'unreachable' : reachable ? 'connected' : 'connecting'}
             </span>
           </div>
           {/* Both states hold the same three rows, so nothing below moves when the session answer arrives. */}
@@ -448,23 +597,14 @@ export default function DashboardPage() {
               </Link>
             </div>
             <div
-              className="relative aspect-[640/320] max-sm:aspect-[4/3] w-full 3xl:aspect-auto 3xl:min-h-[520px] 3xl:flex-1"
+              className="relative aspect-[640/320] max-sm:aspect-[4/3] w-full flex-1 3xl:aspect-auto 3xl:min-h-[520px]"
               style={{
                 backgroundImage: 'radial-gradient(#2a302b 1px, transparent 1px)',
                 backgroundSize: '20px 20px',
               }}
             >
               {shown && shown.nodes.length > 0 ? (
-                webgl ? (
-                  // The same 3D scene as the builder, so the first thing you see is the real thing, drawn in depth.
-                  <div className="absolute inset-0">
-                    <Suspense fallback={<TopologyPlan topology={shown} />}>
-                      <Network3DView nodes={shown.nodes} edges={shown.edges} power={null} />
-                    </Suspense>
-                  </div>
-                ) : (
-                  <TopologyPlan topology={shown} />
-                )
+                <NetworkPreview topology={shown} />
               ) : !topologySettled ? (
                 <Skeleton className="h-full w-full rounded-none" />
               ) : (
@@ -508,73 +648,7 @@ export default function DashboardPage() {
               <ArrowUpRight size={15} className="shrink-0 text-[var(--accent-2)]" />
             </Link>
 
-            <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-900)] p-4">
-              <div className="flex items-end justify-between gap-3">
-                <div>
-                  <h2 className="flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)]">
-                    On the wire
-                    <span
-                      className="h-[6px] w-[6px] rounded-[1px]"
-                      style={{
-                        background: live ? 'var(--green)' : 'var(--bg-600)',
-                        animation: live ? 'live-pulse 2.4s ease-in-out infinite' : undefined,
-                      }}
-                      title={live ? 'Live' : 'Not connected'}
-                    />
-                  </h2>
-                  <p className="mt-1 font-mono text-2xl leading-none tabular-nums text-[var(--text-primary)]">
-                    {live ? rate.toFixed(1) : '–'}
-                    <span className="ml-1 text-xs text-[var(--text-muted)]">pkt/s</span>
-                  </p>
-                </div>
-                <p className="text-right font-mono text-xs text-[var(--text-muted)]">
-                  {stats ? `${stats.total.toLocaleString()} captured` : ''}
-                </p>
-              </div>
-              <div className="mt-3">
-                <LiveGraph arrivals={arrivals.current} now={tick} />
-              </div>
-              {/* The protocol mix arrives late; its room is held from the start. */}
-              <div className="min-h-[5.75rem]">
-              {protocols.length > 0 && stats && (
-                <>
-                  <div
-                    className="mt-4 flex h-2 overflow-hidden rounded-[2px] bg-[var(--bg-800)]"
-                    aria-hidden="true"
-                  >
-                    {protocols.map(([proto, count]) => (
-                      <div
-                        key={proto}
-                        style={{
-                          width: `${(count / stats.total) * 100}%`,
-                          background: PROTO_COLORS[proto] ?? '#8a887e',
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <ul className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1">
-                    {protocols.map(([proto, count]) => (
-                      <li
-                        key={proto}
-                        className="flex items-center justify-between font-mono text-xs"
-                      >
-                        <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
-                          <span
-                            className="h-[7px] w-[7px] rounded-[1px]"
-                            style={{ background: PROTO_COLORS[proto] ?? '#8a887e' }}
-                          />
-                          {proto}
-                        </span>
-                        <span className="tabular-nums text-[var(--text-muted)]">
-                          {((count / stats.total) * 100).toFixed(0)}%
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              </div>
-            </section>
+            <LiveTraffic stats={stats} />
 
             <nav aria-label="Tools" className="grid gap-2">
               <p className="font-mono text-xs text-[var(--text-muted)]">Start something</p>
