@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { createKit } from './device-models.ts'
 import { POWER_STATE_COLOR, VOLTAGE_COLOR } from './power-context.tsx'
 import { isPowerType, type PowerReport } from './power-model.ts'
+import { fitCamera, modelScales, project, type CameraFit, type Inset, type Solid } from './preview-fit.ts'
 import type { NetworkEdge, NetworkNode } from '../../types/index.ts'
 import type { Flight } from './packet-flight-layer.tsx'
 
@@ -24,7 +25,7 @@ export interface Live {
 }
 
 interface Props {
-  /** A small look-at-only card: cheaper shadows. */
+  /** The card on the home page: framed to its box, enlarged devices, no shadows, and only the names that fit. */
   preview?: boolean
   /** Called once, after the first frame is drawn. */
   onReady?: () => void
@@ -53,7 +54,7 @@ const WORLD = 3000
 
 /** Camera state shared between the React controls and the scene loop. */
 interface View {
-  shadowSize: number
+  preview: boolean
   ready?: () => void
   yaw: number
   pitch: number
@@ -65,7 +66,7 @@ interface View {
   /** Set by "Reset view": the scene re-frames on its next frame. */
   refit: boolean
   /** Where the whole network sits, filled in by the scene. */
-  fit: { tx: number; tz: number; dist: number }
+  fit: CameraFit
   /** Draws one frame now, for reduced-motion users whose scene has no animation loop. */
   render: (() => void) | null
   /** Which device lies under a point of the view (normalised device coordinates), set by the scene. */
@@ -88,7 +89,7 @@ interface View {
 }
 
 const newView = (): View => ({
-  shadowSize: 4096,
+  preview: false,
   pick: null,
   selectedId: null,
   yaw: 0.6,
@@ -107,7 +108,7 @@ const newView = (): View => ({
   advance: null,
   userMoved: false,
   refit: false,
-  fit: { tx: 0, tz: 0, dist: 12 },
+  fit: { tx: 0, tz: 0, dist: 12, yaw: 0.6, pitch: 0.62 },
   render: null,
 })
 
@@ -136,7 +137,7 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
   ref.current = useMemo(() => ({ nodes, edges, power }), [signature])
   const view = useRef<View>(newView())
   view.current.selectedId = selectedId ?? null
-  view.current.shadowSize = preview ? 1024 : 4096
+  view.current.preview = Boolean(preview)
   view.current.ready = onReady
   const build = useMemo<SceneBuilder>(() => makeBuilder(ref, view, live), [live])
   const [help, setHelp] = useState(false)
@@ -149,7 +150,7 @@ export default function Network3DView({ nodes, edges, power, live, selectedId, o
   }
   const zoom = (factor: number) => {
     const v = view.current
-    v.dist = clamp(v.dist * factor, 2.5, MAX_DIST)
+    v.dist = clamp(v.dist * factor, 2.5, (v.preview ? Math.max(MAX_DIST, v.fit.dist * 1.5) : MAX_DIST))
     touch()
   }
   const orbit = (dx: number, dy: number) => {
@@ -442,15 +443,16 @@ function makeBuilder(
   live: { current: Live } | undefined,
 ): SceneBuilder {
   return ({ THREE, scene, camera, renderer }) => {
+    const preview = view.current.preview
     renderer.setClearColor(0x000000, 0)
-    renderer.shadowMap.enabled = true
+    renderer.shadowMap.enabled = !preview
     renderer.shadowMap.type = THREE.PCFShadowMap
 
-    scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x10131a, 0.9))
+    scene.add(new THREE.HemisphereLight(0xbfd4ff, preview ? 0x59615b : 0x10131a, preview ? 1.8 : 0.9))
     const sun = new THREE.DirectionalLight(0xffffff, 2.2)
     sun.position.set(6, 12, 8)
-    sun.castShadow = true
-    sun.shadow.mapSize.set(view.current.shadowSize, view.current.shadowSize)
+    sun.castShadow = !preview
+    sun.shadow.mapSize.set(4096, 4096)
     sun.shadow.bias = -0.0004
     sun.shadow.normalBias = 0.02
     sun.shadow.camera.left = -20
@@ -468,13 +470,17 @@ function makeBuilder(
     ground.position.y = -0.01
     ground.receiveShadow = true
     scene.add(ground)
-    const grid = new THREE.GridHelper(600, 300, 0x2a3036, 0x1a1f22)
+    const grid = preview
+      ? new THREE.GridHelper(600, 300, 0x343b36, 0x2a302c)
+      : new THREE.GridHelper(600, 300, 0x2a3036, 0x1a1f22)
     scene.add(grid)
 
     // The far ground fades into the page colour. Without fog the ground ended in a hard edge with a black band
     // above it, because the canvas is transparent over the page.
     const fogColour =
-      getComputedStyle(document.documentElement).getPropertyValue('--bg-950').trim() || '#0f1110'
+      getComputedStyle(document.documentElement)
+        .getPropertyValue(preview ? '--bg-800' : '--bg-950')
+        .trim() || '#0f1110'
     scene.fog = new THREE.Fog(fogColour, 60, 400)
     ground.material.color.set(fogColour)
 
@@ -551,7 +557,8 @@ function makeBuilder(
     const center = new THREE.Vector3()
     let radius = 10
 
-    const labelTexture = (text: string, color: string) => {
+    const labelTexture = (name: string, color: string) => {
+      const text = name.length > 18 ? `${name.slice(0, 17)}…` : name
       const c = document.createElement('canvas')
       c.width = 512
       c.height = 128
@@ -560,19 +567,94 @@ function makeBuilder(
       g.textAlign = 'center'
       g.textBaseline = 'middle'
       g.fillStyle = 'rgba(10,12,13,0.82)'
-      const w = Math.min(500, g.measureText(text).width + 40)
+      // The texture has a fixed width, so a long name gets smaller letters: at full size its ends were cut off.
+      const room = 460 / g.measureText(text).width
+      if (room < 1) g.font = `600 ${Math.floor(52 * room)}px ui-monospace, monospace`
+      const w = g.measureText(text).width + 40
       g.beginPath()
       g.roundRect(256 - w / 2, 22, w, 84, 14)
       g.fill()
       g.fillStyle = color
-      g.fillText(text.slice(0, 18), 256, 66)
+      g.fillText(text, 256, 66)
       const tex = new THREE.CanvasTexture(c)
       tex.colorSpace = THREE.SRGBColorSpace
       tex.anisotropy = 8
       return tex
     }
 
+    // Preview only: the camera fit follows the shape of the card, and names keep one size on screen.
+    let solids: Solid[] = []
+    let names: { id: string; text: string; x: number; z: number; top: number; weight: number }[] = []
+    let eye = 1
+    let fitted = { w: 0, h: 0 }
+    const labels = new Map<string, import('three').Sprite>()
+    const dropLabels = () => {
+      for (const sprite of labels.values()) {
+        world.remove(sprite)
+        sprite.material.map?.dispose()
+        sprite.material.dispose()
+      }
+      labels.clear()
+    }
+    const frame = () => {
+      const { x: w, y: h } = renderer.getSize(new THREE.Vector2())
+      fitted = { w, h }
+      if (!w || !h || solids.length === 0) return
+      // The buttons sit in a column on the right, on phones in a row along the top (the classes of the toolbar below).
+      const button = matchMedia('(pointer: coarse)').matches ? 40 : 32
+      const row = matchMedia('(max-width: 639px)').matches
+      const long = 5 * button + 4 * 6 + 20
+      const bar = row
+        ? { x0: w - long, x1: w, y0: 0, y1: button + 20 }
+        : { x0: w - button - 20, x1: w, y0: 0, y1: long }
+      const inset: Inset = {
+        left: 16 / w,
+        right: (row ? 16 : button + 24) / w,
+        top: (row ? button + 24 : 36) / h,
+        bottom: 16 / h,
+      }
+      const fit = fitCamera(solids, w / h, camera.fov, inset)
+      view.current.fit = fit
+      if (!view.current.userMoved) view.current.refit = true
+      grid.scale.setScalar(Math.max(1, Math.round(fit.dist / 40)))
+
+      dropLabels()
+      const spriteH = row ? 26 : 30
+      const unit = (2 * Math.tan((camera.fov * Math.PI) / 360)) / h
+      const taken = [bar]
+      const limit = Math.max(6, Math.round((w * h) / 24_000))
+      for (const n of [...names].sort((a, b) => b.weight - a.weight)) {
+        if (labels.size >= limit) break
+        const at = project([{ x: n.x, z: n.z, h: n.top, r: 0 }], fit, w / h, camera.fov)
+        const x = ((at[0]!.x + 1) / 2) * w
+        const y = (1 - (Math.max(...at.map((q) => q.y)) + 1) / 2) * h
+        const half = Math.min(18, n.text.length) * (spriteH / 8) + 6
+        const box = { x0: x - half, x1: x + half, y0: y - spriteH * 0.87, y1: y }
+        if (box.x0 < 4 || box.x1 > w - 4 || box.y0 < 4) continue
+        if (taken.some((t) => box.x0 < t.x1 && box.x1 > t.x0 && box.y0 < t.y1 && box.y1 > t.y0)) continue
+        taken.push(box)
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: labelTexture(n.text, '#e9e6dc'),
+            transparent: true,
+            depthTest: false,
+            sizeAttenuation: false,
+            toneMapped: false,
+            fog: false,
+          }),
+        )
+        sprite.center.set(0.5, 0)
+        sprite.scale.set(spriteH * 4 * unit, spriteH * unit, 1)
+        sprite.position.set(n.x, n.top, n.z)
+        sprite.renderOrder = 10
+        sprite.userData.nodeId = n.id
+        labels.set(n.id, sprite)
+        world.add(sprite)
+      }
+    }
+
     const clear = () => {
+      dropLabels()
       for (const child of [...world.children]) world.remove(child)
       for (const d of disposables.splice(0)) d.dispose()
       pulses.length = 0
@@ -600,12 +682,32 @@ function makeBuilder(
           tx: center.x,
           tz: center.z + radius * 0.15,
           dist: clamp(radius * 2.45, 8, MAX_DIST),
+          yaw: 0.6,
+          pitch: 0.62,
         }
         if (!view.current.userMoved) view.current.refit = true
       }
 
+      const power = new Set(snap.nodes.filter((n) => isPowerType(n.type)).map((n) => n.id))
+      const isPowerEdge = (e: NetworkEdge) =>
+        e.config?.medium === 'power' || power.has(e.source) || power.has(e.target)
+      // A hundred devices at their real size are specks from where the camera has to stand, so the preview enlarges them.
+      const scales = new Map<string, number>()
+      const weight = new Map<string, number>()
+      solids = []
+      names = []
+      if (preview) {
+        const sizes = modelScales(snap.nodes.map((n) => ({ x: n.position.x * SCALE, y: n.position.y * SCALE })))
+        snap.nodes.forEach((n, i) => scales.set(n.id, sizes[i]!))
+        eye = [...sizes].sort((a, b) => a - b)[sizes.length >> 1] ?? 1
+        for (const e of snap.edges)
+          for (const id of [e.source, e.target])
+            weight.set(id, (weight.get(id) ?? 0) + (isPowerEdge(e) ? 0.2 : 1))
+      }
+
       for (const n of snap.nodes) {
         const m = meta(n.type)
+        const s = scales.get(n.id) ?? 1
         const p = pos.get(n.id) as import('three').Vector3
         const np = snap.power?.nodes[n.id]
         const dead =
@@ -616,7 +718,11 @@ function makeBuilder(
             np.state === 'tripped' ||
             np.state === 'overload')
         const off = n.config.powered === false
-        const { group, h, w } = kit.make(n.type, { accent: m.color, on: !dead && !off })
+        const model = kit.make(n.type, { accent: m.color, on: !dead && !off })
+        const { group } = model
+        const h = model.h * s
+        const w = model.w * s
+        group.scale.setScalar(s)
         group.position.set(p.x, 0.06, p.z)
         group.traverse((o) => {
           o.castShadow = true
@@ -626,7 +732,14 @@ function makeBuilder(
         world.add(group)
 
         const baseGeo = new THREE.CylinderGeometry(w * 0.78, w * 0.86, 0.06, 40)
-        const baseMat = new THREE.MeshStandardMaterial({ color: 0x161a1c, roughness: 0.7 })
+        // In the preview the disc carries the colour of the device type. Unlit and dimmed, because the brighter light there
+        // washed every colour out to white and the models disappeared on top of it.
+        const baseMat = preview
+          ? new THREE.MeshBasicMaterial({
+              color: new THREE.Color(dead || off ? '#6b7280' : m.color).lerp(new THREE.Color('#1c201d'), 0.55),
+              toneMapped: false,
+            })
+          : new THREE.MeshStandardMaterial({ color: 0x161a1c, roughness: 0.7 })
         const base = new THREE.Mesh(baseGeo, baseMat)
         base.position.set(p.x, 0.03, p.z)
         base.receiveShadow = true
@@ -636,13 +749,21 @@ function makeBuilder(
 
         // A light on top: green when the device runs, amber on battery, red when dead.
         const stateColor = np ? POWER_STATE_COLOR[np.state] : off ? '#6b7280' : '#5ec27f'
-        const ledGeo = new THREE.SphereGeometry(0.07, 16, 12)
+        const ledGeo = new THREE.SphereGeometry(0.07 * s, 16, 12)
         const ledMat = new THREE.MeshBasicMaterial({ color: stateColor })
         const led = new THREE.Mesh(ledGeo, ledMat)
-        led.position.set(p.x + w * 0.32, h + 0.14, p.z + w * 0.32)
+        led.position.set(p.x + w * 0.32, h + 0.14 * s, p.z + w * 0.32)
+        // From far away a green dot over every healthy device is noise, so the preview only marks the others.
+        led.visible = !preview || stateColor !== '#5ec27f'
         world.add(led)
         disposables.push(ledGeo, ledMat)
 
+        if (preview) {
+          solids.push({ x: p.x, z: p.z, h: h + 0.2 * s, r: w * 0.86 })
+          const text = n.config.hostname ?? n.label
+          names.push({ id: n.id, text, x: p.x, z: p.z, top: h + 0.25 * s, weight: weight.get(n.id) ?? 0 })
+          continue
+        }
         const tex = labelTexture(n.config.hostname ?? n.label, '#e8e6df')
         const sprite = new THREE.Sprite(
           new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }),
@@ -655,17 +776,25 @@ function makeBuilder(
         disposables.push(tex, sprite.material)
       }
 
+      if (preview) {
+        // The cables arch, so the top of each arch has to stay in view too.
+        for (const e of snap.edges) {
+          const a = pos.get(e.source)
+          const b = pos.get(e.target)
+          if (a && b)
+            solids.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, h: 0.5 * eye + a.distanceTo(b) * 0.03, r: 0 })
+        }
+        frame()
+      }
+
       for (const e of snap.edges) {
         const a = pos.get(e.source)
         const b = pos.get(e.target)
         if (!a || !b) continue
-        const isPower =
-          e.config?.medium === 'power' ||
-          isPowerType(snap.nodes.find((n) => n.id === e.source)?.type ?? '') ||
-          isPowerType(snap.nodes.find((n) => n.id === e.target)?.type ?? '')
+        const isPower = isPowerEdge(e)
         const ep = snap.power?.edges[e.id]
         const down = e.config?.status === 'down'
-        const lift = isPower ? 0.5 : 0.28
+        const lift = (isPower ? 0.5 : 0.28) * (preview ? ((scales.get(e.source) ?? 1) + (scales.get(e.target) ?? 1)) / 2 : 1)
         const mid = a.clone().add(b).multiplyScalar(0.5)
         mid.y = lift + a.distanceTo(b) * 0.06
         const curve = new THREE.QuadraticBezierCurve3(
@@ -678,16 +807,35 @@ function makeBuilder(
           : isPower
             ? ep?.voltage
               ? VOLTAGE_COLOR[ep.voltage]
-              : '#4b5563'
+              : preview
+                ? '#b98a3c'
+                : '#4b5563'
             : '#58a6ff'
         curves.set(e.id, { curve, source: e.source })
-        const geo = new THREE.TubeGeometry(curve, 28, isPower ? 0.045 : 0.03, 8, false)
-        const mat = new THREE.MeshStandardMaterial({
-          color,
-          emissive: color,
-          emissiveIntensity: isPower && !ep ? 0 : 0.5,
-          roughness: 0.4,
-        })
+        const crowded = preview && snap.edges.length > 150
+        // Thickness follows the camera distance: a fixed one was thinner than a pixel once the whole network was in view.
+        const thick = preview
+          ? view.current.fit.dist * (isPower ? 0.0007 : 0.0012)
+          : isPower
+            ? 0.045
+            : 0.03
+        const geo = new THREE.TubeGeometry(curve, 28, thick, 8, false)
+        const mat = preview
+          ? new THREE.MeshBasicMaterial({
+              color,
+              toneMapped: false,
+              fog: false,
+              // Hundreds of links from one switch would pile up into a solid sheet that hides the devices under it.
+              transparent: crowded,
+              opacity: crowded ? 0.5 : 1,
+              depthWrite: !crowded,
+            })
+          : new THREE.MeshStandardMaterial({
+              color,
+              emissive: color,
+              emissiveIntensity: isPower && !ep ? 0 : 0.5,
+              roughness: 0.4,
+            })
         world.add(new THREE.Mesh(geo, mat))
         disposables.push(geo, mat)
         if (isPower && ep && ep.flowW > 0) {
@@ -812,14 +960,14 @@ function makeBuilder(
     view.current.advance = (dt: number) => {
       const v = view.current
       const h = v.held
-      const speed = (h.has('shift') ? 9 : 3.5) * dt
+      const speed = (h.has('shift') ? 9 : 3.5) * eye * dt
       const f =
         (h.has('w') || h.has('arrowup') ? 1 : 0) - (h.has('s') || h.has('arrowdown') ? 1 : 0)
       const r = (h.has('d') ? 1 : 0) - (h.has('a') ? 1 : 0)
       // Forward is the way the camera faces on the floor, right is a quarter turn clockwise from it.
       v.wx += (-Math.sin(v.wyaw) * f + Math.cos(v.wyaw) * r) * speed
       v.wz += (-Math.cos(v.wyaw) * f - Math.sin(v.wyaw) * r) * speed
-      v.wy = clamp(v.wy + ((h.has(' ') ? 1 : 0) - (h.has('c') ? 1 : 0)) * speed, 0.35, 8)
+      v.wy = clamp(v.wy + ((h.has(' ') ? 1 : 0) - (h.has('c') ? 1 : 0)) * speed, 0.35 * eye, 8 * eye)
       v.wyaw += ((h.has('arrowleft') ? 1 : 0) - (h.has('arrowright') ? 1 : 0)) * 1.8 * dt
       // Keep the walker on the ground plane (WORLD wide); a quarter of it each way stays well inside the fog.
       v.wx = clamp(v.wx, -WORLD / 4, WORLD / 4)
@@ -834,7 +982,7 @@ function makeBuilder(
         walkCur.z = v.wz = camera.position.z
         walkCur.yaw = v.wyaw = cur.yaw
         walkCur.pitch = -cur.pitch
-        v.wy = 1.4
+        v.wy = 1.4 * eye
         v.wpitch = -0.2
         v.walkInit = false
       }
@@ -857,8 +1005,8 @@ function makeBuilder(
         v.tx = v.fit.tx
         v.tz = v.fit.tz
         v.dist = v.fit.dist
-        v.yaw = 0.6
-        v.pitch = 0.62
+        v.yaw = v.fit.yaw
+        v.pitch = v.fit.pitch
         v.refit = false
       }
       cur.yaw += (v.yaw - cur.yaw) * ease
@@ -879,16 +1027,28 @@ function makeBuilder(
       }
       camera.lookAt(cur.tx, 0.3, cur.tz)
     }
+    // True when the card changed shape: the network is framed again for the new one.
+    const reshaped = () => {
+      if (!preview) return false
+      const { x, y } = renderer.getSize(new THREE.Vector2())
+      if (x === fitted.w && y === fitted.h) return false
+      frame()
+      return true
+    }
     // Without an animation loop (reduced motion) the controls draw their own frames, jumping straight to the target.
     view.current.render = () => {
       if (ref.current !== built) rebuild(ref.current)
+      reshaped()
       applyCamera(1)
       syncRing(0)
       renderer.render(scene, camera)
     }
     return {
       update() {
+        const first = preview && built === null
         if (ref.current !== built) rebuild(ref.current)
+        // The preview fades in over the plan, so its first frame is already the framed view and not a flight towards it.
+        const snap = reshaped() || first
         for (const p of pulses) {
           p.t = (p.t + 0.016 * p.speed) % 1
           p.mesh.position.copy(p.curve.getPoint(p.t))
@@ -897,7 +1057,7 @@ function makeBuilder(
         syncRing(performance.now() / 1000)
         if (view.current.walk) view.current.advance?.(0.016)
         // With reduced motion this is the only frame, so it has to land on the framed view, not 14% of the way.
-        applyCamera(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0.14)
+        applyCamera(snap || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0.14)
         if (view.current.ready) {
           // After this frame is on screen, so the plan underneath is never faded out over an empty canvas.
           requestAnimationFrame(view.current.ready)
