@@ -3,6 +3,10 @@
 
 import type { NetworkEdge, NetworkInterface, NetworkNode } from '../types/index.js';
 import { Sketch, iface, resetMacs, route, rule, service } from './example-kit.js';
+import { SITE_TICKETS } from './tickets/sites.js';
+import { EDGE_TICKETS } from './tickets/edge.js';
+import { SERVICE_TICKETS } from './tickets/services.js';
+import { FLOOR_TICKETS } from './tickets/floor.js';
 
 export interface Goal {
   text: string;
@@ -13,16 +17,21 @@ export interface Goal {
   family?: 4 | 6;
   /** The goal is met when the connection does not get through. */
   blocked?: boolean;
+  /** `from` must get `to`'s address for this name from a DNS server before it connects. */
+  name?: string;
 }
 
 export interface Challenge {
   key: string;
   name: string;
-  level: 'Easy' | 'Medium' | 'Hard';
+  level: 'Easy' | 'Medium' | 'Hard' | 'Expert';
   /** The complaint, as a user would report it. */
   story: string;
   goals: Goal[];
   build: (s: Sketch) => void;
+  /** What is broken, applied to the healthy network `build` draws. Each one alone must break a goal. */
+  faults?: ((s: Sketch) => void)[];
+  area?: 'sites' | 'edge' | 'services' | 'floors';
 }
 
 const v6 = (i: NetworkInterface, address: string): NetworkInterface => ({ ...i, ipv6: address });
@@ -42,7 +51,7 @@ function office(s: Sketch, pc1: { prefix?: number; gw?: string }, pc2Ip = '192.1
   s.link('r1', 'srv');
 }
 
-export const CHALLENGES: Challenge[] = [
+const BASIC: Challenge[] = [
   {
     key: 'mask',
     name: 'Only one PC is affected',
@@ -112,10 +121,12 @@ export const CHALLENGES: Challenge[] = [
     build: (s) => {
       s.add('r1', 'router', 'HQ-Router', -150, 0, {
         interfaces: [iface('eth0', '10.1.0.1', 24), iface('wan', '10.0.0.1', 30)],
+        staticRouting: true,
         routingTable: [route('10.20.0.0', 24, '10.0.0.2', 'wan')],
       });
       s.add('r2', 'router', 'Branch-Router', 150, 0, {
         interfaces: [iface('eth0', '10.2.0.1', 24), iface('wan', '10.0.0.2', 30)],
+        staticRouting: true,
         routingTable: [route('10.1.0.0', 24, '10.0.0.1', 'wan')],
       });
       s.host('pc1', 'pc', 'HQ-PC', -440, 0, { ip: '10.1.0.10', prefix: 24, gw: '10.1.0.1' });
@@ -145,11 +156,25 @@ export const CHALLENGES: Challenge[] = [
   },
 ];
 
-export function buildChallenge(key: string): { nodes: NetworkNode[]; edges: NetworkEdge[] } | null {
+/** Which part of the company a ticket is about. The board picks its icon by it; it says nothing about the fault. */
+function inArea(area: NonNullable<Challenge['area']>, tickets: Challenge[]): Challenge[] {
+  return tickets.map((t) => ({ ...t, area }));
+}
+
+export const CHALLENGES: Challenge[] = [
+  ...BASIC,
+  ...inArea('sites', SITE_TICKETS),
+  ...inArea('edge', EDGE_TICKETS),
+  ...inArea('services', SERVICE_TICKETS),
+  ...inArea('floors', FLOOR_TICKETS),
+];
+
+export function buildChallenge(key: string, faulty = true): { nodes: NetworkNode[]; edges: NetworkEdge[] } | null {
   const challenge = CHALLENGES.find((c) => c.key === key);
   if (!challenge) return null;
   resetMacs();
   const sketch = new Sketch(0, 0);
   challenge.build(sketch);
+  if (faulty) for (const fault of challenge.faults ?? []) fault(sketch);
   return { nodes: sketch.nodes, edges: sketch.edges };
 }

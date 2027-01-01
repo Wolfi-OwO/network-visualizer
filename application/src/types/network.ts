@@ -102,6 +102,10 @@ export interface NetworkNodeConfig {
   dhcp?: DhcpConfig;
   /** Router, L3 switch or firewall: forwards DHCP broadcasts to a server in another segment. */
   dhcpRelay?: boolean;
+  /** Takes its address from a DHCP server; the engine works the lease out from the server's settings. */
+  dhcpClient?: boolean;
+  /** Forwards only by its own ports and routing table, next hop included (repair tickets). */
+  staticRouting?: boolean;
   dns?: DnsConfig;
   services?: ServiceConfig[];
   webPage?: WebPage;

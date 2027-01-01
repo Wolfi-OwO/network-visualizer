@@ -392,7 +392,7 @@ export default function DashboardPage() {
             </aside>
           </div>
           <div className="mt-3">
-            <TicketGrid tickets={tickets} board={board} />
+            <TicketGrid tickets={tickets} board={board} limit={6} />
           </div>
         </section>
 

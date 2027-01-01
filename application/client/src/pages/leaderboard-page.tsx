@@ -7,7 +7,7 @@ export default function LeaderboardPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto grid max-w-[1240px] gap-6 p-4 sm:p-8 lg:grid-cols-12 3xl:max-w-none 3xl:px-12">
+      <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1240px] gap-6 p-4 sm:p-8 lg:grid-cols-12 3xl:max-w-none 3xl:px-12">
         <header className="lg:col-span-12">
           <h1 className="text-[1.75rem] font-semibold tracking-tight text-[var(--text-primary)]">Leaderboard</h1>
           <p className="mt-1 max-w-[65ch] text-[0.875rem] leading-relaxed text-[var(--text-secondary)]">

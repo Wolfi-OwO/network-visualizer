@@ -7,7 +7,7 @@ import { formatIpv6, parseIpv6 } from '../lib/ipv6.js';
 import { tracePacket, type TraceResult } from './packet-sender-service.js';
 import {
   addressesOf, defaultRoute, inSubnet, ipToInt, ipv6Of, isDataLink, isInternet, isL3, nameOf,
-  prefixOf, segmentOf, type Family,
+  prefixOf, segmentOf, dnsLookup, withLeases, type Family,
 } from './host-net.js';
 import { arpFrame, icmp6Echo, icmpEcho, icmpError, neighborAdvertisement, neighborSolicitation } from './shell-frames.js';
 
@@ -71,15 +71,10 @@ function resolve(topology: NetworkTopology, from: NetworkNode, word: string, fam
   const lower = word.toLowerCase();
   let node = nodes.find((n) => n.config.hostname?.toLowerCase() === lower || n.label.toLowerCase() === lower);
   if (!node) {
-    for (const server of topology.nodes) {
-      const record = server.config.dns?.enabled
-        ? server.config.dns.records.find((r) => r.hostname.toLowerCase() === lower && r.type === (family === 6 ? 'AAAA' : 'A'))
-        : undefined;
-      if (record) {
-        node = nodes.find((n) => addressesOf(topology, n, family).includes(record.value));
-        if (!node) return { ip: record.value, label: `${word} [${record.value}]` };
-        break;
-      }
+    const answer = dnsLookup(topology, lower, family);
+    if (answer) {
+      node = nodes.find((n) => addressesOf(topology, n, family).includes(answer.ip));
+      if (!node) return { ip: answer.ip, label: `${word} [${answer.ip}]` };
     }
   }
   const ip = node ? addressesOf(topology, node, family)[0] ?? (isInternet(node) && family === 4 ? '203.0.113.10' : undefined) : undefined;
@@ -159,14 +154,28 @@ export function attempt(topology: NetworkTopology, src: NetworkNode, dst: Networ
   const request = { protocol: 'icmp' as const, family, unpoweredNodeIds: unpowered, ttl };
   const forward = tracePacket(topology, { ...request, srcNodeId: src.id, dstNodeId: dst.id });
   if (!forward.success) return { forward, ok: false };
+  return { forward, ...returnPath(topology, src, dst, family, unpowered, forward, ttl) };
+}
+
+/** Whether the answer to a delivered packet gets home, for ping as for a TCP connection. */
+export function returnPath(
+  topology: NetworkTopology,
+  src: NetworkNode,
+  dst: NetworkNode,
+  family: Family,
+  unpowered: string[],
+  forward: Attempt['forward'],
+  ttl = 64,
+): { back?: Attempt['back']; ok: boolean } {
+  const request = { protocol: 'icmp' as const, family, unpoweredNodeIds: unpowered, ttl };
   // Behind source NAT the reply is addressed to the router and follows its table back.
   const translated = family === 4 && forward.packet.srcIp !== src.config.interfaces?.[0]?.ipAddress && !isInternet(src);
-  if (translated) return { forward, ok: true };
+  if (translated) return { ok: true };
   const back = tracePacket(topology, { ...request, srcNodeId: dst.id, dstNodeId: src.id, reply: false, ttl: 64 });
   // The reply is stateful through firewalls; what can still stop it is addressing and routing.
   const stateful = back.success ? back : tracePacket(topology, { ...request, srcNodeId: dst.id, dstNodeId: src.id, reply: true });
   const hostFault = !back.success && /mask|gateway|Duplicate|IPv6|prefix/i.test(back.blockedBy ?? '');
-  return { forward, back: hostFault ? back : stateful, ok: !hostFault && stateful.success };
+  return { back: hostFault ? back : stateful, ok: !hostFault && stateful.success };
 }
 
 function ping(topology: NetworkTopology, src: NetworkNode, target: Target, family: Family, unpowered: string[], cache: Neighbor[]): ShellResult {
@@ -346,6 +355,7 @@ export function runCommand(
   line: string,
   { unpowered = [], cache = [] }: { unpowered?: string[]; cache?: Neighbor[] } = {},
 ): ShellResult {
+  topology = withLeases(topology);
   const node = topology.nodes.find((n) => n.id === nodeId);
   if (!node) return plain(['This device is not in the network.']);
   const [command = '', ...args] = line.trim().split(/\s+/);

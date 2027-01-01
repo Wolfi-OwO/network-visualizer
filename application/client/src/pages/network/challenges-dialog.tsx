@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { simulate, type ChallengeInfo } from '../../lib/api/simulate.ts'
+import { LEVEL } from '../../components/board/symptom.ts'
 import Dialog from './dialog.tsx'
 import { solvedChallenges } from './solved-challenges.ts'
-
-const LEVEL_COLOR = { Easy: 'var(--green)', Medium: 'var(--yellow)', Hard: 'var(--red)' } as const
 
 /** Broken networks, listed the way they reach a technician: as tickets. */
 export default function ChallengesDialog({ onOpen, onClose }: { onOpen: (key: string) => void; onClose: () => void }) {
@@ -38,7 +37,7 @@ export default function ChallengesDialog({ onOpen, onClose }: { onOpen: (key: st
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)]">{c.name}</span>
-                  <span className="text-xs" style={{ color: LEVEL_COLOR[c.level] }}>{c.level}</span>
+                  <span className="text-xs" style={{ color: LEVEL[c.level] }}>{c.level}</span>
                 </span>
                 <span className="mt-1 block text-xs leading-relaxed text-[var(--text-secondary)]">{c.story}</span>
               </span>

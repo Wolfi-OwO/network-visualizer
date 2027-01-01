@@ -6,7 +6,7 @@ import type {
   ServiceConfig,
   RoutingTableEntry,
 } from '../types/index.js';
-import { addressesOf, deliveryProblem, inSubnet, isDataLink, maskToPrefix, type Family } from './host-net.js';
+import { addressesOf, deliveryProblem, inSubnet, isDataLink, maskToPrefix, routeProblem, withLeases, type Family } from './host-net.js';
 
 // Realistic application-layer response banner for a reached service
 function serviceBanner(svc: ServiceConfig, node: NetworkNode, dstIp: string): string {
@@ -290,6 +290,7 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
   const id = uuidv4();
   const timestamp = Date.now();
   const ttl = req.ttl ?? 64;
+  topology = withLeases(topology);
 
   const srcNode = topology.nodes.find((n) => n.id === req.srcNodeId);
   const dstNode = topology.nodes.find((n) => n.id === req.dstNodeId);
@@ -491,6 +492,19 @@ export function tracePacket(topology: NetworkTopology, req: SendPacketRequest): 
       blockedAt = nodeName;
       blockedBy = 'Device powered off';
       break;
+    }
+
+    // ── Strict routing (repair tickets) ──────────────────────────────────────
+    if (isL3 && !isDestination) {
+      const next = pathNodes.slice(i + 1).find((n) => isL3Type(n.type) || isInternet(n));
+      const problem = routeProblem(node, dstIp, next, family);
+      if (problem) {
+        hops.push({ step: i, nodeId: node.id, nodeName, nodeType: node.type, action: 'no_route', detail: problem.reason, latencyMs: hopLatency, edgeId });
+        blocked = true;
+        blockedAt = nodeName;
+        blockedBy = problem.blockedBy;
+        break;
+      }
     }
 
     // ── Firewall node ───────────────────────────────────────────────────────
