@@ -104,6 +104,12 @@ export interface NetworkNodeConfig {
   dhcpRelay?: boolean;
   /** Takes its address from a DHCP server; the engine works the lease out from the server's settings. */
   dhcpClient?: boolean;
+  /** DNS servers set by hand on a host, comma-separated. Empty means the ones DHCP handed out, if any. */
+  dnsServers?: string;
+  /** Runtime only, never saved: the DNS servers that came with the DHCP lease. */
+  leasedDns?: string;
+  /** Wireless client: name of the Wi-Fi network it is set to join. */
+  wifiNetwork?: string;
   /** Forwards only by its own ports and routing table, next hop included (repair tickets). */
   staticRouting?: boolean;
   dns?: DnsConfig;

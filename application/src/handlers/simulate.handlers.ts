@@ -6,6 +6,7 @@ import type { NetworkEdge, NetworkNode, NetworkTopology } from '../types/index.j
 import { BadRequestError, NotFoundError } from '../lib/errors.js';
 import { assertListWithinLimits } from '../lib/limits.js';
 import { runCommand, type Neighbor } from '../services/shell-service.js';
+import { loadPage } from '../services/laptop-service.js';
 import { tracePacket, type SendPacketRequest } from '../services/packet-sender-service.js';
 import { checkChallenge, getChallenge, listChallenges } from '../services/challenge-service.js';
 import { ownerOf } from '../middlewares/auth.js';
@@ -37,6 +38,14 @@ function guarded<T>(work: () => T): T {
     if (error instanceof TypeError) throw new BadRequestError('Malformed network');
     throw error;
   }
+}
+
+// POST /api/simulate/pages — open one address in a computer's browser.
+export function createPage(req: Request, res: Response): void {
+  const topology = readTopology(req.body);
+  const { nodeId, address, unpoweredNodeIds } = req.body;
+  if (typeof nodeId !== 'string' || typeof address !== 'string' || address.length > 200) throw new BadRequestError('nodeId and address (at most 200 characters) are required');
+  res.status(201).json(guarded(() => loadPage(topology, nodeId, address, strings(unpoweredNodeIds))));
 }
 
 // POST /api/simulate/commands — run one command on one device.

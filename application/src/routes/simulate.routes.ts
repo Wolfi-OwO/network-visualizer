@@ -8,6 +8,7 @@ import { asyncHandler } from '../lib/errors.js';
 
 export const simulateRouter = Router();
 simulateRouter.post('/commands', handlers.createCommand);
+simulateRouter.post('/pages', handlers.createPage);
 simulateRouter.post('/traces', handlers.createSimulatedTrace);
 
 export const challengesRouter = Router();
