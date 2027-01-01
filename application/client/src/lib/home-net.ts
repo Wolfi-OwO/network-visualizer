@@ -196,8 +196,22 @@ export function keepEdits(next: HomeNet, old: HomeNet | null): HomeNet {
     for (const field of kept.fixed) if (field !== 'parent') Object.assign(kept, { [field]: mine[field] })
     return kept.fixed.includes('parent') ? { ...kept, parent: place, guess: false } : kept
   })
-  const processed = tree(devices)
+  const processed = tree(withoutTwins(devices, next))
   return { ...next, devices: processed }
+}
+
+/** The scan draws a box it cannot see (`hidden-…`) when several devices share a socket. If you already added that box
+ *  yourself, yours stays and takes over what else hangs there. One that holds nothing any more goes. */
+function withoutTwins(devices: Device[], scanned: HomeNet): Device[] {
+  const gone = new Set<string>()
+  for (const hidden of devices.filter((d) => d.id.startsWith('hidden-') && !d.edited)) {
+    const onSocket = new Set(scanned.devices.filter((d) => d.parent === hidden.id).map((d) => d.id))
+    const owners = new Set(devices.filter((d) => onSocket.has(d.id) && d.parent?.startsWith('added-')).map((d) => d.parent))
+    const owner = devices.find((d) => owners.has(d.id) && d.parent === hidden.parent)
+    if (owner && owners.size === 1) for (const d of devices) if (d.parent === hidden.id) d.parent = owner.id
+    if (!devices.some((d) => d.parent === hidden.id)) gone.add(hidden.id)
+  }
+  return devices.filter((d) => !gone.has(d.id))
 }
 
 /** A change made by hand, remembered field by field. */

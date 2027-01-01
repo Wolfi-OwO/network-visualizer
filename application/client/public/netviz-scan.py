@@ -448,7 +448,7 @@ def kind_of(*texts):
 
 class Refused(Exception):
     """The password (or user name) was wrong."""
-    headers = {}
+    headers, body = {}, b""
 
 
 class Unreadable(Exception):
@@ -647,7 +647,7 @@ def ask_box(url, body=None, headers=None, login=None, timeout=20):
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             refused = Refused()
-            refused.headers = e.headers
+            refused.headers, refused.body = e.headers, e.read()
             raise refused from None
         raise
 
@@ -2115,6 +2115,660 @@ def ask_eero(say, macs):
     return None
 
 
+# ---------------------------------------------------------------- Livebox (Orange, Sosh)
+
+def livebox_call(ip, service, method, parameters=None, headers=None, timeout=20):
+    """(answer, headers) of one call. Newer firmware wraps the answer once more in "result"."""
+    body = json.dumps({"service": service, "method": method, "parameters": parameters or {}})
+    data, got = ask_box(f"http://{ip}/ws", body, {"Accept": "*/*", "Content-Type": "application/x-sah-ws-4-call+json; charset=UTF-8", **(headers or {})},
+                        timeout=timeout)
+    answer = json.loads(re.sub(r"\[\s*,\s*\]", "[]", data.decode("utf-8", "replace")))  # it writes an empty list as [,]
+    return (answer["result"] if isinstance(answer.get("result"), dict) else answer), got
+
+
+def livebox_answers(ip):
+    """Asked without signing in, so it does not count as a wrong password."""
+    try:
+        answer, _ = livebox_call(ip, "sysbus.DeviceInfo", "get", timeout=3)
+    except Refused:
+        return False
+    return "status" in answer or any("error" in e for e in answer.get("errors") or [])
+
+
+def livebox_read(ip, _, password):
+    app = "netviz-scan"
+    answer, got = livebox_call(ip, "sah.Device.Information", "createContext", {"applicationName": app, "username": "admin", "password": password},
+                               {"Authorization": "X-Sah-Login", "Content-Type": "application/x-sah-ws-4-call+json"})
+    context = (answer.get("data") or {}).get("contextID")
+    if not context:
+        raise Refused()
+    headers = {"Authorization": f"X-Sah {context}", "X-Context": context, "Cookie": cookies(got)}
+    try:
+        # It measures before it answers, which takes longer the more devices there are.
+        answer, _ = livebox_call(ip, "sysbus.TopologyDiagnostics", "buildTopology", {"SendXmlFile": "false"}, headers, timeout=90)
+    finally:
+        try:
+            livebox_call(ip, "sysbus.sah.Device.Information", "releaseContext", {"applicationName": app}, headers)
+        except (Refused, OSError, ValueError, AttributeError):
+            pass  # the session ends by itself
+    tree = answer.get("status") or answer.get("data")
+    if not isinstance(tree, list) or not tree:
+        raise Unreadable("no topology")
+    return livebox_view(tree, ip)
+
+
+def livebox_view(tree, ip):
+    """Devices hang on interfaces and interfaces on devices, in turns. A device with sockets or radios of its own is a
+    repeater."""
+    view = {"nodes": [{"ip": ip, "kind": "router", "base": True}], "clients": [], "tables": []}
+    ports = {}
+
+    def walk(item, at, link, band, port):
+        for child in item.get("Children") or []:
+            tags, name = str(child.get("Tags") or "").split(), child.get("Name")
+            if "voice" in tags:
+                continue
+            if "interface" in tags:
+                if "vap" in tags:
+                    walk(child, at, "wifi", bands(child.get("OperatingFrequencyBand")), None)
+                elif "eth" in tags:
+                    walk(child, at, "wired", None, name or child.get("Key"))
+                else:  # a bridge or the guest network: the real interfaces are below it
+                    walk(child, at, link, band, port)
+                continue
+            mac = norm_mac(child.get("PhysAddress") or child.get("Key"))
+            if "physical" not in tags or not mac:
+                walk(child, at, link, band, port)
+                continue
+            own = [i for i in child.get("Children") or [] if {"eth", "vap", "interface"} & set(str(i.get("Tags") or "").split())]
+            if child.get("Active") is False and not own:
+                continue
+            entry = {"mac": mac, "ip": child.get("IPAddress"), "name": name, "link": link, "band": band, "port": port}
+            if own:
+                view["nodes"].append({**entry, "kind": "repeater", "model": child.get("ModelName"), "parent": at})
+            else:
+                view["clients"].append({**entry, "type": child.get("DeviceType"), "at": at})
+            if at == "base" and port:
+                ports[mac] = port
+            walk(child, mac, None, None, None)
+
+    for root in tree:
+        walk(root, "base", None, None, None)
+    if ports:
+        view["tables"].append((ip, {"ports": ports}))
+    return view
+
+
+# ---------------------------------------------------------------- Freebox
+
+FREEBOX_APP = {"app_id": "at.woofi.netviz-scan", "app_version": "1"}
+
+
+def freebox_base(ip):
+    return working_base((f"http://{ip}",), lambda base: ask_json(base + "/api_version", timeout=3)[0]["api_base_url"])
+
+
+def freebox_ask(api, path, body=None, session=None):
+    headers = {"Content-Type": "application/json", **({"X-Fbx-App-Auth": session} if session else {})}
+    try:
+        answer, _ = ask_json(api + path, None if body is None else json.dumps(body), headers)
+    except Refused as refused:
+        try:
+            answer = json.loads(refused.body)
+        except ValueError:
+            raise refused from None
+    if not answer.get("success"):
+        raise Unreadable(answer.get("error_code") or "no success")
+    return answer.get("result")
+
+
+def ask_freebox(system, say):
+    """Asks the Freebox for access. The owner allows it on the box itself, so there is no password to type."""
+    ip = system["ips"][0]
+    if input("Ask the Freebox for access now? Type y, then confirm on the box (Enter to skip): ").strip().lower() not in ("y", "yes", "j", "ja", "o", "oui"):
+        return None
+    session = api = None
+    try:
+        base = freebox_base(ip)
+        about = ask_json(base + "/api_version")[0]
+        api = f"{base}{about['api_base_url']}v{str(about['api_version']).split('.')[0]}/"
+        pairing = freebox_ask(api, "login/authorize/", {**FREEBOX_APP, "app_name": "NetViz scan", "device_name": socket.gethostname()})
+        say("Now confirm on the Freebox: press the arrow or the tick on its display, or the button it shows. I wait 90 seconds.")
+        state = "pending"
+        for _ in range(45):
+            state = freebox_ask(api, f"login/authorize/{pairing['track_id']}")["status"]
+            if state != "pending":
+                break
+            time.sleep(2)
+        if state != "granted":
+            say("The Freebox did not allow it. Drawing without it.")
+            return None
+        challenge = freebox_ask(api, "login/")["challenge"]
+        proof = hmac.new(pairing["app_token"].encode(), challenge.encode(), "sha1").hexdigest()
+        session = freebox_ask(api, "login/session/", {**FREEBOX_APP, "password": proof})["session_token"]
+        hosts = list(freebox_ask(api, "lan/browser/pub/", session=session) or [])
+        for path, into in (("lan/browser/wifiguest/", hosts), ("repeater/", repeaters := [])):
+            try:  # older boxes have neither
+                into += freebox_ask(api, path, session=session) or []
+            except (Refused, Unreadable, OSError, ValueError):
+                pass
+        note("The Freebox keeps an entry \"NetViz scan\" for the access you gave. You can delete it in Freebox OS under access management, applications.")
+        return freebox_view(hosts, repeaters, ip)
+    except Exception as e:  # firmware we have never seen can answer with anything at all
+        say(f"The Freebox could not be read ({type(e).__name__}: {e}). Drawing without it.")
+        note("The Freebox could not be read: it answered in a way the scan does not know yet.")
+    finally:
+        if session:
+            try:
+                freebox_ask(api, "login/logout/", {}, session)
+            except (Refused, Unreadable, OSError, ValueError, AttributeError):
+                pass  # the session ends by itself
+    return None
+
+
+def freebox_view(hosts, repeaters, ip):
+    def place(host):
+        """Where a device is connected: {at, link, band}. Older boxes do not say, then it stays a guess."""
+        point = host.get("access_point") or {}
+        kind, link = point.get("type"), {"wifi": "wifi", "ethernet": "wired"}.get(point.get("connectivity_type"))
+        band = {"2d4g": "2.4GHz", "5g": "5GHz", "6g": "6GHz"}.get(str((point.get("wifi_information") or {}).get("band")).lower())
+        return {"at": "base" if kind == "gateway" else norm_mac(point.get("mac")) if kind == "repeater" else None, "link": link,
+                "band": band if link == "wifi" else None}
+
+    def address(host):
+        inside = host.get("l2ident") or {}
+        return norm_mac(inside.get("id")) if inside.get("type", "mac_address") == "mac_address" else None
+
+    hosts = [h for h in hosts if h.get("active") is not False and h.get("reachable") is not False and address(h)]
+    listed = {address(h): h for h in hosts}
+    boxes = {norm_mac(r.get("main_mac")): r for r in repeaters}
+    for host in hosts:  # a repeater that only shows up because somebody uses it
+        at = place(host)["at"]
+        if at not in (None, "base") and not near_box({m: [m] for m in boxes if m}, at):
+            boxes[at] = {}
+    view = {"nodes": [{"ip": ip, "kind": "router", "base": True}], "clients": []}
+    for mac, box in boxes.items():
+        if not mac:
+            continue
+        host = listed.get(mac, {})
+        where = place(host)
+        view["nodes"].append({"mac": mac, "ip": ipv4_of(host), "name": box.get("name") or host.get("primary_name"), "model": box.get("model"),
+                              "kind": "repeater", "parent": where["at"], "link": where["link"], "band": where["band"]})
+    for mac, host in listed.items():
+        if mac not in boxes:
+            view["clients"].append({"mac": mac, "ip": ipv4_of(host), "name": host.get("primary_name"), "type": host.get("host_type"), **place(host)})
+    return view
+
+
+def ipv4_of(host):
+    return next((c.get("addr") for c in host.get("l3connectivities") or [] if c.get("af") == "ipv4" and c.get("active") is not False), None)
+
+
+# ---------------------------------------------------------------- Sagemcom (many providers, often without the name on it)
+
+SAGEMCOM_OTHER_WAY = set()  # boxes that refused the first way to sign in
+
+
+def sagemcom_send(base, request, timeout=20):
+    body = urllib.parse.urlencode({"req": json.dumps({"request": request}, separators=(",", ":"))})
+    return ask_json(base + "/cgi/json-req", body, timeout=timeout)[0]["reply"]
+
+
+def sagemcom_old(base):
+    """An empty question without a session. It answers with an error in its own format."""
+    return "error" in sagemcom_send(base, {"id": 0, "session-id": 0, "priority": False, "actions": [], "cnonce": 1, "auth-key": ""}, 3)
+
+
+def sagemcom_new(base):
+    """Newer firmware: this list needs a password, and an address that does not exist is not found."""
+    try:
+        ask_box(base + "/api/v1/home", timeout=3)
+        return False
+    except Refused:
+        pass
+    try:
+        ask_box(base + "/api/v1/netviz-not-there", timeout=3)
+    except urllib.error.HTTPError as e:
+        return e.code == 404
+    except Refused:
+        pass
+    return False
+
+
+def sagemcom_base(ip):
+    bases = (f"http://{ip}", f"https://{ip}")
+    return working_base(bases, sagemcom_old) or working_base(bases, sagemcom_new)
+
+
+class Sagemcom:
+    """One session. Every request is signed with a hash of the password, which method depends on the firmware."""
+
+    def __init__(self, base, user, password, method):
+        self.base, self.user, self.method = base, user, method
+        self.secret = self.hash(password)
+        self.session, self.nonce, self.count, self.fixed = 0, "", -1, False
+
+    def hash(self, text):
+        return hashlib.new(self.method, text.encode()).hexdigest()
+
+    def ask(self, action, priority=False, timeout=20):
+        self.count += 1
+        cnonce = secrets.randbelow(500000)
+        number, nonce = (0, "") if self.fixed else (self.count, self.nonce)
+        credential = self.hash(f"{self.user}:{nonce}:{self.secret}")
+        request = {"id": self.count, "session-id": self.session, "priority": priority, "actions": [{"id": 0, **action}], "cnonce": cnonce,
+                   "auth-key": self.hash(f"{credential}:{number}:{cnonce}:JSON:/cgi/json-req")}
+        reply = sagemcom_send(self.base, request, timeout)
+        problems = [str((reply.get("error") or {}).get("description"))]
+        actions = reply.get("actions") or [{}]
+        problems.append(str((actions[0].get("error") or {}).get("description")))
+        for problem in problems:
+            if problem == "XMO_AUTHENTICATION_ERR":
+                raise Refused()
+            if problem.startswith("XMO_") and problem not in ("XMO_REQUEST_NO_ERR", "XMO_NO_ERR", "XMO_REQUEST_ACTION_ERR"):
+                raise Unreadable(problem)
+        return ((actions[0].get("callbacks") or [{}])[0]).get("parameters") or {}
+
+    def sign_in(self):
+        options = {"nss": [{"name": "gtw", "uri": "http://sagemcom.com/gateway-data"}], "language": "ident",
+                   "context-flags": {"get-content-name": True, "local-time": True}, "capability-depth": 2,
+                   "capability-flags": {"name": True, "default-value": False, "restriction": True, "description": False},
+                   "time-format": "ISO_8601", "write-only-string": "_XMO_WRITE_ONLY_", "undefined-write-only-string": "_XMO_UNDEFINED_WRITE_ONLY_"}
+        got = self.ask({"method": "logIn", "parameters": {"user": self.user, "persistent": True, "session-options": options}}, True, 10)
+        if "id" not in got or "nonce" not in got:
+            raise Unreadable("no session")
+        self.session, self.nonce = int(got["id"]), str(got["nonce"])
+
+    def value(self, path):
+        action = {"method": "getValue", "xpath": urllib.parse.quote(path, "/=[]'@\""), "options": {}}
+        try:
+            return self.ask(action).get("value")
+        except (Refused, Unreadable):
+            if self.fixed or self.method != "md5":
+                raise
+            self.fixed = True  # some firmware signs every request like the first one
+            return self.ask(action).get("value")
+
+
+def sagemcom_read(ip, user, password):
+    base = working_base((f"http://{ip}", f"https://{ip}"), sagemcom_old)
+    if not base:
+        return sagemcom_read_new(ip, user, password)
+    # A wrong password and the wrong method can look the same, and a few wrong tries lock the router. So each password
+    # is refused once at most, and the next one is tried the other way.
+    methods = ("sha512", "md5") if ip in SAGEMCOM_OTHER_WAY else ("md5", "sha512")
+    for method in methods:
+        box = Sagemcom(base, user, password, method)
+        try:
+            box.sign_in()
+            break
+        except Refused:
+            if ip not in SAGEMCOM_OTHER_WAY:
+                print("This router knows two ways to sign in. If you are sure the password is right, type it again and I use the other way.", file=sys.stderr)
+            SAGEMCOM_OTHER_WAY.symmetric_difference_update({ip})
+            raise
+        except TimeoutError:  # the wrong method is often not answered at all
+            continue
+        except urllib.error.URLError as e:
+            if not isinstance(e.reason, TimeoutError):
+                raise
+    else:
+        raise Unreadable("no answer to the sign-in")
+    try:
+        hosts = box.value("Device/Hosts/Hosts")
+    finally:
+        try:
+            box.ask({"method": "logOut"})
+        except (Refused, Unreadable, OSError, ValueError, KeyError):
+            pass  # the session ends by itself
+    if isinstance(hosts, dict):
+        hosts = hosts.get("Hosts") or hosts.get("Host")
+    if not isinstance(hosts, list):
+        raise Unreadable("no list of devices")
+    return sagemcom_view(hosts, ip)
+
+
+def sagemcom_read_new(ip, user, password):
+    base = working_base((f"http://{ip}", f"https://{ip}"), sagemcom_new)
+    if not base:
+        raise Unreadable("no known interface")
+    _, got = ask_box(base + "/api/v1/login", urllib.parse.urlencode({"login": user, "password": password}))
+    headers = {"Cookie": cookies(got)}
+    try:
+        home = ask_json(base + "/api/v1/home", headers=headers)[0]
+        home = (home[0] if home else {}) if isinstance(home, list) else home
+        hosts = [{"InterfaceType": kind, **h} for key, kind in (("wirelessListDevice", "WiFi"), ("ethernetListDevice", "Ethernet"))
+                 for h in home.get(key) or []]
+        if not hosts:
+            more = ask_json(base + "/api/v1/hosts", headers=headers)[0]
+            hosts = more if isinstance(more, list) else next((more[k] for k in ("hosts", "Hosts", "list", "listDevice", "list_device") if more.get(k)), [])
+    finally:
+        try:
+            ask_box(base + "/api/v1/logout", "_=", headers)
+        except (Refused, OSError, ValueError):
+            pass  # the session ends by itself
+    if not hosts:
+        raise Unreadable("no list of devices")
+    return sagemcom_view(hosts, ip)
+
+
+def sagemcom_view(hosts, ip):
+    """It knows its own radios and sockets, but nothing about other access points. A device on its home Wi-Fi is on the
+    router itself. The Wi-Fi between it and its repeaters has an own name (..._BH), and behind that we cannot see."""
+    view, ports = {"nodes": [{"ip": ip, "kind": "router", "base": True}], "clients": [], "tables": []}, {}
+    for raw in hosts:
+        host = {re.sub(r"[^a-z]", "", str(k).lower()): v for k, v in raw.items()}  # the two interfaces spell them differently
+        get = lambda *names: next((host[n] for n in names if host.get(n)), None)
+        mac = norm_mac(str(get("physaddress", "macaddress", "mac") or ""))
+        if not mac or str(host.get("active", True)).lower() in ("false", "0"):
+            continue
+        layer, radio = str(get("layerinterface") or ""), str(get("associateddevice") or "")
+        kind = str(get("interfacetype", "linktype") or "").lower()
+        wifi = "wifi" in layer.lower() or "wifi" in kind or "wi-fi" in kind
+        wired = not wifi and ("ethernet" in layer.lower() or "ethernet" in kind)
+        point = re.search(r"AccessPoint\[@?(?:Alias|uid)?=?'?([^'\]]+)", radio)
+        here = wifi and bool(point) and not point[1].upper().endswith("_BH")
+        socket_ = re.search(r"Interface\[(?:@?\w+=)?'?([^'\]]+)", layer) if wired else None
+        band = re.search(r"RADIO(2|5|6)G", layer.upper())
+        view["clients"].append({
+            "mac": mac, "ip": get("ipaddress"), "name": get("userfriendlyname", "userhostname", "hostname", "friendlyname", "name"),
+            "type": get("detecteddevicetype", "devicetype"), "at": "base" if here else None, "link": "wifi" if wifi else "wired" if wired else None,
+            "band": {"2": "2.4GHz", "5": "5GHz", "6": "6GHz"}[band[1]] if wifi and band else None})
+        if socket_:
+            ports[mac] = re.sub(r"^PHY", "LAN ", socket_[1])
+    if ports:
+        view["tables"].append((ip, {"ports": ports}))
+    return view
+
+
+# ---------------------------------------------------------------- Vodafone (four kinds of router with one name)
+#
+# All four only say whether a device is on Wi-Fi or on a cable. The place stays a guess, the connection is measured.
+
+BROWSER = {"X-Requested-With": "XMLHttpRequest", "Accept-Language": "en-GB,en;q=0.5", "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"}
+
+
+def vodafone_text(url, body=None, headers=None, timeout=20):
+    data, got = ask_box(url, urllib.parse.urlencode(body) if isinstance(body, dict) else body, {**BROWSER, "Referer": url.split("/", 3)[0] + "//" + url.split("/")[2] + "/", **(headers or {})}, timeout=timeout)
+    return data.decode("utf-8", "replace"), got
+
+
+def vodafone_json(*args, **options):
+    return json.loads(vodafone_text(*args, **options)[0])
+
+
+@functools.lru_cache(maxsize=None)
+def vodafone_kind(base):
+    """The reader for this kind of router, found with one question each that needs no password."""
+    for read, knows in (
+            (vodafone_technicolor, lambda: vodafone_json(base + "/api/v1/login_conf", timeout=3)["data"]["ModelName"]),
+            (vodafone_ultrahub, lambda: "X_VODAFONE_ServiceStatus_1" in vodafone_json(base + "/api/config/details.jst?X_INTERNAL_FIELDS=X_VODAFONE_ServiceStatus_1", timeout=3)),
+            (vodafone_sercomm, lambda: "var csrf_token = " in vodafone_text(base + "/login.html", timeout=3)[0]),
+            (vodafone_homeware, lambda: "status" in vodafone_json(base + "/login.lp?getSessionStatus=true", timeout=3))):
+        try:
+            if knows():
+                return read
+        except (Refused, OSError, ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
+def vodafone_base(ip):
+    return working_base((f"https://{ip}", f"http://{ip}"), vodafone_kind)
+
+
+def vodafone_read(ip, user, password):
+    base = vodafone_base(ip)
+    if not base:
+        raise Unreadable("no known interface")
+    clients = [c for c in vodafone_kind(base)(base, user, password) if c["mac"]]
+    note("A Vodafone router only says whether a device uses Wi-Fi or a cable, not which access point. Hang devices on your extenders by hand: the next scan keeps that.")
+    nodes = [{**c, "kind": "repeater", "parent": None} for c in clients if c.pop("extender", False)]
+    return {"nodes": [{"ip": ip, "kind": "router", "base": True}, *nodes], "clients": clients}
+
+
+def vodafone_device(mac, ip, name, wifi, type_=None, band=None, at=None):
+    return {"mac": norm_mac(mac), "ip": ip or None, "name": name, "type": type_, "link": "wifi" if wifi else "wired", "band": bands(band) if wifi else None, "at": at}
+
+
+def stretched(password, salt, size=32):
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 1000).hex()[:size]
+
+
+def vodafone_technicolor(base, user, password):
+    jar = {}
+
+    def ask(path, body=None):
+        stamp = "" if body is not None else f"?_={int(time.time())}"
+        text, got = vodafone_text(f"{base}/api/v1/{path}{stamp}", body, {"Cookie": "; ".join(f"{k}={v}" for k, v in jar.items()), **token})
+        jar.update(c.split("=", 1) for c in cookies(got).split("; ") if "=" in c)
+        return json.loads(text) if text.strip() else {}
+
+    token = {}
+    salts = ask("session/login", {"username": user, "password": "seeksalthash"})
+    if not salts.get("salt"):
+        raise Unreadable("somebody is signed in to the router at the moment" if "150" in str(salts.get("message")) else "no sign-in was started")
+    answer = ask("session/login", {"username": user, "password": stretched(stretched(password, salts["salt"]), salts["saltwebui"])})
+    if "150" in str(answer.get("message")):
+        raise Unreadable("somebody is signed in to the router at the moment")
+    if answer.get("error") == "error":
+        raise Refused()
+    try:
+        ask("session/menu")  # without this the router does not count the session as open
+        rows = ask("host/hostTbl")["data"]["hostTbl"]
+    finally:
+        try:
+            token["X-CSRF-Token"] = str(ask("wifi/1/SSIDEnable").get("token") or "")
+            ask("session/logout", {})
+        except (Refused, OSError, ValueError, AttributeError):
+            pass  # the session ends by itself
+    return [vodafone_device(r.get("physaddress"), r.get("ipaddress"), r.get("hostname"), "wifi" in str(r.get("layer1interface")).lower(), r.get("type"))
+            for r in rows if str(r.get("active")).lower() == "true"]
+
+
+def vodafone_sercomm(base, user, password):
+    page, got = vodafone_text(base + "/login.html")
+    token = re.search(r"csrf_token\s*=\s*['\"]([^'\"]*)", page)[1]
+    jar = "; ".join(c for c in (cookies(got), f"domain={urllib.parse.urlsplit(base).hostname}; name=login_uid; value=1") if c)
+
+    def ask(path, body=None):
+        return vodafone_text(f"{base}/data/{path}?_={int(time.time())}&csrf_token={token}", body, {"Cookie": jar})[0]
+
+    def settings():
+        found = {}
+        for part in json.loads(ask("user_lang.json")):
+            found.update(part)
+        return found
+
+    def sealed(text, key):
+        inner = hmac.new(b"$1$SERCOMM$", text.encode("latin-1", "replace"), "sha256").hexdigest()
+        return hmac.new(key.encode("latin-1", "replace"), inner.encode(), "sha256").hexdigest()
+
+    first = settings()
+    key = first.get("encryption_key")
+    ask("reset.json", {"chk_sys_busy": ""})
+    if key:
+        answer = ask("login.json", {"LoginName": sealed(user, key), "LoginPWD": sealed(password, key)})
+        if answer.strip(' "\n') not in ("1", "2"):
+            again = settings()  # the key can change, and some firmware wants the user name in plain text
+            time.sleep(min(float(again.get("delay_time") or 0), 60))
+            answer = ask("login.json", {"LoginName": user, "LoginPWD": sealed(password, again.get("encryption_key") or key)})
+    else:
+        challenge = json.loads(ask("login.json"))["challenge"]
+        answer = ask("login.json", {"LoginName": user, "LoginPWD": hashlib.sha256((password + challenge).encode()).hexdigest(), "challenge": challenge})
+    answer = answer.strip(' "\n')
+    if answer == "2":
+        raise Unreadable("somebody is signed in to the router at the moment")
+    if answer != "1":
+        raise Refused()
+    overview = {}  # no way to sign out is known for this kind: its session ends by itself
+    for part in json.loads(ask("overview.json")):
+        overview.update(part)
+    devices = []
+    for group in ("wifi_user", "wifi_guest", "ethernet"):
+        for entry in filter(None, str(overview.get(group) or "").split(";")):
+            parts = entry.split("|")
+            if group != "ethernet":
+                if parts[0].lower() not in ("on", "1"):
+                    continue
+                parts = parts[1:]
+            at = next((i for i, part in enumerate(parts) if norm_mac(part)), None)
+            if at:
+                devices.append(vodafone_device(parts[at], parts[at + 1] if len(parts) > at + 1 else None, parts[at - 1], group != "ethernet",
+                                               parts[0] if at > 1 else None, next((p for p in parts[at + 2:] if "ghz" in p.lower()), None)))
+    return devices
+
+
+def sjcl_sealed(passphrase, salt, text):
+    """The password the way the UltraHub page sends it: AES-CCM in the format of the SJCL library."""
+    key = hashlib.pbkdf2_hmac("sha256", passphrase.encode(), salt.encode(), 1000, 16)
+    iv, data = os.urandom(16), text.encode()
+    nonce, keys = iv[:13], aes_keys(key)
+    tag = bytes(16)
+    for block in (bytes([(8 - 2) // 2 << 3 | 1]) + nonce + len(data).to_bytes(2, "big"), *(data[i:i + 16].ljust(16, b"\0") for i in range(0, len(data), 16))):
+        tag = aes_block(keys, bytes(a ^ b for a, b in zip(tag, block)))
+    stream = aes_ctr(key, bytes([1]) + nonce + bytes(2), bytes(tag[:8]).ljust(16, b"\0") + data)
+    b64 = lambda raw: base64.b64encode(raw).decode()
+    return json.dumps({"iv": b64(iv), "v": 1, "iter": 1000, "ks": 128, "ts": 64, "mode": "ccm", "adata": "", "cipher": "aes",
+                       "ct": b64(bytes(stream[16:]) + bytes(stream[:8]))}, separators=(",", ":"))
+
+
+def vodafone_ultrahub(base, _, password):
+    jar, state = {}, {}
+
+    def ask(path, body=None):
+        text, got = vodafone_text(f"{base}/api/{path}", None if body is None else {**body, "csrf_token": state.get("csrf_token", "")},
+                                  {"Cookie": "; ".join(f"{k}={v}" for k, v in jar.items())})
+        jar.update(c.split("=", 1) for c in cookies(got).split("; ") if "=" in c)
+        answer = json.loads(text) if text.strip() else {}
+        state.update({k: answer[k] for k in ("csrf_token", "X_INTERNAL_ID") if isinstance(answer, dict) and answer.get(k)})
+        return answer
+
+    ask("config/details.jst?X_INTERNAL_FIELDS=X_RDK_ONT_Veip_1_OperationalState")
+    number = state.get("X_INTERNAL_ID") or "3"
+    secret = ask(f"users/details.jst?__id={number}&X_INTERNAL_FIELDS=X_VODAFONE_WebUISecret")["X_VODAFONE_WebUISecret"]
+    answer = ask("users/login.jst", {"__id": number, "X_VODAFONE_Password": sjcl_sealed(secret[:10], secret[10:], password), "Push": "false"})
+    if answer.get("X_INTERNAL_Password_Status") == "Invalid_PWD":
+        raise Refused()
+    if str(answer.get("X_INTERNAL_Is_Duplicate")).lower() == "true":
+        raise Unreadable("somebody is signed in to the router at the moment")
+    try:
+        rows = ask("device/bulk/details.jst")["hosts"]
+    finally:
+        try:
+            ask("users/logout.jst", {"__id": number})
+        except (Refused, OSError, ValueError):
+            pass  # the session ends by itself
+    found = []
+    for r in rows:
+        if str(r.get("Active")).lower() == "true":
+            device = vodafone_device(r.get("PhysAddress"), r.get("IPv4Address_1_IPAddress"), r.get("HostName"), "wifi" in str(r.get("Layer1Interface")).lower(),
+                                     r.get("X_VODAFONE_Fingerprint_Class"), at=norm_mac(str(r.get("X_RDKCENTRAL-COM_Parent") or "")))
+            # Routers of this family can name the extender a device uses. Vodafone may leave it out.
+            device["extender"] = str(r.get("X_RDKCENTRAL-COM_DeviceType")).lower() == "extender"
+            found.append(device)
+    return found
+
+
+SRP_N = int("ac6bdb41324a9a9bf166de5e1389582faf72b6651987ee07fc3192943db56050a37329cbb4a099ed8193e0757767a13dd52312ab4b03310dcd7f48a9da04fd50"
+            "e8083969edb767b0cf6095179a163ab3661a05fbd5faaae82918a9962f0b93b855f97993ec975eeaa80d740adbf4ff747359d041d5c33ea71d281e446b14773b"
+            "ca97b43a23fb801676bd207a436c6481f1d2b9078717461a5b9d32e688f87748544523b524b0d57d5ea77a2775d2ecfa032cfbdbf52fb3786160279004e57ae6"
+            "af874e7303ce53299ccc041c7bc308d82a5698f3a8d0c38271ae35f8e9dbfbb694b5c803d89f7ae435de236d525f54759b65e372fcd68ef20fa7111f9e4aff73", 16)
+SRP_K = int("05b9e8ef059c6b32ea59fc1d322d37f04aa30bae5aa9003b8321e21ddb04e300", 16)
+SRP_START = bytes.fromhex("4a76a9a2402bdd18123389b72ebbda50a30f65aedb90d7273130edea4b29cc4c")
+
+
+def whole_bytes(number):
+    return number.to_bytes((number.bit_length() + 7) // 8 or 1, "big")
+
+
+def srp_proof(user, password, salt, secret, theirs):
+    """(A, M): proves that we know the password without sending it. The router answers the same way."""
+    sha = lambda *parts: hashlib.sha256(b"".join(parts)).digest()
+    number = lambda raw: int.from_bytes(raw, "big")
+    if theirs % SRP_N == 0:
+        raise Unreadable("the router sent a broken sign-in")
+    ours = pow(2, secret, SRP_N)
+    u = number(sha(ours.to_bytes(256, "big"), theirs.to_bytes(256, "big")))
+    x = number(sha(salt, sha(f"{user}:{password}".encode())))
+    shared = pow((theirs - SRP_K * pow(2, x, SRP_N)) % SRP_N, (u * x + secret) % SRP_N, SRP_N)
+    key = sha(whole_bytes(shared))
+    return ours, sha(SRP_START, sha(user.encode()), salt, whole_bytes(ours), whole_bytes(theirs), key).hex()
+
+
+def vodafone_homeware(base, user, password):
+    jar = {}
+
+    def ask(path, body=None):
+        text, got = vodafone_text(f"{base}/{path}", body, {"Cookie": "; ".join(f"{k}={v}" for k, v in jar.items())})
+        jar.update(c.split("=", 1) for c in cookies(got).split("; ") if "=" in c)
+        return text
+
+    token = ask("login.lp?action=getcsrf").strip()
+    secret = int.from_bytes(os.urandom(32), "big")
+    hello = json.loads(ask("authenticate", {"CSRFtoken": token, "I": user, "A": whole_bytes(pow(2, secret, SRP_N)).hex()}))
+    if not hello.get("s") or not hello.get("B"):
+        raise Refused()  # it does not know this user name
+    _, proof = srp_proof(user, password, bytes.fromhex(hello["s"]), secret, int(hello["B"], 16))
+    if not json.loads(ask("authenticate", {"CSRFtoken": token, "M": proof})).get("M"):
+        raise Refused()
+    try:
+        try:
+            lists = json.loads(ask("modals/overview.lp?status=WifiInfo"))
+        except ValueError:  # older firmware has two lists under other names
+            lists = {**json.loads(ask("modals/overview.lp?status=wifiInfo")), **json.loads(ask("modals/overview.lp?status=networkInfo"))}
+    finally:
+        try:
+            ask("home.lp", {"action": "logout", "CSRFtoken": ask("login.lp?action=getcsrf").strip()})
+        except (Refused, OSError, ValueError):
+            pass  # the session ends by itself
+    rows = [(d, band) for key, band in (("ethList", None), ("wifiList24", "2.4GHz"), ("wifiList5", "5GHz"), ("guestWifi24", "2.4GHz"), ("guestWifi5", "5GHz"))
+            for d in lists.get(key) or []]
+    bridges = lists.get("wifiList")
+    for bridge in (bridges.values() if isinstance(bridges, dict) else []):
+        for band, radio in (bridge.items() if isinstance(bridge, dict) else []):
+            rows += [(d, band) for d in (radio.get("devices") if isinstance(radio, dict) else None) or []]
+    found = []
+    for d, band in rows:
+        if isinstance(d, dict) and str(d.get("State")) == "1":
+            finger = d.get("X_VODAFONE_Fingerprint") or d.get("X_VF_ADTI") or {}
+            band = f"{band or ''} {d.get('Radio') or d.get('radio') or ''}".lower()
+            band = "2.4GHz" if re.search(r"2\.?4", band) else "5GHz" if "5" in band else "6GHz" if "6" in band else None
+            found.append(vodafone_device(d.get("MACAddress"), d.get("IPv4") or d.get("DhcpLeaseIP"), d.get("FriendlyName") or d.get("HostName"),
+                                         "wireless" in str(d.get("InterfaceType")).lower(), (finger.get("Class") if isinstance(finger, dict) else None) or d.get("Class"), band))
+    return found
+
+
+# ---------------------------------------------------------------- Google Wifi and Nest Wifi
+
+def nest_status(ip):
+    """What a Google router tells everyone at home: its model and whether it is the main one. Never who uses it."""
+    try:
+        status = port_open(ip, 80) and ask_json(f"http://{ip}/api/v1/status", timeout=4)[0]
+        system = status["system"] if status else {}
+        return {"model": system.get("modelId"), "main": system.get("groupRole") == "root"} if "modelId" in system else None
+    except (Refused, OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+# Addresses that virtual machines and containers get: many of them on one socket are one computer, not a switch.
+VIRTUAL = ("00:05:69", "00:0c:29", "00:15:5d", "00:16:3e", "00:1c:42", "00:50:56", "02:42:", "08:00:27", "52:54:00", "bc:24:11")
+RADIO_PORT = r"^(wl|wifi|wi-fi|ath|ra\d|rai|rax|phy\d+-|vap|ssid|radio)|wlan|wireless"
+
+
+def counts_as_box(device):
+    """Proof that something real is plugged in. An unnamed device with a made-up address can just as well be a
+    container on the computer next to it."""
+    mac = device.get("mac") or ""
+    made_up = bool(mac) and bool(int(mac[:2], 16) & 2)
+    return device.get("kind") != "vm" and not mac.startswith(VIRTUAL) and not (made_up and device.get("weak_kind"))
+
+
+def sure_phone(device):
+    """It said itself, or the router said, that it is a phone or tablet. Those have no network socket."""
+    return device.get("kind") == "phone" and not device.get("weak_kind")
+
+
 def snmp_apply(devices, tables, root_id):
     """Hangs each device on the switch port that sees the fewest others: the one nearest to it."""
     for switch, table in tables.items():
@@ -2150,23 +2804,34 @@ def snmp_apply(devices, tables, root_id):
             labels = tables[switch].get("labels", {})
             # Something that is probably on Wi-Fi reached this port through an access point nobody has seen.
             before[key] = device.get("link")
+            if re.search(RADIO_PORT, str(labels.get(port) or port), re.I):  # a "socket" that is the box's own radio
+                device.update(parent=switch, guess=True, link="wifi")
+                del nearest[key]
+                continue
             device.update(parent=switch, guess=before[key] == "wifi", link=before[key] or "wired", port=labels.get(port) or str(port))
             if port in tables[switch].get("poe", ()):
                 device["poe"] = True
-    # Several devices on one port with no switch of their own: something sits in between.
+    # Several devices on one port with no switch of their own: something sits in between. So does something with a
+    # radio when a phone shows up on a socket.
     for switch, ports in downward.items():
         for port in ports:
             direct = [k for k, at in nearest.items() if at == (switch, port) and k not in tables]
-            if len(direct) < 2 or devices[switch].get("kind") not in NODES:
+            phones = [k for k in direct if sure_phone(devices[k])]
+            if (sum(counts_as_box(devices[k]) for k in direct) < 2 and not phones) or devices[switch].get("kind") not in NODES:
                 continue
             boxes = [k for k in direct if devices[k].get("kind") in NODES]
             beside = [k for k in direct if devices[k].get("mac") in tables[switch].get("beside", {})]
             key = boxes[0] if len(boxes) == 1 else beside[0] if len(beside) == 1 else None
+            if key is None and not boxes and len(downward[switch][port]) > len(direct) and len(direct) < 2:
+                continue  # a box we know sits on this port as well, so the phone is most likely on that one
             if key is None:
                 key = f"hidden-{switch}-{port}"
                 label = devices[direct[0]].get("port")
-                devices[key] = {"id": key, "kind": "switch", "name": f"Unseen switch on port {label}", "parent": switch,
-                                "link": "wired", "port": label, "guess": True}
+                radio_in_it = phones and not boxes  # with two known access points there, the phone is on one of those
+                devices[key] = {"id": key, "kind": "ap" if radio_in_it else "switch", "parent": switch, "link": "wired", "port": label,
+                                "name": f"Unseen {'access point' if radio_in_it else 'switch'} on port {label}", "guess": True}
+                for k in phones:
+                    before[k] = "wifi"
             for k in direct:
                 if k != key:
                     devices[k].update(parent=key, link=before[k] if key in boxes else before[k] or "wired", guess=key in boxes or before[k] == "wifi")
@@ -2239,7 +2904,11 @@ def systems(ips, devices, pages, upnp, bonjour, gateway):
     for label, _, user, read, each in PROBES:
         where = [ip for ip, maker in zip(order, makers) if maker == label]
         if where:
-            found.append({"label": label, "ips": where, "user": user, "read": read, "each": each})
+            found.append({"label": label, "ips": where, "user": user, "read": read, "each": each} if label != "Freebox" else {
+                "label": label, "ips": where, "ask": ask_freebox, "about": (
+                    f"Found a Freebox at {where[0]}. It can tell me which device hangs where.",
+                    "It wants no password: you allow it once on the box itself. I only read the list and sign out again.",
+                    "The Freebox then keeps an entry \"NetViz scan\" in its list of applications. You can delete it there.")})
     return found
 
 
@@ -2254,6 +2923,10 @@ PROBES = [
     ("Ruckus", lambda ip: port_open(ip, 443) and ruckus_login_page(ip), "", ruckus_read, False),
     ("MikroTik", mikrotik_base, "admin", mikrotik_read, True),
     ("OpenWrt", openwrt_base, "root", openwrt_read, True),
+    ("Freebox", freebox_base, None, None, False),
+    ("Livebox", lambda ip: port_open(ip, 80) and livebox_answers(ip), None, livebox_read, False),
+    ("Vodafone", vodafone_base, "vodafone", vodafone_read, False),
+    ("Sagemcom", sagemcom_base, "admin", sagemcom_read, False),
 ]
 
 
@@ -2345,14 +3018,15 @@ def choose_root(ips, devices, pages, gateway):
     return root, [ip for ip in mesh if ip != root]
 
 
-def share_addresses(devices, gateway):
+def share_addresses(devices, gateway, me=None):
     """Several addresses with one hardware address: the gateway under a second name, or devices behind a repeater
-    that puts its own address in front of theirs. The second works for any maker, without a password."""
+    that puts its own address in front of theirs. The second works for any maker, without a password, and even when
+    the repeater itself does not answer: then two devices that call themselves by different names give it away."""
     by_mac = {}
     for key, device in devices.items():
         if device.get("mac"):
             by_mac.setdefault(device["mac"], []).append(key)
-    for keys in by_mac.values():
+    for mac, keys in by_mac.items():
         if len(keys) < 2:
             continue
         if gateway in keys:
@@ -2361,6 +3035,10 @@ def share_addresses(devices, gateway):
                     del devices[key]
             continue
         box = next((k for k in keys if devices[k]["kind"] in ("repeater", "mesh_satellite", "powerline", "ap", "mesh_router")), None)
+        names = {devices[k]["name"].lower().split(".")[0] for k in keys if devices[k].get("name") and devices[k].get("weak") is False}
+        if not box and len(names) > 1 and me not in keys and not mac.startswith(VIRTUAL):
+            box = f"hidden-{mac}"
+            devices[box] = {"id": box, "mac": mac, "kind": "repeater", "name": "Unseen extender", "weak": False, "weak_kind": False, "link": None}
         for key in keys:
             if key != (box or keys[0]):
                 devices[key]["mac"] = None  # not its own
@@ -2425,11 +3103,19 @@ def scan(args):
     if own["kind"] == "unknown":
         own["kind"] = "pc"
 
+    google = [ip for ip in ips if "google" in (devices[ip]["vendor"] or "").lower()]
+    with futures.ThreadPoolExecutor(16) as pool:
+        nests = {ip: status for ip, status in zip(google, pool.map(nest_status, google)) if status}
+    for ip, status in nests.items():
+        devices[ip].update(kind="mesh_router" if status["main"] or len(nests) == 1 else "mesh_satellite", model=status["model"], weak_kind=False)
+    if nests:
+        note("Google does not let your network read which Nest or Google Wifi point a device uses. Look it up in the Google Home app and hang the device there by hand: the next scan keeps that.")
+
     # Some kinds practically only come one way. That stands until something better is known.
     for device in devices.values():
         device["link"] = {"hub": "wired", "phone": "wifi", "iot": "wifi"}.get(device["kind"])
 
-    share_addresses(devices, gateway)
+    share_addresses(devices, gateway, me)
     ips = [ip for ip in ips if ip in devices]
     root, satellites = choose_root(ips, devices, pages, gateway)
 
@@ -2447,8 +3133,8 @@ def scan(args):
             devices[ip].update(kind="mesh_satellite" if proven else "ap", parent=root, guess=True)
     for ip, device in devices.items():
         if ip != root and ip not in chain and not device.get("parent"):
-            above = next((hop for hop in (root, *chain)
-                          if ipaddress.ip_address(ip) in ipaddress.ip_network(f"{hop}/24", strict=False)), root)
+            above = next((hop for hop in (root, *chain) if device.get("ip")
+                          and ipaddress.ip_address(ip) in ipaddress.ip_network(f"{hop}/24", strict=False)), root)
             device.update(parent=above, guess=True)
 
     known = systems(ips, devices, pages, upnp, bonjour, gateway)
@@ -2514,7 +3200,9 @@ def scan(args):
     if tables:
         snmp_apply(devices, tables, gateway)
 
-    note("Simple switches and adapters without a web page cannot be seen. Add them by hand where you know there is one: the next scan keeps them.")
+    if any(key.startswith("hidden-") for key in devices):
+        note("\"Unseen\" boxes do not answer the scan. They are drawn because several devices share one socket or one address, or a phone shows up on a socket. Rename or move them if you know better.")
+    note("A simple switch only shows when the router or a managed switch says which socket each device uses. Add others by hand where you know there is one: the next scan keeps them.")
     note("Devices that are off or asleep are missing.")
     for device in devices.values():
         device.pop("weak", None)
