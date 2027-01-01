@@ -1,3 +1,12 @@
+## [v2.41.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.41.0) — 2027-01-01
+
+## What's new
+
+* **Fix for repair tickets**: you can now change the gateway on PCs, printers, phones and DNS servers. Before this, some tickets could not be solved.
+* **Advent calendar**: 24 small network problems with a ranking for each day. It opens on 1 December 2027.
+* The network drawing is no longer tiny after you reload in the middle of a ticket.
+
+
 ## [v2.40.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.40.0) — 2027-01-01
 
 ## What's new
