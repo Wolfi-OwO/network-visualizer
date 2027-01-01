@@ -65,7 +65,7 @@ def device(n, kind="unknown", parent="gw"):
 class WholeScan(unittest.TestCase):
     """scan() from start to end; everything that would touch the network is replaced."""
 
-    def run_scan(self, hosts, hops=(), **other):
+    def run_scan(self, hosts, hops=(), errors=None, no_password=True, **other):
         def web_page(ip):
             page = {"plain": {}, "netgear": {"Model": "RBE870"}, "netgear base": {"Model": "RBE871", "InternetConnectionStatus": "Up"}}
             return {"netgear": page[hosts[ip][1]], "hue": None, "title": hosts[ip][0], "realm": "", "body": ""}
@@ -78,8 +78,8 @@ class WholeScan(unittest.TestCase):
             "netbios": lambda _: None, "vendor_table": lambda: {}, "own_access_point": lambda *_: (False, None, None),
             "own_link": lambda _: None, "systems": lambda *_: [], "NOTES": [], **other,
         }
-        args = argparse.Namespace(subnet=[], snmp=None, no_password=True)
-        with mock.patch.multiple(scan, **fakes), mock.patch("sys.stderr", io.StringIO()):
+        args = argparse.Namespace(subnet=[], snmp=None, no_password=no_password)
+        with mock.patch.multiple(scan, **fakes), mock.patch("sys.stderr", errors or io.StringIO()):
             return {d.get("ip") or d["id"]: d for d in scan.scan(args)["devices"]}
 
     def test_plain_router_with_a_provider_router_above(self):
@@ -127,6 +127,16 @@ class WholeScan(unittest.TestCase):
         }, own_access_point=lambda *_: (True, "06:00:00:02:00:04", "5GHz"))
         mine = devices["10.0.0.9"]
         self.assertEqual((mine["parent"], mine["link"], mine["band"], mine["guess"]), ("10.0.0.2", "wifi", "5GHz", False))
+
+    def test_an_eero_is_only_asked_after_the_notice(self):
+        hosts = {"10.0.0.1": ("", "plain", "f0:00:00:00:00:01"), "10.0.0.9": ("Desk", "plain", mac(9))}
+        errors, seen = io.StringIO(), []
+        with mock.patch("sys.stdin", mock.Mock(isatty=lambda: True)), mock.patch("builtins.input", lambda text: seen.append(errors.getvalue()) or ""), \
+                mock.patch.object(scan, "eero_ask", lambda *_, **__: self.fail("asked without a yes")):
+            self.run_scan(hosts, errors=errors, no_password=False, systems=scan.systems, PROBES=[], vendor_table=lambda: {"F00000": "eero inc."})
+        self.assertEqual(len(seen), 1)
+        for part in ("api-user.e2ro.com", "not official", "Nothing is saved"):
+            self.assertIn(part, seen[0])
 
     def test_addresses_behind_a_repeater_share_its_hardware_address(self):
         devices = self.run_scan({
@@ -658,6 +668,99 @@ class MoreMakers(unittest.TestCase):
         view = scan.ruckus_view([{"mac": mac(2), "ip": "10.0.0.2", "devname": "Hall"}, {"mac": mac(3), "ip": "10.0.0.3", "devname": "Attic"}],
                                 [{"mac": mac(5), "ap": mac(3), "hostname": "phone", "radio-band": "5g"}])
         self.assertEqual(placed(view), {2: (1, None, None, True), 3: (1, None, None, True), 5: (3, "wifi", "5GHz", False)})
+
+
+class Eero(unittest.TestCase):
+    """The one system that is read from its maker's servers. Here a made-up server on this computer plays them."""
+
+    def box(self, n, **more):
+        return {"url": f"/2.2/eeros/{n}", "serial": f"S{n}", "mac_address": mac(n).upper(), "ip_address": f"10.0.0.{n}",
+                "location": f"Room {n}", "model": "eero 6", "heartbeat_ok": True, **more}
+
+    def client(self, n, at, **more):
+        return {"mac": mac(n), "ip": f"10.0.0.{n}", "hostname": f"thing-{n}", "connected": True, "connection_type": "wireless",
+                "source": {"url": f"/2.2/eeros/{at}"}, "interface": {"frequency": "5", "frequency_unit": "GHz"}, **more}
+
+    def cable(self, *rooms):
+        return {"statuses": [{"neighbor": None}, *({"neighbor": {"type": "EERO", "metadata": {"location": f"Room {r}"}}} for r in rooms)]}
+
+    def sign_in(self, typed, codes=("1234",)):
+        asked, said, prompts = [], [], []
+        boxes = [self.box(1, gateway=True), self.box(2, wireless_upstream_node={"name": "Room 1"})]
+
+        def answer(path, body, headers):
+            asked.append(path)
+            form = dict(urllib.parse.parse_qsl(body))
+            data = lambda d: (200, {}, json.dumps({"meta": {"code": 200}, "data": d}))
+            if path == "/2.2/login":
+                return data({"user_token": "tok"}) if form == {"login": "me@example.com"} else (404, {}, "{}")
+            if headers.get("X-User-Token") != "tok":
+                return 401, {}, "{}"
+            if path == "/2.2/login/verify":
+                return data({}) if form["code"] in codes else (401, {}, "{}")
+            return {"/2.2/account": data({"networks": {"count": 2, "data": [{"url": "/2.2/networks/7"}, {"url": "/2.2/networks/8"}]}}),
+                    "/2.2/networks/7/eeros": data([self.box(90, gateway=True)]),
+                    "/2.2/networks/8/eeros": data(boxes),
+                    "/2.2/networks/8/devices": data([self.client(20, 2)]),
+                    "/2.2/logout": data({})}.get(path, (500, {}, ""))
+
+        typed = iter(typed)
+        where = serve(self, answer)
+        with mock.patch.object(scan, "EERO", f"http://{where}"), mock.patch("builtins.input", lambda text: prompts.append(text) or next(typed)):
+            view = scan.ask_eero(said.append, {mac(1), mac(2)})
+        return view, asked, said
+
+    def test_reads_only_the_network_this_computer_is_on_and_signs_out(self):
+        view, asked, _ = self.sign_in(["me@example.com", "1234"])
+        self.assertEqual(placed(view), {2: (1, "wifi", None, False), 20: (2, "wifi", "5GHz", False)})
+        self.assertNotIn("/2.2/networks/7/devices", asked)
+        self.assertEqual(asked[-1], "/2.2/logout")
+
+    def test_nothing_is_sent_when_the_owner_skips_it(self):
+        self.assertEqual(self.sign_in([""])[:2], (None, []))
+
+    def test_a_wrong_code_gets_one_more_try(self):
+        view, asked, said = self.sign_in(["me@example.com", "9", "1234"])
+        self.assertEqual(len(view["clients"]), 1)
+        self.assertIn("not accepted", said[0])
+        view, asked, _ = self.sign_in(["me@example.com", "9", "9"])
+        self.assertIsNone(view)
+        self.assertNotIn("/2.2/account", asked)
+
+    def test_an_unknown_account_is_said(self):
+        view, _, said = self.sign_in(["you@example.com"])
+        self.assertIsNone(view)
+        self.assertIn("Amazon", said[0])
+
+    def test_follows_cables_from_the_gateway_down(self):
+        # 1 (gateway) - 2 - 3 on cables, 4 by radio on 3, and 5 on a cable behind 4. Each box names all its neighbours.
+        boxes = [self.box(3, connection_type="WIRED", ethernet_status=self.cable(2)), self.box(2, connection_type="WIRED", ethernet_status=self.cable(3, 1)),
+                 self.box(5, connection_type="WIRED", ethernet_status=self.cable(4)), self.box(1, gateway=True, ethernet_status=self.cable(2)),
+                 self.box(4, connection_type="WIRELESS", wireless_upstream_node={"name": "Room 3"})]
+        self.assertEqual(placed(scan.eero_view(boxes, [])), {2: (1, "wired", None, False), 3: (2, "wired", None, False),
+                                                             4: (3, "wifi", None, False), 5: (4, "wired", None, False)})
+
+    def test_what_eero_does_not_say_stays_a_guess(self):
+        boxes = [self.box(1, gateway=True), self.box(2, location="Hall"), self.box(3, location="Hall")]
+        clients = [self.client(20, 0, source={"location": "Hall"}), self.client(21, 0, source=None, connection_type="wired"),
+                   self.client(22, 0, source={"serial_number": "S3"}, interface={"frequency": "2437", "frequency_unit": "MHz"}),
+                   self.client(23, 2, connected=False)]
+        result = placed(scan.eero_view(boxes, clients))
+        self.assertEqual(result[2], (1, None, None, True))
+        self.assertEqual(result[20], (1, "wifi", "5GHz", True))
+        self.assertEqual(result[21], (1, "wired", None, True))
+        self.assertEqual(result[22], (3, "wifi", "2.4GHz", False))
+        self.assertNotIn(23, result)
+
+    def test_its_certificate_is_checked_and_redirects_are_not_followed(self):
+        self.assertTrue(scan.EERO.startswith("https://"))
+        opened = []
+        real = scan.urllib.request.build_opener
+        with mock.patch.object(scan.urllib.request, "build_opener", lambda *h: opened.append(h) or real(*h)):
+            with mock.patch.object(scan, "EERO", "http://" + serve(self, lambda *_: (302, {"Location": "http://127.0.0.1:1/"}, ""))):
+                with self.assertRaises(scan.urllib.error.HTTPError):
+                    scan.eero_ask("/2.2/account", "tok")
+        self.assertEqual(opened, [(scan.NoRedirect,)])  # no handler that switches the certificate check off
 
 
 class TwoSystems(unittest.TestCase):

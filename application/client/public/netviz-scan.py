@@ -1957,6 +1957,147 @@ def snmp_read(ip, community, port=161):
             "beside": beside, "labels": {p: labels[i] for p, i in index.items() if labels.get(i)}, "poe": poe}
 
 
+# ---- eero: the only maker whose boxes say nothing at home. The answer is in the owner's account on eero's servers. ----
+
+EERO = "https://api-user.e2ro.com"
+
+
+def eero_ask(path, token=None, form=None):
+    """One question to eero's servers. Unlike a box at home they have a real certificate, so it is checked."""
+    headers = {"User-Agent": "netviz-scan", "Accept": "application/json"}
+    if token:
+        headers.update({"X-User-Token": token, "Cookie": f"s={token}"})
+    body = None if form is None else urllib.parse.urlencode(form).encode()
+    request = urllib.request.Request(EERO + path, body, headers)
+    try:
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=20) as r:
+            return json.loads(r.read().decode("utf-8", "replace")).get("data")
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 401, 403, 404):
+            raise Refused() from None
+        raise
+
+
+def eero_rows(data):
+    """A list, or the same list wrapped in {count, data}."""
+    return [row for row in (data.get("data") if isinstance(data, dict) else data) or [] if isinstance(row, dict)]
+
+
+def eero_read(token, macs):
+    """The view of the network this computer is on. An account can hold more than one, and the others are not read."""
+    account = eero_ask("/2.2/account", token)
+    for network in eero_rows(account.get("networks")):
+        url = network.get("url") or ""
+        if not re.fullmatch(r"/[\d.]+/networks/\w+", url):
+            continue
+        boxes = eero_rows(eero_ask(f"{url}/eeros", token))
+        if any(norm_mac(m) in macs for b in boxes for m in [b.get("mac_address"), *(b.get("ethernet_addresses") or [])] if m):
+            return eero_view(boxes, eero_rows(eero_ask(f"{url}/devices", token)))
+    raise Unreadable("no network in this account has the eeros found here")
+
+
+def eero_view(boxes, clients):
+    def place(box):
+        where = box.get("location")
+        return where.get("name") if isinstance(where, dict) else where
+
+    def which(hint):
+        """The box a hint means: by its address in the account, its serial number, or a name only one box has."""
+        hint = hint if isinstance(hint, dict) else {}
+        for field, other in (("url", "url"), ("serial", "serial"), ("serial_number", "serial")):
+            found = [i for i, b in enumerate(boxes) if hint.get(field) and b.get(other) == hint[field]]
+            if found:
+                return found[0]
+        name = hint.get("location") or hint.get("name") or hint.get("display_name")
+        found = [i for i, b in enumerate(boxes) if name and place(b) == name]
+        return found[0] if len(found) == 1 else None
+
+    boxes = [b for b in boxes if b.get("heartbeat_ok") is not False and norm_mac(b.get("mac_address"))]
+    above, cables = {}, {i: set() for i in range(len(boxes))}
+    for i, box in enumerate(boxes):
+        up = which(box.get("wireless_upstream_node"))
+        if up not in (None, i) and not box.get("gateway"):
+            above[i] = (up, "wifi")
+        for socket_ in (box.get("ethernet_status") or {}).get("statuses") or []:
+            next_to = socket_.get("neighbor") or {}
+            other = which(next_to.get("metadata")) if next_to.get("type") == "EERO" else None
+            if other not in (None, i):
+                cables[i].add(other)
+                cables[other].add(i)
+    # A cable joins two boxes but does not say which is the upper one. Following the cables from the gateway does.
+    queue = [i for i, box in enumerate(boxes) if box.get("gateway")] + list(above)
+    reached = set(queue)
+    for i in queue:
+        for other in sorted(cables[i] - reached):
+            above[other] = (i, "wired")
+            reached.add(other)
+            queue.append(other)
+
+    address = lambda i: None if i is None else norm_mac(boxes[i]["mac_address"])
+    view = {"nodes": [], "clients": []}
+    for i, box in enumerate(boxes):
+        up, link = above.get(i, (None, None))
+        kind = str(box.get("connection_type") or "").lower()
+        link = link or ("wifi" if kind == "wireless" else "wired" if kind == "wired" else None)
+        view["nodes"].append({"mac": address(i), "macs": [m for m in map(norm_mac, [*(box.get("ethernet_addresses") or []), *(box.get("wifi_bssids") or [])]) if m],
+                              "ip": box.get("ip_address"), "name": place(box), "model": box.get("model"), "kind": "mesh_router" if box.get("gateway") else "mesh_satellite",
+                              "base": bool(box.get("gateway")), "parent": address(up), "link": None if box.get("gateway") else link})
+    for c in clients:
+        if not c.get("connected"):
+            continue
+        kind = str(c.get("connection_type") or "").lower()
+        wifi = kind == "wireless" or (kind != "wired" and c.get("wireless") is True)
+        link = "wifi" if wifi else "wired" if kind == "wired" or c.get("wireless") is False else None
+        radio = c.get("interface") or {}
+        view["clients"].append({"mac": norm_mac(c.get("mac")), "ip": c.get("ip"), "name": c.get("nickname") or c.get("hostname"),
+                                "type": c.get("device_type"), "at": address(which(c.get("source"))), "link": link,
+                                "band": eero_band(radio.get("frequency"), radio.get("frequency_unit")) if wifi else None})
+    return view
+
+
+def eero_band(number, unit):
+    try:
+        ghz = float(number) / (1000 if str(unit).lower() == "mhz" else 1)
+    except (TypeError, ValueError):
+        return None
+    return "2.4GHz" if 2 <= ghz < 3 else "5GHz" if 4.9 <= ghz < 5.925 else "6GHz" if 5.925 <= ghz < 7.2 else None
+
+
+def ask_eero(say, macs):
+    """Signs in with a code that eero sends, reads once and signs out. Nothing is asked before the owner agrees."""
+    who = input("Email or phone number (+43...) of your eero account (Enter to skip): ").strip()
+    if not who:
+        return None
+    token = None
+    try:
+        pending = (eero_ask("/2.2/login", form={"login": who}) or {}).get("user_token")
+        if not pending:
+            raise Unreadable("no sign-in was started")
+        for attempt in range(2):
+            code = input("Code that eero sent you (Enter to skip): ").strip()
+            if not code:
+                return None
+            try:
+                eero_ask("/2.2/login/verify", pending, {"code": code})
+                token = pending
+                break
+            except Refused:
+                say("That code was not accepted." + (" Try once more." if attempt == 0 else " Drawing without it."))
+        return eero_read(token, macs) if token else None
+    except Refused:
+        say("eero did not accept that account. Accounts that sign in with Amazon do not work here. Drawing without it.")
+    except Exception as e:  # not an official interface, so it can change at any time
+        say(f"eero could not be read ({type(e).__name__}: {e}). Drawing without it.")
+        note("eero could not be read: its servers answered in a way the scan does not know, or were out of reach.")
+    finally:
+        if token:
+            try:
+                eero_ask("/2.2/logout", token, {})
+            except (Refused, OSError, ValueError, AttributeError):
+                say("Signing out of eero did not work. You can end the session in the eero app.")
+    return None
+
+
 def snmp_apply(devices, tables, root_id):
     """Hangs each device on the switch port that sees the fewest others: the one nearest to it."""
     for switch, table in tables.items():
@@ -2064,6 +2205,15 @@ def systems(ips, devices, pages, upnp, bonjour, gateway):
     if adapters:
         found.append({"label": "devolo", "ips": [next(iter(adapters))], "user": None,
                       "read": lambda ip, user, password: devolo_read(adapters, password)})
+
+    eeros = [ip for ip in order if says(ip, r"\beero\b")]
+    if eeros:
+        macs = {devices[ip]["mac"] for ip in eeros if devices[ip].get("mac")}
+        found.append({"label": "eero", "ips": eeros, "ask": lambda system, say: ask_eero(say, macs), "about": (
+            "An eero does not say at home which device uses it. Only eero's servers know.",
+            "If you want, I can ask them: eero sends you a code, I read the list once and sign out again.",
+            "For this the scan connects to eero's servers (api-user.e2ro.com). This way is not official and can stop working.",
+            "Your email or phone number and the code go only to eero. Nothing is saved.")})
 
     # These answer one harmless question in their own way, so nobody has to recognise the maker first.
     taken = {ip for system in found for ip in system["ips"]} | {ip for ip in ips if pages[ip].get("netgear")}
@@ -2290,9 +2440,12 @@ def scan(args):
         view = None
         if not args.no_password and sys.stdin.isatty():
             where = system["ips"] if system.get("each") else system["ips"][:1]
-            say(f"\nFound {system['label']} at {', '.join(where)}. With its password I can read which device hangs where.")
-            say(f"The password goes only to {'these devices' if len(where) > 1 else 'that device'}. It is not saved.")
-            view = (ask_each if system.get("each") else ask_system)(system, say)
+            say("")
+            for line in system.get("about") or (
+                    f"Found {system['label']} at {', '.join(where)}. With its password I can read which device hangs where.",
+                    f"The password goes only to {'these devices' if len(where) > 1 else 'that device'}. It is not saved."):
+                say(line)
+            view = (system.get("ask") or (ask_each if system.get("each") else ask_system))(system, say)
         if view:
             root = apply_view(devices, view, root, gateway)
             for ip, table in view.get("tables", []):
