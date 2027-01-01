@@ -43,6 +43,7 @@ export const router = createBrowserRouter([
           lazyPage('cidr', () => import('./pages/cidr/cidr-calculator-page.tsx')),
           lazyPage('my-network', () => import('./pages/my-network/my-network-page.tsx')),
           lazyPage('leaderboard', () => import('./pages/leaderboard-page.tsx')),
+          lazyPage('advent', () => import('./pages/advent/advent-page.tsx')),
           lazyPage('account', () => import('./pages/account/account-page.tsx')),
           legalRoute('privacy', () => import('virtual:legal/privacy')),
           legalRoute('impressum', () => import('virtual:legal/impressum')),
