@@ -137,6 +137,25 @@ class WholeScan(unittest.TestCase):
         self.assertEqual((box["kind"], box["parent"]), ("repeater", "10.0.0.1"))
         self.assertEqual({devices[ip]["parent"] for ip in ("10.0.0.5", "10.0.0.6")}, {box["id"]})
 
+    def test_the_sound_system_hangs_on_its_soundbar(self):
+        body = f"<root><friendlyName>Soundbar</friendlyName><MACAddress>{mac(5).upper()}</MACAddress></root>"
+
+        class Answer:
+            def __init__(self, *_): self.sent = False
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def settimeout(self, _): pass
+            def sendto(self, *_): pass
+            def recvfrom(self, _):
+                if self.sent:
+                    raise socket.timeout()
+                self.sent = True
+                return f"HTTP/1.1 200 OK\r\nLOCATION: http://10.0.0.5:1400/d.xml\r\n".encode(), ("10.0.0.5", 1900)
+
+        with mock.patch.object(scan.socket, "socket", Answer), mock.patch.object(scan, "http_get", lambda _: (200, body)):
+            found = scan.ssdp(0.05)
+        self.assertEqual(found["10.0.0.5"]["mac"], mac(5))
+
     def test_an_eero_is_only_asked_after_the_notice(self):
         hosts = {"10.0.0.1": ("", "plain", "f0:00:00:00:00:01"), "10.0.0.9": ("Desk", "plain", mac(9))}
         errors, seen = io.StringIO(), []
@@ -950,6 +969,14 @@ class HiddenDevices(unittest.TestCase):
         devices = self.shared("anna-phone", "printer")
         box = devices[f"hidden-{mac(9)}"]
         self.assertEqual((box["kind"], devices["d3"]["parent"], devices["d4"]["parent"]), ("repeater", box["id"], box["id"]))
+
+    def test_the_device_that_owns_the_shared_address_is_the_box(self):
+        devices = {"gw": {"id": "gw", "mac": mac(1), "kind": "router"}}
+        for n, name in ((3, "surround"), (4, "soundbar")):
+            devices[f"d{n}"] = {**device(n, "speaker"), "mac": mac(9), "name": name, "weak": False}
+        scan.share_addresses(devices, "gw", None, {mac(9): "d4"})
+        self.assertFalse([k for k in devices if k.startswith("hidden")])
+        self.assertEqual((devices["d3"]["parent"], devices["d3"]["mac"], devices["d4"]["mac"]), ("d4", None, mac(9)))
 
     def test_one_device_with_two_addresses_is_no_extender(self):
         self.assertFalse([k for k in self.shared("nas.local", "nas.fritz.box") if k.startswith("hidden")])

@@ -313,6 +313,10 @@ def ssdp(seconds=3):
             value = re.search(rf"<{tag}>([^<]*)</{tag}>", body)
             if value:
                 fields[tag] = value.group(1).strip()
+        # The hardware address the device calls its own, where it says one. Sonos puts it in the serial number as well.
+        own = re.search(r"<(?:MACAddress|serialNum|serialNumber)>\s*((?:[0-9A-Fa-f]{2}[:-]?){5}[0-9A-Fa-f]{2})(?![0-9A-Za-z])", body)
+        if own:
+            fields["mac"] = norm_mac(":".join(re.findall(r"[0-9A-Fa-f]{2}", own.group(1))))
         if fields:
             found[ip] = fields
     return found
@@ -3018,10 +3022,12 @@ def choose_root(ips, devices, pages, gateway):
     return root, [ip for ip in mesh if ip != root]
 
 
-def share_addresses(devices, gateway, me=None):
+def share_addresses(devices, gateway, me=None, owners=None):
     """Several addresses with one hardware address: the gateway under a second name, or devices behind a repeater
     that puts its own address in front of theirs. The second works for any maker, without a password, and even when
-    the repeater itself does not answer: then two devices that call themselves by different names give it away."""
+    the repeater itself does not answer: then two devices that call themselves by different names give it away.
+    `owners` maps a hardware address to the device that says it is its own. A Sonos soundbar is such a box: the
+    subwoofer and the rear speakers connect through it."""
     by_mac = {}
     for key, device in devices.items():
         if device.get("mac"):
@@ -3036,6 +3042,8 @@ def share_addresses(devices, gateway, me=None):
             continue
         box = next((k for k in keys if devices[k]["kind"] in ("repeater", "mesh_satellite", "powerline", "ap", "mesh_router")), None)
         names = {devices[k]["name"].lower().split(".")[0] for k in keys if devices[k].get("name") and devices[k].get("weak") is False}
+        if not box and len(names) > 1 and me not in keys and not mac.startswith(VIRTUAL):
+            box = (owners or {}).get(mac)
         if not box and len(names) > 1 and me not in keys and not mac.startswith(VIRTUAL):
             box = f"hidden-{mac}"
             devices[box] = {"id": box, "mac": mac, "kind": "repeater", "name": "Unseen extender", "weak": False, "weak_kind": False, "link": None}
@@ -3115,7 +3123,7 @@ def scan(args):
     for device in devices.values():
         device["link"] = {"hub": "wired", "phone": "wifi", "iot": "wifi"}.get(device["kind"])
 
-    share_addresses(devices, gateway, me)
+    share_addresses(devices, gateway, me, {u["mac"]: ip for ip, u in upnp.items() if u.get("mac") and ip in devices})
     ips = [ip for ip in ips if ip in devices]
     root, satellites = choose_root(ips, devices, pages, gateway)
 
