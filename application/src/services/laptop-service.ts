@@ -3,7 +3,7 @@
 
 import type { NetworkNode, NetworkTopology } from '../types/index.js';
 import { formatIpv6, parseIpv6 } from '../lib/ipv6.js';
-import { addressesOf, isInternet, segmentOf, withLeases, type Family } from './host-net.js';
+import { addressesOf, isInternet, segmentOf, withLeases, type Family, dnsLookup } from './host-net.js';
 import { tracePacket } from './packet-sender-service.js';
 import { flightOf, returnPath, reversed, type Flight } from './shell-service.js';
 
@@ -62,7 +62,11 @@ export function resolveName(topology: NetworkTopology, src: NetworkNode, name: s
   }
 
   const servers = dnsServersOf(src);
-  if (!servers.length) return { error: 'No DNS server is set, so the name cannot be looked up.' };
+  if (!servers.length) {
+    // Networks drawn before computers had a DNS setting of their own: any DNS server answers, as ping does.
+    const hit = dnsLookup(topology, lower, 4);
+    return hit ? { ip: hit.ip, node: byIp(hit.ip, 4) } : { error: 'No DNS server is set, so the name cannot be looked up.' };
+  }
   let reached = false;
   for (const address of servers) {
     const server = byIp(address, 4);

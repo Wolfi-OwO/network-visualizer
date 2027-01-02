@@ -60,7 +60,7 @@ interface Target {
   label: string;
 }
 
-function resolve(topology: NetworkTopology, from: NetworkNode, word: string, family: Family): Target | string {
+function resolve(topology: NetworkTopology, from: NetworkNode, word: string, family: Family, unpowered: string[] = []): Target | string {
   const literal = family === 6 || word.includes(':') ? parseIpv6(word) : /^(\d{1,3}\.){3}\d{1,3}$/.test(word) && word.split('.').every((o) => Number(o) <= 255) ? word : null;
   const near = new Set(segmentOf(topology, from.id).map((n) => n.id));
   // Separate LANs reuse the same private range, so a device on the own link wins.
@@ -74,7 +74,7 @@ function resolve(topology: NetworkTopology, from: NetworkNode, word: string, fam
   let node = nodes.find((n) => n.config.hostname?.toLowerCase() === lower || n.label.toLowerCase() === lower);
   if (!node) {
     // A DNS server typed in by hand is the only one this computer asks, so a wrong one breaks names here too.
-    const own = family === 4 && from.config.dnsServers?.trim() && lower.includes('.') ? resolveName(topology, from, lower) : null;
+    const own = family === 4 && from.config.dnsServers?.trim() && lower.includes('.') ? resolveName(topology, from, lower, unpowered) : null;
     if (own && 'error' in own) return `Ping request could not find host ${word}. ${own.error}`;
     const answer = own ?? dnsLookup(topology, lower, family);
     if (answer) {
@@ -397,7 +397,7 @@ export function runCommand(
       if (unknown) return plain([`${unknown} is not supported here. Usage: ${name} [-6] <address or name>`]);
       if (!word) return plain([`Usage: ${name} [-6] <address or name>`]);
       const family: Family = name === 'ping6' || flags.includes('-6') || word.includes(':') ? 6 : 4;
-      const target = resolve(topology, node, word, family);
+      const target = resolve(topology, node, word, family, unpowered);
       if (typeof target === 'string') return plain([target]);
       return name.startsWith('ping') ? ping(topology, node, target, family, unpowered, cache) : tracert(topology, node, target, family, unpowered);
     }

@@ -329,6 +329,14 @@
   }
 }
 
+/* The simulated computer's own wallpaper: a different surface from the app around it. */
+:root { --laptop-screen: #14303a; }
+
+/* Tablets and short screens leave too little canvas, so the computer takes the whole screen there. */
+@media (max-width: 1023px), (max-height: 500px) {
+  .laptop-window { position: fixed; z-index: 60; }
+}
+
 /* The computer's screen and the windows inside it grow out of the middle, like a lid opening. */
 .laptop-in { animation: laptop-in 220ms cubic-bezier(0.23, 1, 0.32, 1); }
 .laptop-app-in { animation: laptop-in 160ms cubic-bezier(0.23, 1, 0.32, 1); }

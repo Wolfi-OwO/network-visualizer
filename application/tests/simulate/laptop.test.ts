@@ -46,6 +46,12 @@ describe('laptop browser', () => {
     assert.equal(loadPage(lan({ interfaces: [iface('01')] }), 'l', '192.168.1.3').problem?.kind, 'network');
   });
 
+  it('still finds names on a computer with no DNS server set, like ping does', () => {
+    const plain = lan({ dnsServers: undefined });
+    assert.equal(loadPage(plain, 'l', 'intranet.lan').page?.title, 'Welcome');
+    assert.ok(!runCommand(plain, 'l', 'ping intranet.lan').steps[0].lines.join().includes('could not find host'));
+  });
+
   it('answers nslookup with the server it asked', () => {
     assert.ok(runCommand(lan(), 'l', 'nslookup intranet.lan').steps[0].lines.includes('Address: 192.168.1.3'));
   });

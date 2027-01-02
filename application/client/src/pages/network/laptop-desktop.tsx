@@ -67,15 +67,16 @@ export default function LaptopDesktop(props: Props) {
     <div
       ref={dialog}
       role="dialog"
+      tabIndex={-1}
       aria-label={`${name}, desktop`}
-      className="laptop-in absolute inset-0 z-40 flex flex-col overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-800)] sm:inset-4 sm:rounded-lg sm:shadow-2xl"
+      className="laptop-in laptop-window outline-none absolute inset-0 z-40 flex flex-col overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-800)] sm:inset-4 sm:rounded-lg sm:shadow-2xl"
       onKeyDown={(e) => {
         // The canvas listens for Delete and Backspace; typing here must not reach it.
         e.stopPropagation()
         if (e.key === 'Escape') (app ? closeApp : onClose)()
       }}
     >
-      <div className="relative min-h-0 flex-1 bg-[#14303a]">
+      <div className="relative min-h-0 flex-1 bg-[var(--laptop-screen)]">
         <ul className="flex h-full flex-col flex-wrap content-start gap-1 p-3" inert={app !== null}>
           {APPS.map(({ id, label, Icon, tint }) => (
             <li key={id}>
@@ -98,7 +99,7 @@ export default function LaptopDesktop(props: Props) {
           <dt>Network</dt>
           <dd className="font-mono text-sky-50">{linkText}</dd>
           <dt>IP address</dt>
-          <dd className="font-mono text-sky-50">{props.config.dhcpClient ? 'automatic' : (props.config.interfaces?.[0]?.ipAddress ?? 'none')}</dd>
+          <dd className="font-mono text-sky-50">{props.config.dhcpClient ? 'Automatic (DHCP)' : (props.config.interfaces?.[0]?.ipAddress ?? 'none')}</dd>
         </dl>
 
         {open && (

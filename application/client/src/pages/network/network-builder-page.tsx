@@ -121,6 +121,20 @@ function stripRuntime(config: NetworkNodeConfig): NetworkNodeConfig {
 const NO_AMBIENT: Record<string, boolean> = {}
 /** The ticket being worked on, per tab. */
 const TICKET_KEY = 'netviz.ticket'
+// Devices with a cable to something other than power: they do not join Wi-Fi.
+function wiredIds(nodes: readonly { id: string; type: string }[], edges: readonly Edge[]): Set<string> {
+  const typeOf = new Map(nodes.map((n) => [n.id, n.type]))
+  const wired = new Set<string>()
+  for (const e of edges) {
+    const m = (e.data as PacketEdgeData | undefined)?.medium
+    if (m === 'wireless' || m === 'power') continue
+    if (isPowerType(typeOf.get(e.source) ?? '') || isPowerType(typeOf.get(e.target) ?? '')) continue
+    wired.add(e.source)
+    wired.add(e.target)
+  }
+  return wired
+}
+
 const AUTOSAVE_KEY = 'netviz.topology.autosave.v2'
 // How long "Saved" stays on the button before it goes back to "Save".
 const SAVED_FLASH_MS = 1800
@@ -510,16 +524,7 @@ export default function NetworkBuilderPage() {
       const d = n.data as NetworkNodeData
       return { id: n.id, type: d.type, position: n.position, config: d.config, name: d.config.hostname || d.label }
     })
-    const typeOf = new Map(flow.map((n) => [n.id, n.type]))
-    const wired = new Set<string>()
-    for (const e of edges) {
-      const m = (e.data as PacketEdgeData | undefined)?.medium
-      if (m === 'wireless' || m === 'power') continue
-      if (isPowerType(typeOf.get(e.source) ?? '') || isPowerType(typeOf.get(e.target) ?? ''))
-        continue
-      wired.add(e.source)
-      wired.add(e.target)
-    }
+    const wired = wiredIds(flow, edges)
     const want = computeWifiLinks(flow, wired)
     const have = edges.filter((e) => (e.data as PacketEdgeData | undefined)?.medium === 'wireless')
     const same =
@@ -2561,12 +2566,10 @@ export default function NetworkBuilderPage() {
   // What the open computer is plugged into, and which Wi-Fi networks reach it.
   const desktopLink = (client: (typeof allNetNodes)[number]) => {
     const flow = allNetNodes.map((n) => ({ ...n, name: n.config.hostname || n.label }))
-    const wired = edges.some((e) => {
-      const medium = (e.data as PacketEdgeData | undefined)?.medium
-      return medium !== 'wireless' && medium !== 'power' && (e.source === client.id || e.target === client.id)
-    })
+    const cabled = wiredIds(flow, edges)
+    const wired = cabled.has(client.id)
     const joined = edges.find((e) => (e.data as PacketEdgeData | undefined)?.medium === 'wireless' && e.target === client.id)
-    const links = computeWifiLinks(flow, new Set(wired ? [client.id] : []))
+    const links = computeWifiLinks(flow, cabled)
     return {
       wired,
       ssid: flow.find((n) => n.id === joined?.source)?.name,
