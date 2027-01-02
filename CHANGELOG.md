@@ -1,3 +1,7 @@
+## [v2.42.3](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.42.3) — 2027-01-02
+
+Dashboard icons are plain, the canvas is saved when the page is closed, and the privacy policy names the right cookie setting.
+
 ## [v2.42.2](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.42.2) — 2027-01-02
 
 Corrected the privacy policy and imprint. Wide tables on the legal pages scroll on phones.
