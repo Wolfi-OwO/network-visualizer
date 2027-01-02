@@ -951,15 +951,21 @@ export default function NetworkBuilderPage() {
 
   // Autosave the working topology every few seconds (sanitised, no live churn)
   useEffect(() => {
-    const iv = setInterval(() => {
+    const save = () => {
       try {
         if (nodesRef.current.length && !sandboxRef.current)
           localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeTopology()))
       } catch {
         /* quota / unavailable */
       }
-    }, 4000)
-    return () => clearInterval(iv)
+    }
+    const iv = setInterval(save, 4000)
+    // Also on the way out: a reload or closed tab must not drop the change made since the last tick.
+    window.addEventListener('pagehide', save)
+    return () => {
+      clearInterval(iv)
+      window.removeEventListener('pagehide', save)
+    }
   }, [serializeTopology, sandboxRef])
 
   // ── Animation engine (recursive setTimeout for variable speed) ─────────────

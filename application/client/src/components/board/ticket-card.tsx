@@ -13,8 +13,8 @@ export default function TicketCard({ ticket, best, mine, next }: { ticket: Chall
       to={`/network?ticket=${ticket.key}`}
       className={`group flex h-[4.75rem] items-center gap-3 rounded-lg border bg-[var(--bg-900)] px-3 transition-colors hover:bg-[var(--bg-800)] ${next ? 'border-[var(--accent)]' : 'border-[var(--border)]'}`}
     >
-      <span className="grid size-11 shrink-0 place-items-center rounded-[8px]" style={{ color, background: `color-mix(in srgb, ${color} 18%, transparent)` }}>
-        <Symptom size={22} aria-hidden="true" />
+      <span className="grid size-11 shrink-0 place-items-center" style={{ color }}>
+        <Symptom size={26} aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[0.875rem] font-semibold text-[var(--text-primary)]">{ticket.name}</span>
