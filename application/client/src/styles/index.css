@@ -366,4 +366,7 @@
   .legal-document table:has(thead th:empty) :is(tbody, tr, td) { display: block; }
   .legal-document table:has(thead th:empty) tr + tr { margin-top: 0.75rem; }
   .legal-document table:has(thead th:empty) td + td { border-top: 0; }
+  /* Tables with real column headers scroll sideways instead of breaking words apart. */
+  .legal-document table:not(:has(thead th:empty)) { display: block; overflow-x: auto; }
+  .legal-document table:not(:has(thead th:empty)) :is(th, td) { overflow-wrap: normal; min-width: 7rem; }
 }
