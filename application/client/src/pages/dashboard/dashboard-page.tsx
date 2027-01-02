@@ -411,8 +411,8 @@ export default function DashboardPage() {
               to="/my-network"
               className="group flex items-center gap-3 rounded-lg border border-[var(--accent-2)]/40 bg-[var(--bg-900)] p-4 transition-colors hover:border-[var(--accent-2)]"
             >
-              <span className="grid size-10 shrink-0 place-items-center rounded-[6px] bg-[var(--accent-2)]/15 text-[var(--accent-2)]">
-                <House size={20} aria-hidden="true" />
+              <span className="grid size-10 shrink-0 place-items-center text-[var(--accent-2)]">
+                <House size={24} aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[0.875rem] font-semibold text-[var(--text-primary)]">Draw your home network</span>

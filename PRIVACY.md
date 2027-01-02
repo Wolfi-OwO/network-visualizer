@@ -135,7 +135,7 @@ Ein Teil dieser Rechte lässt sich bereits selbst ausüben, ohne Anfrage per Ema
 ## 8. Datensicherheit
 
 ✅ **HTTPS/TLS 1.3** für alle Verbindungen  
-✅ **JWT-Tokens** in httpOnly, Secure, SameSite=Strict Cookies  
+✅ **JWT-Tokens** in httpOnly, Secure, SameSite=Lax Cookies  
 ✅ **Rate Limiting** auf allen API-Endpoints  
 ✅ **Input Validation** gegen XSS, SQL Injection  
 ✅ **Audit Logging** aller sensiblen Aktionen
