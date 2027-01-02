@@ -345,3 +345,25 @@
   .laptop-in, .laptop-app-in { animation-name: laptop-fade; }
 }
 @keyframes laptop-fade { from { opacity: 0; } }
+
+/* The legal pages are rendered from markdown, so their elements carry no classes of their own. */
+.legal-document { color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.65; overflow-wrap: break-word; }
+.legal-document :is(h1, h2, h3, h4) { color: var(--text-primary); font-weight: 600; line-height: 1.25; margin: 2rem 0 0.75rem; hyphens: auto; }
+.legal-document h1 { margin-top: 0; font-size: clamp(1.5rem, 6vw, 1.875rem); }
+.legal-document h2 { font-size: 1.25rem; }
+.legal-document h3 { font-size: 1.0625rem; }
+.legal-document :is(p, ul, ol, table, pre, blockquote) { margin: 0.75rem 0; }
+.legal-document ul { list-style: disc; padding-left: 1.25rem; }
+.legal-document ol { list-style: decimal; padding-left: 1.25rem; }
+.legal-document strong { color: var(--text-primary); }
+.legal-document a { color: var(--accent); text-decoration: underline; }
+.legal-document hr { border: 0; border-top: 1px solid var(--border-strong); margin: 1.5rem 0; }
+.legal-document table { width: 100%; border-collapse: collapse; }
+.legal-document thead:not(:has(th:not(:empty))) { display: none; }
+.legal-document :is(th, td) { border: 1px solid var(--border-strong); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+/* On phones the two-column fact tables (no header row) stack, so long words and addresses are not split. */
+@media (max-width: 479px) {
+  .legal-document table:has(thead th:empty) :is(tbody, tr, td) { display: block; }
+  .legal-document table:has(thead th:empty) tr + tr { margin-top: 0.75rem; }
+  .legal-document table:has(thead th:empty) td + td { border-top: 0; }
+}
