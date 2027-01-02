@@ -1,3 +1,7 @@
+## [v2.42.1](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.42.1) — 2027-01-02
+
+The imprint, privacy policy and terms are now readable, and the privacy policy names the Austrian law for cookies.
+
 ## [v2.42.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.42.0) — 2027-01-02
 
 ## What's new
