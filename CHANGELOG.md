@@ -1,3 +1,13 @@
+## [v2.42.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.42.0) — 2027-01-02
+
+## What's new
+
+* **Laptop and PC screen**: select a computer and open it. You get a command prompt, the network settings and a web browser.
+* **Fix it from the computer**: change the address, gateway or DNS server there and the network behaves differently. You can solve repair tickets this way.
+* **Web browser**: open the pages of web servers in your drawing by name or address. If it does not work, it tells you why.
+* **Wi-Fi**: see the networks in range and pick one.
+* **nslookup**: a new command in the command prompt.
+
 ## [v2.41.0](https://github.com/Wolfi-OwO/network-visualizer/releases/tag/v2.41.0) — 2027-01-01
 
 ## What's new
