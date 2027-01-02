@@ -9,6 +9,7 @@ import {
   addressesOf, defaultRoute, inSubnet, ipToInt, ipv6Of, isDataLink, isInternet, isL3, nameOf,
   prefixOf, segmentOf, dnsLookup, withLeases, type Family,
 } from './host-net.js';
+import { resolveName } from './laptop-service.js';
 import { arpFrame, icmp6Echo, icmpEcho, icmpError, neighborAdvertisement, neighborSolicitation } from './shell-frames.js';
 
 export interface Neighbor {
@@ -39,6 +40,7 @@ const HELP = [
   'ping [-6] <address or name>      send echo requests',
   'tracert [-6] <address or name>   list the routers on the way',
   'ipconfig [/all]                  show this device\'s addresses',
+  'nslookup <name>                  ask the DNS server for a name',
   'arp -a                           IPv4 addresses learned so far',
   'ndp -a                           IPv6 neighbors learned so far',
   'cls                              clear the window',
@@ -58,7 +60,7 @@ interface Target {
   label: string;
 }
 
-function resolve(topology: NetworkTopology, from: NetworkNode, word: string, family: Family): Target | string {
+function resolve(topology: NetworkTopology, from: NetworkNode, word: string, family: Family, unpowered: string[] = []): Target | string {
   const literal = family === 6 || word.includes(':') ? parseIpv6(word) : /^(\d{1,3}\.){3}\d{1,3}$/.test(word) && word.split('.').every((o) => Number(o) <= 255) ? word : null;
   const near = new Set(segmentOf(topology, from.id).map((n) => n.id));
   // Separate LANs reuse the same private range, so a device on the own link wins.
@@ -71,7 +73,10 @@ function resolve(topology: NetworkTopology, from: NetworkNode, word: string, fam
   const lower = word.toLowerCase();
   let node = nodes.find((n) => n.config.hostname?.toLowerCase() === lower || n.label.toLowerCase() === lower);
   if (!node) {
-    const answer = dnsLookup(topology, lower, family);
+    // A DNS server typed in by hand is the only one this computer asks, so a wrong one breaks names here too.
+    const own = family === 4 && from.config.dnsServers?.trim() && lower.includes('.') ? resolveName(topology, from, lower, unpowered) : null;
+    if (own && 'error' in own) return `Ping request could not find host ${word}. ${own.error}`;
+    const answer = own ?? dnsLookup(topology, lower, family);
     if (answer) {
       node = nodes.find((n) => addressesOf(topology, n, family).includes(answer.ip));
       if (!node) return { ip: answer.ip, label: `${word} [${answer.ip}]` };
@@ -82,14 +87,14 @@ function resolve(topology: NetworkTopology, from: NetworkNode, word: string, fam
 }
 
 /** Path up to and including the hop where the trace stopped. */
-function flightOf(trace: TraceResult, kind: Flight['kind'], label: string): Flight {
+export function flightOf(trace: TraceResult, kind: Flight['kind'], label: string): Flight {
   const last = trace.hops.at(-1)!.nodeId;
   const end = trace.path.indexOf(last);
   const path = end < 0 ? trace.path : trace.path.slice(0, end + 1);
   return { kind, path, edgePath: trace.edgePath.slice(0, path.length - 1), ok: trace.success, label };
 }
 
-function reversed(f: Flight, kind: Flight['kind'], label: string): Flight {
+export function reversed(f: Flight, kind: Flight['kind'], label: string): Flight {
   return { kind, label, ok: true, path: [...f.path].reverse(), edgePath: [...f.edgePath].reverse() };
 }
 
@@ -375,6 +380,12 @@ export function runCommand(
       return neighborTable(topology, node, 4, cache);
     case 'ndp':
       return neighborTable(topology, node, 6, cache);
+    case 'nslookup': {
+      if (!word) return plain(['Usage: nslookup <name>']);
+      const answer = resolveName(topology, node, word, unpowered);
+      if ('error' in answer) return plain([...(answer.asked ? [`Server:  ${answer.asked}`, ''] : []), `*** ${answer.error}`]);
+      return plain([...(answer.server ? [`Server:  ${answer.server.name}`, `Address: ${answer.server.ip}`, ''] : []), `Name:    ${word}`, `Address: ${answer.ip}`]);
+    }
     case 'netsh':
       return /ipv6 show neighbors/i.test(line) ? neighborTable(topology, node, 6, cache) : plain(['Only "netsh interface ipv6 show neighbors" is supported.']);
     case 'ping':
@@ -386,7 +397,7 @@ export function runCommand(
       if (unknown) return plain([`${unknown} is not supported here. Usage: ${name} [-6] <address or name>`]);
       if (!word) return plain([`Usage: ${name} [-6] <address or name>`]);
       const family: Family = name === 'ping6' || flags.includes('-6') || word.includes(':') ? 6 : 4;
-      const target = resolve(topology, node, word, family);
+      const target = resolve(topology, node, word, family, unpowered);
       if (typeof target === 'string') return plain([target]);
       return name.startsWith('ping') ? ping(topology, node, target, family, unpowered, cache) : tracert(topology, node, target, family, unpowered);
     }

@@ -22,6 +22,14 @@ export interface ShellFlight {
   label: string
 }
 
+export interface PageResult {
+  url: string
+  ip?: string
+  page?: { title: string; body: string; server: string }
+  problem?: { kind: 'address' | 'dns' | 'network' | 'blocked' | 'refused'; detail: string }
+  flights: ShellFlight[]
+}
+
 export interface ShellResult {
   steps: { lines: string[]; flight?: ShellFlight }[]
   why?: string
@@ -85,6 +93,7 @@ export const simulate = {
   ) => api.post<TraceResult>('/simulate/traces', body),
   command: (body: NetworkPayload & { nodeId: string; line: string; neighbors: Neighbor[] }) =>
     api.post<ShellResult>('/simulate/commands', body),
+  page: (body: NetworkPayload & { nodeId: string; address: string }) => api.post<PageResult>('/simulate/pages', body),
   challenges: () => api.get<{ items: ChallengeInfo[] }>('/challenges'),
   // A POST because it starts the clock.
   openChallenge: (key: string) =>

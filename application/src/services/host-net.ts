@@ -298,7 +298,7 @@ export function withLeases(topology: NetworkTopology): NetworkTopology {
     const routingTable = leased
       ? [{ id: `lease-${client.id}`, destination: '0.0.0.0', mask: '0.0.0.0', gateway: pool.gateway, interface: first.name, metric: 1, type: 'default' as const }]
       : [];
-    return { ...client, config: { ...client.config, interfaces: [iface, ...rest], routingTable } };
+    return { ...client, config: { ...client.config, interfaces: [iface, ...rest], routingTable, leasedDns: leased ? pool.dnsServers : undefined } };
   });
   return { ...topology, nodes };
 }
