@@ -60,10 +60,9 @@ Diese Datenschutzerklärung erklärt, wie NetViz („die Anwendung") personenbez
 - **Administrative Aktionen:** Wer änderte was und wann
 - **Mutating Operations:** Network create/update/delete, user role changes
 
-### 3.2 Optionale Daten (mit Zustimmung)
+### 3.2 Analytics und Fehlerverfolgung
 
-- **Google Analytics** (falls aktiviert)
-- **Error Tracking** (Sentry, Rollbar — falls aktiviert)
+NetViz lädt derzeit keine Analyse-, Tracking- oder Fehlerverfolgungs-Dienste.
 
 ---
 
@@ -75,18 +74,15 @@ Diese Datenschutzerklärung erklärt, wie NetViz („die Anwendung") personenbez
 | Sitzungsdaten       | Art. 6 Abs. 1 lit. b | Erforderlich zur Service-Bereitstellung   |
 | Netzwerk-Topologien | Art. 6 Abs. 1 lit. b | Nutzerdaten für den Service               |
 | Audit-Logs          | Art. 6 Abs. 1 lit. c | Rechtliche Compliance und Fraud-Detection |
-| Google Analytics    | Art. 6 Abs. 1 lit. a | Explizite Cookie-Zustimmung erforderlich  |
 
 ---
 
 ## 5. Datenverarbeitungszwecke und Speicherdauer
 
-| Zweck                      | Speicherdauer         | Basis         |
-| -------------------------- | --------------------- | ------------- |
-| Service-Bereitstellung     | Solange Konto aktiv   | Art. 6 lit. b |
-| Audit-Logging              | 90 Tage               | Art. 6 lit. c |
-| Backup & Disaster Recovery | 30 Tage nach Löschung | Art. 6 lit. b |
-| Analytics (optional)       | Bis Consent entzogen  | Art. 6 lit. a |
+| Zweck                  | Speicherdauer       | Basis         |
+| ---------------------- | ------------------- | ------------- |
+| Service-Bereitstellung | Solange Konto aktiv | Art. 6 lit. b |
+| Audit-Logging          | 90 Tage             | Art. 6 lit. c |
 
 ---
 
@@ -99,16 +95,10 @@ Diese Datenschutzerklärung erklärt, wie NetViz („die Anwendung") personenbez
 
 ### 6.2 Cloud-Infrastruktur
 
-- **Hosting-Provider:** Contabo GmbH (virtueller Server, Docker-Container hinter Caddy; Container-Images liegen in der Azure Container Registry)
+- **Hosting-Provider:** Contabo GmbH (virtueller Server, Docker-Container hinter Caddy; Container-Images liegen in der GitHub Container Registry)
 - **Datenbank:** MongoDB Atlas (Cloud-gehostet, Zugangsdaten als Server-Geheimnis auf dem Host, nicht im Code)
 - **Backups:** Der Betreiber richtet kein eigenes Backup-Verfahren ein; eine Datensicherung erfolgt nur im Rahmen des jeweiligen Tarifs von MongoDB Atlas. Gelöschte Konten werden deshalb mit der Löschung in der Datenbank entfernt.
 - Standard Contractual Clauses (SCCs) in place für EU-Transfers
-
-### 6.3 Optional: Analytics & Monitoring
-
-- **Google Analytics 4** (falls aktiviert, nur mit Consent)
-- **Sentry/Error Tracking** (falls aktiviert)
-- Link zu Privacy Policies bereitgestellt
 
 ---
 
@@ -127,7 +117,7 @@ Ein Teil dieser Rechte lässt sich bereits selbst ausüben, ohne Anfrage per Ema
 - Selbstständig über `DELETE /api/me` oder per Anfrage an obiger Email-Adresse
 - Löschung Ihres Kontos und aller Ihrer Netzwerk-Topologien erfolgt sofort, ohne Wartezeit
 - Audit-Logs zu Ihrem Konto werden unabhängig davon 90 Tage aufbewahrt, dann automatisch gelöscht
-- Backups: Nach 30 Tagen entfernt
+- Der Betreiber erstellt keine eigenen Backups (siehe § 6.2)
 
 ### Recht auf Datenportabilität (Art. 20)
 
@@ -136,7 +126,7 @@ Ein Teil dieser Rechte lässt sich bereits selbst ausüben, ohne Anfrage per Ema
 ### Recht auf Beschwerde (Art. 77)
 
 - **Österreichische Datenschutzbehörde (DSB):**
-  - Wickenburggasse 8, 1080 Wien
+  - Barichgasse 40–42, 1030 Wien
   - Email: [dsb@dsb.gv.at](mailto:dsb@dsb.gv.at)
   - Web: www.dsb.gv.at
 
@@ -156,8 +146,8 @@ Ein Teil dieser Rechte lässt sich bereits selbst ausüben, ohne Anfrage per Ema
 
 ### Erforderliche Cookies
 
-- `session` — JWT-Token (httpOnly, Secure, SameSite=Strict)
-- `XSRF-TOKEN` — CSRF-Schutz
+- `netviz_token` — Anmeldung (JWT, httpOnly)
+- `netviz_oauth_state` — schützt die Anmeldung über Google oder Microsoft vor Fälschung, nur während des Anmeldens
 - `netviz_guest` — ordnet Besuchern ohne Konto ihre eigenen Netzwerke zu (httpOnly, SameSite=Lax). Gespeichert wird nur ein Hash der Kennung. Cookie und Gast-Netzwerke werden 90 Tage nach dem letzten Besuch gelöscht; die Löschung des Cookies beendet den Zugriff sofort.
 - **Speicher im Browser** (ohne Personenbezug am Server): Arbeitskopie des Netzwerks, gelöste Reparatur-Aufgaben und, als installierbare App, die Programmdateien im Service-Worker-Cache. Antworten der API werden dort nicht gespeichert.
 - **Teilen-Links** enthalten das ganze Netzwerk im Adressteil nach dem `#`. Dieser Teil wird nicht an den Server gesendet und dort nicht gespeichert; wer den Link hat, sieht alle Namen und Adressen darin.
@@ -167,10 +157,7 @@ Ein Teil dieser Rechte lässt sich bereits selbst ausüben, ohne Anfrage per Ema
 
 ### Optional (mit Zustimmung)
 
-- **Google Analytics 4** — Performance Tracking
-- **Preferences** — Language, Dark Mode
-
-Cookie-Banner zeigt Optionen zur Akzeptanz/Ablehnung.
+Derzeit gibt es keine optionalen Cookies. Das Cookie-Banner speichert Ihre Wahl im Browser; sie gilt, falls später Analyse-Dienste dazukommen.
 
 ---
 

@@ -23,7 +23,7 @@ NetViz ist eine **Browser-basierte Netzwerk-Simulations- und Visualisierungssoft
 - Live-Simulation von Netzwerk-Traffic und Packet Flow
 - CIDR-Berechnung und Subnetz-Management
 - Rollen-basierte Zugriffskontrolle (Admin, Editor, Viewer)
-- Kollaborative Workspace-Verwaltung
+- Speichern von Netzwerken und Teilen per Link
 
 ---
 
