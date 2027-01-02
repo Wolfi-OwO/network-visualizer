@@ -2,7 +2,7 @@
 
 **NetViz — Network Visualizer & Simulator**  
 **Gültig ab:** 2026-08-23  
-**Zuletzt aktualisiert:** 2027-01-01
+**Zuletzt aktualisiert:** 2027-01-02
 
 Verantwortlich: Phillip Kofler, Österreich  
 Kontakt: [koflerphillip@outlook.com](mailto:koflerphillip@outlook.com)
@@ -18,7 +18,7 @@ Diese Datenschutzerklärung erklärt, wie NetViz („die Anwendung") personenbez
 - DSGVO (Datenschutz-Grundverordnung der EU)
 - Österreichisches Datenschutzgesetz (DSG)
 - E-Commerce-Gesetz (ECG)
-- Telemediengesetz (TMG) — Cookie-Richtlinie
+- Telekommunikationsgesetz 2021 (TKG 2021), § 165 Abs. 3 — Cookies
 
 ---
 

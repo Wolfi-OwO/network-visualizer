@@ -52,13 +52,13 @@ Der Betreiber übernimmt volle Verantwortung für eigene Inhalte. Keine Haftung 
 
 ## Urheberrecht
 
-NetViz ist unter der **MIT License** veröffentlicht. Siehe LICENSE-Datei im Repository.
+NetViz ist unter der **MIT License** veröffentlicht. Siehe [Lizenztext](https://github.com/Wolfi-OwO/network-visualizer/blob/main/LICENSE).
 
 ---
 
 ## Datenschutz
 
-Siehe Datenschutzerklärung ([PRIVACY.md](PRIVACY.md)) und Allgemeine Geschäftsbedingungen ([TERMS_OF_USE.md](TERMS_OF_USE.md)).
+Siehe [Datenschutzerklärung](PRIVACY.md) und [Allgemeine Geschäftsbedingungen](TERMS_OF_USE.md).
 
 ---
 
