@@ -273,6 +273,12 @@ export interface NetworkNodeConfig {
   dns?: DnsConfig
   services?: ServiceConfig[]
   webPage?: WebPage
+  /** Takes its address from a DHCP server. */
+  dhcpClient?: boolean
+  /** DNS servers set by hand on a computer, comma-separated. */
+  dnsServers?: string
+  /** Wireless client: name of the Wi-Fi network it is set to join. */
+  wifiNetwork?: string
   /** Runtime only, never saved: the power grid does not reach this device. */
   gridOff?: boolean
   /** Access point: how far its radio reaches, in canvas pixels. */

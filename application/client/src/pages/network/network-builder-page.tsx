@@ -44,6 +44,7 @@ import ChallengesDialog from './challenges-dialog.tsx'
 import ShareDialog from './share-dialog.tsx'
 import SandboxBar from './sandbox-bar.tsx'
 import TerminalPanel, { type Session } from './terminal-panel.tsx'
+import LaptopDesktop from './laptop-desktop.tsx'
 import { readHandoff } from '../../lib/my-network.ts'
 import { useSandbox, type Sandbox } from './use-sandbox.ts'
 import { markSolved } from './solved-challenges.ts'
@@ -74,7 +75,7 @@ import {
 } from './power-model.ts'
 import { PowerContext } from './power-context.tsx'
 import PowerSummary from './power-summary.tsx'
-import { computeWifiLinks, wifiLabel } from './wifi-model.ts'
+import { computeWifiLinks, networksAt, wifiLabel } from './wifi-model.ts'
 
 const Network3DView = lazy(() => import('./network-3d-view.tsx'))
 import type { Live } from './network-3d-view.tsx'
@@ -435,7 +436,7 @@ export default function NetworkBuilderPage() {
       .map((n) => {
         const d = n.data as NetworkNodeData
         const c = d.config
-        return `${n.id}|${d.type}|${Math.round(n.position.x)}|${Math.round(n.position.y)}|${c.powered}|${JSON.stringify(c.power ?? null)}|${c.wifiRadius ?? ''}|${c.wifiStandard ?? ''}|${withGridOff ? c.gridOff : ''}`
+        return `${n.id}|${d.type}|${Math.round(n.position.x)}|${Math.round(n.position.y)}|${c.powered}|${JSON.stringify(c.power ?? null)}|${c.wifiRadius ?? ''}|${c.wifiStandard ?? ''}|${withGridOff ? c.gridOff : ''}|${c.wifiNetwork ?? ''}|${c.hostname || d.label}`
       })
       .join(';')
   const powerKey = `${nodeKey(false)}#${edgeKey}`
@@ -507,7 +508,7 @@ export default function NetworkBuilderPage() {
     const edges = edgesRef.current
     const flow = nodes.map((n) => {
       const d = n.data as NetworkNodeData
-      return { id: n.id, type: d.type, position: n.position, config: d.config }
+      return { id: n.id, type: d.type, position: n.position, config: d.config, name: d.config.hostname || d.label }
     })
     const typeOf = new Map(flow.map((n) => [n.id, n.type]))
     const wired = new Set<string>()
@@ -580,6 +581,9 @@ export default function NetworkBuilderPage() {
             c.services?.length ?? 0,
             c.firewallRules?.length ?? 0,
             c.routingTable?.length ?? 0,
+            c.routingTable?.find((r) => r.type === 'default')?.gateway ?? '',
+            c.dnsServers ?? '',
+            c.dhcpClient ?? false,
           ]
         }),
         e: edges.map((e) => [e.id, e.source, e.target, e.data?.linkStatus ?? 'up']),
@@ -2352,6 +2356,18 @@ export default function NetworkBuilderPage() {
   const [showTickets, setShowTickets] = useState(false)
   const [showShare, setShowShare] = useState(false)
   const [terminalId, setTerminalId] = useState<string | null>(null)
+  // The computer whose screen is open.
+  const [desktopId, setDesktopId] = useState<string | null>(null)
+  const openDesktop = useCallback(
+    (nodeId: string) => {
+      clearTrace()
+      setTerminalId(null)
+      setSelectedNodeId(null)
+      setSelectedEdgeId(null)
+      setDesktopId(nodeId)
+    },
+    [clearTrace, setSelectedNodeId, setSelectedEdgeId],
+  )
   const sessions = useRef(new Map<string, Session>())
   const [checking, setChecking] = useState(false)
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null)
@@ -2417,6 +2433,7 @@ export default function NetworkBuilderPage() {
           // A notice about the visitor's own network would read as part of the ticket.
           clearStatus()
           setTerminalId(null)
+          setDesktopId(null)
           sessions.current.clear()
           setCheckResult(null)
           setShowTickets(false)
@@ -2539,6 +2556,32 @@ export default function NetworkBuilderPage() {
     },
     [allNetNodes],
   )
+
+  const desktop = desktopId ? allNetNodes.find((n) => n.id === desktopId) : undefined
+  // What the open computer is plugged into, and which Wi-Fi networks reach it.
+  const desktopLink = (client: (typeof allNetNodes)[number]) => {
+    const flow = allNetNodes.map((n) => ({ ...n, name: n.config.hostname || n.label }))
+    const wired = edges.some((e) => {
+      const medium = (e.data as PacketEdgeData | undefined)?.medium
+      return medium !== 'wireless' && medium !== 'power' && (e.source === client.id || e.target === client.id)
+    })
+    const joined = edges.find((e) => (e.data as PacketEdgeData | undefined)?.medium === 'wireless' && e.target === client.id)
+    const links = computeWifiLinks(flow, new Set(wired ? [client.id] : []))
+    return {
+      wired,
+      ssid: flow.find((n) => n.id === joined?.source)?.name,
+      visible: networksAt(flow, links, flow.find((n) => n.id === client.id)!),
+    }
+  }
+  // Web servers in the drawing, by their DNS name where one points at them.
+  const webSites = () =>
+    allNetNodes.flatMap((n) => {
+      const ip = n.config.interfaces?.find((i) => i.ipAddress)?.ipAddress
+      if (!ip || !n.config.services?.some((s) => s.enabled && [80, 443].includes(s.port))) return []
+      const record = allNetNodes.flatMap((d) => d.config.dns?.records ?? []).find((r) => r.type === 'A' && r.value === ip)
+      const tls = n.config.services.some((s) => s.enabled && s.port === 443) && !n.config.services.some((s) => s.enabled && s.port === 80)
+      return [{ label: n.config.webPage?.title || n.config.hostname || n.label, address: `${tls ? 'https://' : ''}${record?.hostname ?? ip}` }]
+    })
 
   return (
     <PowerContext.Provider value={powerReport}>
@@ -2824,6 +2867,22 @@ export default function NetworkBuilderPage() {
                 onClose={() => setTerminalId(null)}
               />
             )}
+            {desktop && (
+              <LaptopDesktop
+                key={desktop.id}
+                nodeId={desktop.id}
+                name={nodeName(desktop.id)}
+                type={desktop.type}
+                config={desktop.config}
+                link={desktopLink(desktop)}
+                sites={webSites()}
+                targets={allNetNodes.filter((n) => n.id !== desktop.id && n.config.interfaces?.some((i) => i.ipAddress)).map((n) => n.config.hostname ?? n.label)}
+                sessions={sessions}
+                getNetwork={networkPayload}
+                onConfig={(config) => handleNodeConfigChange(desktop.id, config)}
+                onClose={() => setDesktopId(null)}
+              />
+            )}
 
             {/* Snapshot history */}
             {showVersions && !sandbox && (
@@ -2845,6 +2904,7 @@ export default function NetworkBuilderPage() {
 
           <BuilderInspector
             onOpenTerminal={openTerminal}
+            onOpenDesktop={openDesktop}
             analyzer={analyzer}
             applyFreeze={applyFreeze}
             traceResult={traceResult}

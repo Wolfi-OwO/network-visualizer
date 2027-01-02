@@ -71,12 +71,16 @@ export interface WifiNode {
   id: string
   type: string
   position: { x: number; y: number }
+  /** An access point's name is the name of its Wi-Fi network. */
+  name?: string
   config: {
     powered?: boolean
     gridOff?: boolean
     wifiRadius?: number
     wifiStandard?: WifiStandard
     wifiBands?: 1 | 2 | 3 | 4
+    /** Client: the network it is set to join; without one it takes the strongest signal. */
+    wifiNetwork?: string
   }
 }
 
@@ -163,15 +167,15 @@ export function computeWifiLinks(
 ): WifiLink[] {
   const links: WifiLink[] = []
   // cells[id]: the speed a client behind this cell can expect at best, and how many hops deep it is.
-  const cells = new Map<string, { node: WifiNode; cap: number; hops: number }>()
+  const cells = new Map<string, { node: WifiNode; cap: number; hops: number; ssid?: string }>()
   for (const ap of nodes.filter((n) => (n.type === 'wifiap' || isMeshRouter(n.type)) && isOn(n))) {
-    cells.set(ap.id, { node: ap, cap: cellCapacity(ap), hops: 0 })
+    cells.set(ap.id, { node: ap, cap: cellCapacity(ap), hops: 0, ssid: ap.name })
   }
 
-  const best = (c: WifiNode, meshOnly = false) => {
-    let pick: { cell: { node: WifiNode; cap: number; hops: number }; rssi: number } | null = null
+  const best = (c: WifiNode, meshOnly = false, ssid?: string) => {
+    let pick: { cell: { node: WifiNode; cap: number; hops: number; ssid?: string }; rssi: number } | null = null
     for (const cell of cells.values()) {
-      if (cell.node.id === c.id) continue
+      if (cell.node.id === c.id || (ssid && cell.ssid !== ssid)) continue
       if (meshOnly && !isMeshRouter(cell.node.type) && !isMeshSatellite(cell.node.type)) continue
       const reach = radiusOf(cell.node) * (meshOnly ? BACKHAUL_RANGE_FACTOR : 1)
       const d = Math.hypot(cell.node.position.x - c.position.x, cell.node.position.y - c.position.y)
@@ -211,7 +215,7 @@ export function computeWifiLinks(
       if (!pick) continue
       const l = link(r, pick)
       links.push(l)
-      cells.set(r.id, { node: r, cap: l.mbps / 2, hops: l.hops })
+      cells.set(r.id, { node: r, cap: l.mbps / 2, hops: l.hops, ssid: pick.cell.ssid })
       progressed = true
     }
     if (!progressed) break
@@ -235,7 +239,7 @@ export function computeWifiLinks(
       const l = { ...link(sat, pick), backhaul: true }
       links.push(l)
       const efficiency = hasDedicatedBackhaul(pick.cell.node) && hasDedicatedBackhaul(sat) ? BACKHAUL_EFFICIENCY : SHARED_BACKHAUL_EFFICIENCY
-      cells.set(sat.id, { node: sat, cap: Math.round(l.mbps * efficiency), hops: l.hops })
+      cells.set(sat.id, { node: sat, cap: Math.round(l.mbps * efficiency), hops: l.hops, ssid: pick.cell.ssid })
       joined++
       progressed = true
     }
@@ -244,7 +248,7 @@ export function computeWifiLinks(
 
   for (const c of nodes) {
     if (!isWifiClient(c.type) || !isOn(c) || wired.has(c.id)) continue
-    const pick = best(c)
+    const pick = best(c, false, c.config.wifiNetwork)
     if (pick) links.push(link(c, pick))
   }
   return links
@@ -254,4 +258,26 @@ export function computeWifiLinks(
 export function wifiLabel(l: Pick<WifiLink, 'standard' | 'rssi' | 'mbps' | 'backhaul'>): string {
   const gen = WIFI_STANDARDS[l.standard].label.split(' (')[0]
   return `${gen} · ${l.rssi} dBm · ${l.mbps} Mbps${l.backhaul ? ' · backhaul' : ''}`
+}
+
+/** The Wi-Fi networks a device can see where it stands, strongest first. */
+export function networksAt(nodes: readonly WifiNode[], links: readonly WifiLink[], client: WifiNode): { name: string; rssi: number }[] {
+  const ssidOf = new Map<string, string>()
+  for (const n of nodes) if ((n.type === 'wifiap' || isMeshRouter(n.type)) && isOn(n) && n.name) ssidOf.set(n.id, n.name)
+  // Repeaters and satellites appear in the links after the cell they joined, so one pass is enough.
+  for (const l of links) {
+    const ssid = ssidOf.get(l.apId)
+    const joined = nodes.find((n) => n.id === l.clientId)
+    if (ssid && joined && (isWifiRepeater(joined.type) || isMeshSatellite(joined.type))) ssidOf.set(joined.id, ssid)
+  }
+  const seen = new Map<string, number>()
+  for (const n of nodes) {
+    const ssid = ssidOf.get(n.id)
+    if (!ssid || n.id === client.id) continue
+    const d = Math.hypot(n.position.x - client.position.x, n.position.y - client.position.y)
+    if (d > radiusOf(n)) continue
+    const rssi = rssiAt(d, radiusOf(n))
+    if (rssi > (seen.get(ssid) ?? -Infinity)) seen.set(ssid, rssi)
+  }
+  return [...seen].map(([name, rssi]) => ({ name, rssi })).sort((a, b) => b.rssi - a.rssi)
 }

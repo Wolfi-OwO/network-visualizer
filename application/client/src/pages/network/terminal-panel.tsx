@@ -22,12 +22,14 @@ interface Props {
   getNetwork: () => NetworkPayload
   animate: (flight: ShellFlight) => Promise<void>
   onClose: () => void
+  /** Inside the laptop window the panel fills its parent and brings no title bar of its own. */
+  embedded?: boolean
 }
 
 const newSession = (): Session => ({ lines: ['Type help for the list of commands.'], history: [], neighbors: [], frames: [] })
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export default function TerminalPanel({ nodeId, name, windows, targets, sessions, getNetwork, animate, onClose }: Props) {
+export default function TerminalPanel({ nodeId, name, windows, targets, sessions, getNetwork, animate, onClose, embedded }: Props) {
   if (!sessions.current.has(nodeId)) sessions.current.set(nodeId, newSession())
   const session = sessions.current.get(nodeId)!
   const [, setVersion] = useState(0)
@@ -117,16 +119,22 @@ export default function TerminalPanel({ nodeId, name, windows, targets, sessions
   const chip = 'min-h-8 [@media(pointer:coarse)]:min-h-11 shrink-0 rounded-[4px] border border-[var(--border)] px-2 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50'
 
   return (
-    <section aria-label={`Command line of ${name}`} className="terminal-in absolute inset-x-0 bottom-0 z-40 flex h-[46%] min-h-[230px] flex-col border-t border-[var(--border-strong)] bg-[var(--bg-950)] font-mono [@media(max-height:500px)]:left-auto [@media(max-height:500px)]:top-0 [@media(max-height:500px)]:h-auto [@media(max-height:500px)]:min-h-0 [@media(max-height:500px)]:w-3/5 [@media(max-height:500px)]:border-l">
-      <header className="flex items-center gap-2 border-b border-[var(--border)] px-3 py-1">
-        <SquareTerminal size={14} className="text-[var(--accent)]" aria-hidden="true" />
-        <h2 className="min-w-0 flex-1 truncate text-xs font-semibold text-[var(--text-primary)]">{name} — command line</h2>
+    <section aria-label={`Command line of ${name}`} className={embedded ? 'flex h-full min-h-0 flex-col bg-[var(--bg-950)] font-mono' : 'terminal-in absolute inset-x-0 bottom-0 z-40 flex h-[46%] min-h-[230px] flex-col border-t border-[var(--border-strong)] bg-[var(--bg-950)] font-mono [@media(max-height:500px)]:left-auto [@media(max-height:500px)]:top-0 [@media(max-height:500px)]:h-auto [@media(max-height:500px)]:min-h-0 [@media(max-height:500px)]:w-3/5 [@media(max-height:500px)]:border-l'}>
+      <header className={`flex items-center gap-2 border-b border-[var(--border)] px-3 py-1 ${embedded ? 'justify-end' : ''}`}>
+        {!embedded && (
+          <>
+            <SquareTerminal size={14} className="text-[var(--accent)]" aria-hidden="true" />
+            <h2 className="min-w-0 flex-1 truncate text-xs font-semibold text-[var(--text-primary)]">{name} — command line</h2>
+          </>
+        )}
         <button type="button" className={chip} disabled={!session.frames.length} onClick={() => downloadPcap(`${name}-session.pcap`, session.frames)} title="Frames sent in this session, for Wireshark">
           <span className="flex items-center gap-1.5"><Download size={12} /> .pcap</span>
         </button>
-        <button type="button" onClick={onClose} aria-label="Close command line" className="p-2 [@media(pointer:coarse)]:p-3.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
-          <X size={14} />
-        </button>
+        {!embedded && (
+          <button type="button" onClick={onClose} aria-label="Close command line" className="p-2 [@media(pointer:coarse)]:p-3.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
+            <X size={14} />
+          </button>
+        )}
       </header>
 
       <div ref={log} role="log" aria-live="polite" tabIndex={0} className="min-h-0 flex-1 overflow-auto px-3 py-2 text-[11px] sm:text-xs leading-5 text-[var(--text-primary)]" onClick={() => window.getSelection()?.isCollapsed && field.current?.focus()}>
